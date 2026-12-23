@@ -11,7 +11,8 @@ import {
   type SeedDealer,
   type SeedVehicle,
 } from "./seed";
-import { calculateLease, type QuoteSettings } from "./calc";
+import { type QuoteSettings } from "./calc";
+import { calculatePublicLease } from "./public-quote";
 import type { VehicleCard } from "./types";
 import { loadQuoteSettings } from "./quote-config";
 
@@ -26,7 +27,7 @@ export function allSeedVehicles(): SeedVehicle[] {
 function toVehicleCard(item: SeedVehicle, dealer: SeedDealer, settings: QuoteSettings): VehicleCard {
   const id = `${item.dealership_id}_${item.external_id}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_");
   const slug = slugifyVehicle(item);
-  const quote = calculateLease(item.price_cents, settings);
+  const quote = calculatePublicLease(item.price_cents, settings);
   const photos = item.photos.length ? item.photos : [item.thumbnail];
   return {
     id,

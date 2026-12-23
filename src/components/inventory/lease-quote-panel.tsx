@@ -1,30 +1,56 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard } from "@/lib/leasing/types";
+import { LEASE_TERM_MONTHS, residualForTerm } from "@/lib/leasing/calc";
+import { calculatePublicLease, PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
+import { publicTaxOnMonthly } from "@/lib/leasing/public-tax";
 import {
-  calculateLease,
-  LEASE_TERM_MONTHS,
-  residualForTerm,
-} from "@/lib/leasing/calc";
+  isLeaseProvince,
+  normalizeShopperProvince,
+  readShopperProvince,
+  writeShopperProvince,
+} from "@/lib/leasing/shopper-province";
 import { submitLeaseQuote } from "@/lib/leasing/queries";
 import { formatCad, formatCadExact } from "@/lib/utils";
+import { ProvinceSelect } from "@/components/inventory/province-select";
 
 export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [province, setProvinceState] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ leadId: string | number } | null>(null);
 
   const quote = useMemo(
-    () => calculateLease(vehicle.price_cents, { termMonths: LEASE_TERM_MONTHS }),
+    () => calculatePublicLease(vehicle.price_cents, { termMonths: LEASE_TERM_MONTHS }),
     [vehicle.price_cents],
+  );
+  const taxQuote = useMemo(
+    () => publicTaxOnMonthly(quote.monthlyPaymentCents, vehicle.price_cents, province),
+    [quote.monthlyPaymentCents, vehicle.price_cents, province],
   );
   const residualPct = Math.round(quote.residualRate * 100);
 
+  useEffect(() => {
+    const saved = readShopperProvince();
+    if (saved) setProvinceState(saved);
+  }, []);
+
+  const setProvince = (code: string) => {
+    const next = normalizeShopperProvince(code);
+    setProvinceState(next);
+    writeShopperProvince(next);
+  };
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const shopperProvince = normalizeShopperProvince(province);
+    if (!isLeaseProvince(shopperProvince)) {
+      toast.error("Select your province");
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await submitLeaseQuote({
@@ -34,11 +60,12 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
           customerEmail: email,
           customerPhone: phone,
           source: "lease_quote",
+          application: { province: shopperProvince },
         },
       });
       setDone({ leadId: result.leadId });
-      toast.success("Quote sent to CRM", {
-        description: `Lead #${result.leadId}`,
+      toast.success("Quote request sent", {
+        description: `Reference #${result.leadId}`,
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not submit quote");
@@ -71,6 +98,27 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
             {formatCadExact(quote.monthlyPaymentCents)}
             <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
           </p>
+          {taxQuote ? (
+            <>
+              <p className="mt-1 text-xs text-fg-subtle">Before tax · {PLUS_APPLICABLE_TAX}</p>
+              <p className="mt-1 text-xs tabular-nums text-fg-muted">
+                Tax ({taxQuote.taxLabel}) {formatCadExact(taxQuote.monthlyTaxCents)}/mo
+              </p>
+              <p className="text-sm font-medium tabular-nums text-fg">
+                {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+          )}
+          <div className="mt-2 max-w-xs">
+            <ProvinceSelect
+              value={province}
+              onChange={setProvince}
+              placeholder="Select your province to see tax"
+              required
+            />
+          </div>
           <p className="mt-1 text-xs text-fg-subtle">
             {LEASE_TERM_MONTHS} mo · 20% down · {residualPct}% residual
           </p>
@@ -85,7 +133,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
 
       <form onSubmit={onSubmit} className="space-y-3">
         <p className="text-xs text-fg-muted">
-          Apply on this quote — feeds our CRM. Residual for {LEASE_TERM_MONTHS} mo is{" "}
+          Apply on this quote. Residual for {LEASE_TERM_MONTHS} mo is{" "}
           {(residualForTerm(LEASE_TERM_MONTHS) * 100).toFixed(0)}%.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">

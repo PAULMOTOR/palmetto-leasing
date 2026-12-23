@@ -1,23 +1,55 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { CONTACT, telHref } from "@/lib/leasing/contact";
 
 export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
   head: () => ({
-    meta: [{ title: "How it works | Palmetto" }],
+    meta: [
+      { title: "How it works | Palmetto Leasing" },
+      {
+        name: "description",
+        content:
+          "Lease a luxury, exotic, or collector car in Canada with Palmetto. Browse, get a live quote, and apply for 5-minute approval.",
+      },
+    ],
   }),
 });
 
 const STEPS = [
-  { n: "01", title: "Inventory", body: "Partner dealers sync stock into Palmetto." },
-  { n: "02", title: "Lease", body: "25–61 months · 20% down · residual by term — live math." },
-  { n: "03", title: "CRM", body: "Every quote and dealer application lands as a lead." },
+  {
+    n: "01",
+    title: "Browse",
+    body: "Explore photographed luxury, exotic, and collector cars available to lease across Canada.",
+  },
+  {
+    n: "02",
+    title: "Quote",
+    body: "Choose term, cash down, and kilometres. See a live monthly payment, plus applicable tax.",
+  },
+  {
+    n: "03",
+    title: "Apply",
+    body: "Submit a short application online. Most buyers receive a 5-minute approval decision.",
+  },
+  {
+    n: "04",
+    title: "Drive",
+    body: "Palmetto arranges Canada-wide leasing and delivery with the Paul Motor Co. team, est. 1918.",
+  },
 ];
 
 function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-      <h1 className="text-center text-lg font-medium tracking-tight">How it works</h1>
+      <p className="text-center text-[11px] tracking-[0.18em] text-fg-subtle uppercase">
+        Paul Motor Co. · est. 1918
+      </p>
+      <h1 className="mt-2 text-center text-lg font-medium tracking-tight">How it works</h1>
+      <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
+        A straightforward path for Canadian buyers who want to lease a special car without leaving
+        Palmetto.
+      </p>
       <ol className="mt-10 space-y-4">
         {STEPS.map((s) => (
           <li
@@ -30,9 +62,16 @@ function HowItWorksPage() {
           </li>
         ))}
       </ol>
-      <div className="mt-8 flex justify-center">
+      <p className="mt-8 text-center text-sm text-fg-muted">
+        Questions? Call{" "}
+        <a href={telHref()} className="font-medium text-fg hover:underline">
+          {CONTACT.phoneDisplay}
+        </a>
+        .
+      </p>
+      <div className="mt-6 flex justify-center">
         <Button asChild variant="outline">
-          <Link to="/">Inventory</Link>
+          <Link to="/">Browse inventory</Link>
         </Button>
       </div>
     </div>

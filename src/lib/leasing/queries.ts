@@ -3,7 +3,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { calculateLease } from "./calc";
+import { calculatePublicLease } from "./public-quote";
 import {
   getCatalogVehicleById,
   getCatalogVehicleBySlug,
@@ -23,6 +23,7 @@ import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
+import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 
 function rowHasDealerPhotos(
   row: { photo_urls?: string; specs_json?: string },
@@ -49,7 +50,7 @@ async function toCard(
   settings?: Awaited<ReturnType<typeof loadQuoteSettingsAsync>>,
 ): Promise<VehicleCard> {
   const qs = settings ?? (await loadQuoteSettingsAsync());
-  const quote = calculateLease(Number(row.price_cents), qs);
+  const quote = calculatePublicLease(Number(row.price_cents), qs);
   const photos = parsePhotos(row.photo_urls).length
     ? parsePhotos(row.photo_urls)
     : [];
@@ -210,14 +211,51 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.slug = ${data.slug}
+          and v.status = 'active' and d.active = true and v.price_cents >= 15000000
+          and v.thumbnail_url like 'data:image/%'
+          and coalesce(v.thumbnail_source, '') = 'photographed'
         limit 1
       `;
       if (rows[0] && rowOnShopperGrid(rows[0])) return toCard(rows[0]);
+      return null;
     } catch {
       /* fall through */
     }
     return getCatalogVehicleBySlug(data.slug, await loadQuoteSettingsAsync());
   });
+
+/** Direct DB read for sitemap.xml — do not wrap this in a server-fn HTTP hop. */
+export async function loadShopperVehicleSlugs(): Promise<string[]> {
+  try {
+    const sql = await getSql();
+    const rows = await sql<
+      Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+    >`
+      select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+      from vehicles v
+      join dealerships d on d.id = v.dealership_id
+      where v.status = 'active' and d.active = true and v.price_cents >= 15000000
+        and v.thumbnail_url like 'data:image/%'
+        and coalesce(v.thumbnail_source, '') = 'photographed'
+      order by v.price_cents desc
+    `;
+    const seen = new Set<string>();
+    const slugs: string[] = [];
+    for (const row of rows.filter(rowOnShopperGrid)) {
+      const slug = (row.slug || "").trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      slugs.push(slug);
+    }
+    return slugs;
+  } catch {
+    return listCatalogVehicles(await loadQuoteSettingsAsync()).map((v) => v.slug);
+  }
+}
+
+export const listShopperVehicleSlugs = createServerFn({ method: "GET" }).handler(async () => {
+  return loadShopperVehicleSlugs();
+});
 
 export const listDealers = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -384,6 +422,8 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       .object({
         vehicleId: z.string().min(1),
         customerName: z.string().min(1).max(120),
+        firstName: z.string().max(60).optional(),
+        lastName: z.string().max(60).optional(),
         customerEmail: z.string().email(),
         customerPhone: z.string().max(40).optional(),
         notes: z.string().max(1000).optional(),
@@ -393,6 +433,8 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
         kmPerYear: z.number().int().min(6000).max(200000).optional(),
         application: z
           .object({
+            firstName: z.string().max(60).optional(),
+            lastName: z.string().max(60).optional(),
             address: z.string().max(200).optional(),
             city: z.string().max(80).optional(),
             province: z.string().max(40).optional(),
@@ -408,6 +450,35 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    const source = data.source || "apply_now";
+    const firstName = (data.firstName || data.application?.firstName || "").trim();
+    const lastName = (data.lastName || data.application?.lastName || "").trim();
+    const province = normalizeShopperProvince(data.application?.province);
+    const publicSource = source === "apply_now" || source === "lease_quote";
+    if (source === "apply_now") {
+      if (!firstName || !lastName) {
+        throw new Error("Legal first and last name are required");
+      }
+    }
+    if (publicSource && !isLeaseProvince(province)) {
+      throw new Error("Select your province");
+    }
+    const customerName =
+      firstName && lastName ? `${firstName} ${lastName}` : data.customerName.trim();
+    const application = data.application
+      ? {
+          ...data.application,
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          ...(province ? { province } : {}),
+        }
+      : firstName || lastName || province
+        ? {
+            ...(firstName ? { firstName } : {}),
+            ...(lastName ? { lastName } : {}),
+            ...(province ? { province } : {}),
+          }
+        : undefined;
     const settings = {
       ...(await loadQuoteSettingsAsync()),
       ...(data.termMonths ? { termMonths: data.termMonths } : {}),
@@ -488,7 +559,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       image = inventoryTileHandoffUrl(v.id);
     }
 
-    const quote = calculateLease(priceCents, settings);
+    const quote = calculatePublicLease(priceCents, settings);
     if (!image) image = inventoryTileHandoffUrl(data.vehicleId);
     const handoff = await handoffLeaseToCrm({
       vehicleId: data.vehicleId,
@@ -499,12 +570,14 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       dealerCity,
       dealerProvince,
       quote,
-      customerName: data.customerName,
+      customerName,
+      firstName: firstName || undefined,
+      lastName: lastName || undefined,
       customerEmail: data.customerEmail,
       customerPhone: data.customerPhone,
       notes: data.notes,
-      source: data.source || "apply_now",
-      application: data.application,
+      source,
+      application,
       year,
       make,
       model,
