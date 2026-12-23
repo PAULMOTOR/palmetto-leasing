@@ -16,6 +16,13 @@ import {
   DEFAULT_QUOTE_SETTINGS,
 } from "@/lib/leasing/calc";
 import { calculatePublicLease, PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
+import { publicTaxOnMonthly } from "@/lib/leasing/public-tax";
+import {
+  isLeaseProvince,
+  readShopperProvince,
+  writeShopperProvince,
+} from "@/lib/leasing/shopper-province";
+import { LEASE_PROVINCES } from "@/lib/leasing/tax";
 import { getVehicleGallery, submitLeaseQuote } from "@/lib/leasing/queries";
 import {
   buildVehicleGalleryPool,
@@ -280,12 +287,13 @@ export function VehicleQuotePanel({
     setKmPerYear(BASE_KM_PER_YEAR);
   }, [vehicle.price_cents, vehicle.id]);
   const [step, setStep] = useState<"quote" | "apply" | "done">("quote");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
-  const [province, setProvince] = useState("QC");
+  const [province, setProvinceState] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [employer, setEmployer] = useState("");
   const [occupation, setOccupation] = useState("");
@@ -325,6 +333,21 @@ export function VehicleQuotePanel({
       }),
     [vehicle.price_cents, baseSettings, termMonths, downRate, kmPerYear],
   );
+  const taxQuote = useMemo(
+    () => publicTaxOnMonthly(quote.monthlyPaymentCents, vehicle.price_cents, province),
+    [quote.monthlyPaymentCents, vehicle.price_cents, province],
+  );
+
+  useEffect(() => {
+    const saved = readShopperProvince();
+    if (saved) setProvinceState(saved);
+  }, []);
+
+  const setProvince = (code: string) => {
+    const next = isLeaseProvince(code) ? code.trim().toUpperCase() : "";
+    setProvinceState(next);
+    writeShopperProvince(next);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -380,6 +403,16 @@ export function VehicleQuotePanel({
 
   async function onApply(e: React.FormEvent) {
     e.preventDefault();
+    const first = firstName.trim();
+    const last = lastName.trim();
+    if (!first || !last) {
+      toast.error("Enter your legal first and last name as they appear on ID");
+      return;
+    }
+    if (!isLeaseProvince(province)) {
+      toast.error("Select your province");
+      return;
+    }
     if (!consent) {
       toast.error("Credit consent required");
       return;
@@ -389,7 +422,9 @@ export function VehicleQuotePanel({
       const result = await submitLeaseQuote({
         data: {
           vehicleId: vehicle.id,
-          customerName: name,
+          customerName: `${first} ${last}`,
+          firstName: first,
+          lastName: last,
           customerEmail: email,
           customerPhone: phone,
           source: "apply_now",
@@ -398,6 +433,8 @@ export function VehicleQuotePanel({
           notes: `In-card apply · ${vehicle.year} ${vehicle.make} ${vehicle.model} · ${termMonths}mo · ${(downRate * 100).toFixed(0)}% down · ${formatNumber(kmPerYear)} km/yr`,
           kmPerYear,
           application: {
+            firstName: first,
+            lastName: last,
             address,
             city,
             province,
@@ -451,7 +488,30 @@ export function VehicleQuotePanel({
             {formatCadExact(quote.monthlyPaymentCents)}
             <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
           </p>
-          <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+          {taxQuote ? (
+            <>
+              <p className="text-[11px] text-fg-subtle">
+                Before tax · {PLUS_APPLICABLE_TAX}
+              </p>
+              <p className="mt-1 text-[12px] tabular-nums text-fg-muted">
+                Tax ({taxQuote.taxLabel}){" "}
+                <span className="font-medium text-fg">{formatCadExact(taxQuote.monthlyTaxCents)}</span>
+                /mo
+              </p>
+              <p className="text-[13px] font-medium tabular-nums text-fg">
+                {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
+              </p>
+            </>
+          ) : (
+            <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+          )}
+          <div className="mt-2 max-w-xs">
+            <ProvinceSelect
+              value={province}
+              onChange={setProvince}
+              placeholder="Select your province to see tax"
+            />
+          </div>
           <p className="mt-0.5 text-[11px] text-fg-subtle">
             {quote.termMonths} mo · {(quote.downRate * 100).toFixed(0)}% down ·{" "}
             {(quote.residualRate * 100).toFixed(1)}% residual · {aprPct}% APR ·{" "}
@@ -696,11 +756,21 @@ export function VehicleQuotePanel({
               {formatCadExact(quote.monthlyPaymentCents)}/mo
             </span>
             <span className="text-fg-subtle"> · {PLUS_APPLICABLE_TAX}</span>
+            {taxQuote ? (
+              <span className="text-fg-subtle">
+                {" "}
+                · {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
+              </span>
+            ) : null}
             {" · "}
             {termMonths} mo · {(downRate * 100).toFixed(0)}% down · {formatNumber(kmPerYear)} km/yr
           </p>
+          <p className="text-[11px] text-fg-muted">
+            Legal name as it appears on your ID.
+          </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Full name" value={name} onChange={setName} required />
+            <Field label="First name" value={firstName} onChange={setFirstName} required />
+            <Field label="Last name" value={lastName} onChange={setLastName} required />
             <Field label="Email" value={email} onChange={setEmail} type="email" required />
             <Field label="Phone" value={phone} onChange={setPhone} type="tel" />
             <Field
@@ -711,7 +781,12 @@ export function VehicleQuotePanel({
             />
             <Field label="Address" value={address} onChange={setAddress} className="sm:col-span-2" />
             <Field label="City" value={city} onChange={setCity} />
-            <Field label="Province" value={province} onChange={setProvince} />
+            <ProvinceSelect
+              value={province}
+              onChange={setProvince}
+              placeholder="Select your province"
+              required
+            />
             <Field label="Postal" value={postalCode} onChange={setPostalCode} />
             <Field label="Employer" value={employer} onChange={setEmployer} />
             <Field
@@ -785,6 +860,38 @@ function Chip({
     >
       {label}
     </button>
+  );
+}
+
+function ProvinceSelect({
+  value,
+  onChange,
+  placeholder,
+  required,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="block text-left">
+      <span className="mb-0.5 block text-[10px] tracking-wide text-fg-subtle uppercase">Province</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required={required}
+        className="h-9 w-full rounded-full border border-border bg-surface px-3 text-sm text-fg outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/20"
+        aria-label="Province"
+      >
+        <option value="">{placeholder}</option>
+        {LEASE_PROVINCES.map((p) => (
+          <option key={p.code} value={p.code}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

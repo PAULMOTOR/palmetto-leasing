@@ -114,6 +114,8 @@ export async function handoffLeaseToCrm(input: {
   dealerProvince?: string | null;
   quote: LeaseQuote;
   customerName: string;
+  firstName?: string;
+  lastName?: string;
   customerEmail: string;
   customerPhone?: string;
   notes?: string;
@@ -134,8 +136,14 @@ export async function handoffLeaseToCrm(input: {
     "https://www.palmettoleasing.com";
 
   const app = input.application ?? {};
-  const name = input.customerName.trim();
+  const explicitFirst = field(input.firstName) || field(app.firstName);
+  const explicitLast = field(input.lastName) || field(app.lastName);
+  const name =
+    explicitFirst && explicitLast
+      ? `${explicitFirst} ${explicitLast}`
+      : input.customerName.trim();
   const nameParts = name.split(/\s+/).filter(Boolean);
+  const shopperProvince = field(app.province);
   const email = input.customerEmail.trim().toLowerCase();
   const phone = field(input.customerPhone);
   const creditConsent = app.consentCredit === true || app.creditConsent === true;
@@ -182,11 +190,11 @@ export async function handoffLeaseToCrm(input: {
     photos: image ? [image] : undefined,
     kmPerYear: input.quote.kmPerYear,
     excessKmPenalty: input.quote.excessKmPenaltyPerKm,
-    firstName: nameParts[0] || "",
-    lastName: nameParts.slice(1).join(" "),
+    firstName: explicitFirst || nameParts[0] || "",
+    lastName: explicitLast || nameParts.slice(1).join(" "),
     address: field(app.address),
     city: field(app.city),
-    province: field(app.province),
+    ...(shopperProvince ? { province: shopperProvince } : {}),
     postal: field(app.postalCode),
     employer: field(app.employer),
     occupation: field(app.occupation),

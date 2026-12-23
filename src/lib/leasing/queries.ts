@@ -23,6 +23,7 @@ import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
+import { isLeaseProvince } from "./shopper-province";
 
 function rowHasDealerPhotos(
   row: { photo_urls?: string; specs_json?: string },
@@ -421,6 +422,8 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       .object({
         vehicleId: z.string().min(1),
         customerName: z.string().min(1).max(120),
+        firstName: z.string().max(60).optional(),
+        lastName: z.string().max(60).optional(),
         customerEmail: z.string().email(),
         customerPhone: z.string().max(40).optional(),
         notes: z.string().max(1000).optional(),
@@ -430,6 +433,8 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
         kmPerYear: z.number().int().min(6000).max(200000).optional(),
         application: z
           .object({
+            firstName: z.string().max(60).optional(),
+            lastName: z.string().max(60).optional(),
             address: z.string().max(200).optional(),
             city: z.string().max(80).optional(),
             province: z.string().max(40).optional(),
@@ -445,6 +450,34 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    const source = data.source || "apply_now";
+    const firstName = (data.firstName || data.application?.firstName || "").trim();
+    const lastName = (data.lastName || data.application?.lastName || "").trim();
+    const province = (data.application?.province || "").trim().toUpperCase();
+    if (source === "apply_now") {
+      if (!firstName || !lastName) {
+        throw new Error("Legal first and last name are required");
+      }
+      if (!isLeaseProvince(province)) {
+        throw new Error("Select your province");
+      }
+    }
+    const customerName =
+      firstName && lastName ? `${firstName} ${lastName}` : data.customerName.trim();
+    const application = data.application
+      ? {
+          ...data.application,
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          ...(province ? { province } : { province: undefined }),
+        }
+      : firstName || lastName || province
+        ? {
+            ...(firstName ? { firstName } : {}),
+            ...(lastName ? { lastName } : {}),
+            ...(province ? { province } : {}),
+          }
+        : undefined;
     const settings = {
       ...(await loadQuoteSettingsAsync()),
       ...(data.termMonths ? { termMonths: data.termMonths } : {}),
@@ -536,12 +569,14 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       dealerCity,
       dealerProvince,
       quote,
-      customerName: data.customerName,
+      customerName,
+      firstName: firstName || undefined,
+      lastName: lastName || undefined,
       customerEmail: data.customerEmail,
       customerPhone: data.customerPhone,
       notes: data.notes,
-      source: data.source || "apply_now",
-      application: data.application,
+      source,
+      application,
       year,
       make,
       model,

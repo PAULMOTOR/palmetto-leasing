@@ -31,7 +31,8 @@ export function calculatePublicLease(
     residual: structured.residualCents / 100,
     annualRate: PUBLIC_APR,
     term: structured.termMonths,
-    province: "QC",
+    // Pre-tax monthly does not depend on province. Leave blank — never assume QC.
+    province: "",
   });
   const monthlyPaymentCents = Math.round(crm.monthlyBeforeTax * 100);
   const depMonthly = Math.round(
