@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
+import { CONTACT, telHref } from "@/lib/leasing/contact";
 
 /**
  * Logo is absolutely centered on the same max-width axis as the inventory grid
@@ -47,12 +47,12 @@ export function Header() {
 
         {/* Right cluster — does not affect logo centering */}
         <div className="absolute right-4 bottom-2.5 flex flex-col items-end gap-1.5 sm:right-6 sm:bottom-3">
-          <Link
-            to="/login"
-            className="text-[11px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg"
+          <a
+            href={telHref()}
+            className="text-[11px] font-medium tracking-[0.12em] text-fg-muted uppercase transition-colors hover:text-fg"
           >
-            Login
-          </Link>
+            {CONTACT.phoneDisplay}
+          </a>
           <a
             href="https://www.paulmotorleasing.com"
             target="_blank"
@@ -124,9 +124,9 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           What is Palmetto?
         </h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Palmetto is a portal for{" "}
-          <span className="font-medium text-fg">trusted dealer partners</span> to list their
-          vehicles and deliver lease quotes and applications — with{" "}
+          Palmetto is the leasing house of{" "}
+          <span className="font-medium text-fg">Paul Motor Co., est. 1918</span> — luxury, exotic,
+          and collector cars for Canadian buyers, with{" "}
           <span className="font-medium text-fg">5-minute approval</span>.
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">

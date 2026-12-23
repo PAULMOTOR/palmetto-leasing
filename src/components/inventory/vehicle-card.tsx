@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import {
-  calculateLease,
   LEASE_TERM_OPTIONS,
   minDownRateForPrice,
   defaultDownRateForPrice,
@@ -15,6 +15,7 @@ import {
   type QuoteSettings,
   DEFAULT_QUOTE_SETTINGS,
 } from "@/lib/leasing/calc";
+import { calculatePublicLease, PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
 import { getVehicleGallery, submitLeaseQuote } from "@/lib/leasing/queries";
 import {
   buildVehicleGalleryPool,
@@ -128,8 +129,8 @@ export function VehicleCard({
   const settings = quoteSettings ?? DEFAULT_QUOTE_SETTINGS;
   const articleRef = useRef<HTMLElement>(null);
 
-  const [learnOpen, setLearnOpen] = useState(false);
   const dealerLabel = (vehicle.dealer_name || "Partner dealer").toUpperCase();
+  const monthlyFrom = vehicle.monthly_payment_cents;
 
   useEffect(() => {
     const el = articleRef.current;
@@ -139,11 +140,11 @@ export function VehicleCard({
       return;
     }
     const fit = () => {
-      const shell = document.getElementById("inventory-filter-shell");
       const bar = document.getElementById("inventory-filters");
-      const shellTop = shell ? Number.parseFloat(getComputedStyle(shell).top) || 0 : 76;
+      const header = document.querySelector("header");
+      const headerHeight = header?.getBoundingClientRect().height ?? 76;
       const barHeight = bar?.offsetHeight ?? 168;
-      const gap = shellTop + barHeight + 12;
+      const gap = headerHeight + barHeight + 12;
       const room = window.innerHeight - gap - 12;
       const available = room >= 220 ? room : Math.max(220, window.innerHeight - 24);
       el.style.maxHeight = `${available}px`;
@@ -177,21 +178,20 @@ export function VehicleCard({
         )}
       >
         <div className={cn("flex h-full min-h-0 min-w-0 flex-col", expanded && "overflow-hidden")}>
-          {/* Square stage — click the car to open the lease quote */}
-          <button
-            type="button"
-            onClick={onToggleLease}
-            aria-expanded={expanded}
-            aria-label={expanded ? `Close lease quote for ${title}` : `Open lease quote for ${title}`}
+          {/* Square stage — open the on-site vehicle page */}
+          <Link
+            to="/vehicle/$slug"
+            params={{ slug: vehicle.slug }}
+            aria-label={`View ${title}`}
             className={cn(
-              "relative w-full cursor-pointer overflow-hidden bg-white text-left",
+              "relative block w-full cursor-pointer overflow-hidden bg-white text-left",
               expanded
                 ? "h-[22vh] max-h-40 shrink-0 md:h-auto md:max-h-none md:min-h-0 md:flex-1"
                 : "aspect-square",
             )}
           >
             <TileThumb vehicle={vehicle} title={title} priority={index < 3} />
-          </button>
+          </Link>
 
           <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", expanded && "shrink-0")}>
             <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
@@ -199,7 +199,13 @@ export function VehicleCard({
             </p>
 
             <h3 className="max-w-full px-1 text-[13px] leading-snug font-normal tracking-wide break-words text-fg-muted sm:text-sm">
-              {title}
+              <Link
+                to="/vehicle/$slug"
+                params={{ slug: vehicle.slug }}
+                className="transition-colors hover:text-fg"
+              >
+                {title}
+              </Link>
             </h3>
 
             <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-price sm:text-sm">
@@ -207,6 +213,10 @@ export function VehicleCard({
               <span className="mx-1.5 text-fg-subtle">-</span>
               <span className="tabular-nums">{formatNumber(vehicle.mileage)} KM</span>
             </p>
+            <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-fg sm:text-sm">
+              From {formatCadExact(monthlyFrom)}/mo
+            </p>
+            <p className="text-[10px] tracking-wide text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
 
             <div className="mt-3 flex w-full items-center justify-center gap-4">
               <button
@@ -221,37 +231,29 @@ export function VehicleCard({
               >
                 {expanded ? "Close" : "Lease"}
               </button>
-              <button
-                type="button"
-                onClick={() => setLearnOpen(true)}
+              <Link
+                to="/vehicle/$slug"
+                params={{ slug: vehicle.slug }}
                 className="inline-flex items-center gap-0.5 text-[13px] font-medium text-fg-muted transition-colors duration-[var(--motion-quick)] hover:text-fg"
               >
                 Learn More
                 <ChevronRight className="size-3.5 opacity-60" aria-hidden />
-              </button>
+              </Link>
             </div>
           </div>
         </div>
 
         {expanded && (
           <div className="h-full min-h-0 min-w-0 overflow-hidden border-t border-border bg-surface-2/40 md:border-t-0 md:border-l">
-            <InCardQuote vehicle={vehicle} baseSettings={settings} onClose={onToggleLease} />
+            <VehicleQuotePanel vehicle={vehicle} baseSettings={settings} onClose={onToggleLease} />
           </div>
         )}
       </div>
-
-      {learnOpen && (
-        <LearnMoreDialog
-          dealerName={vehicle.dealer_name || "the dealer"}
-          listingUrl={vehicle.dealer_listing_url}
-          onClose={() => setLearnOpen(false)}
-        />
-      )}
     </article>
   );
 }
 
-function InCardQuote({
+export function VehicleQuotePanel({
   vehicle,
   baseSettings,
   onClose,
@@ -315,7 +317,7 @@ function InCardQuote({
 
   const quote = useMemo(
     () =>
-      calculateLease(vehicle.price_cents, {
+      calculatePublicLease(vehicle.price_cents, {
         ...baseSettings,
         termMonths,
         downPaymentRate: downRate,
@@ -410,7 +412,7 @@ function InCardQuote({
       setLeadId(result.leadId);
       setStep("done");
       toast.success("Application submitted", {
-        description: `CRM lead #${result.leadId}`,
+        description: `Reference #${result.leadId}`,
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not submit");
@@ -449,6 +451,7 @@ function InCardQuote({
             {formatCadExact(quote.monthlyPaymentCents)}
             <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
           </p>
+          <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
           <p className="mt-0.5 text-[11px] text-fg-subtle">
             {quote.termMonths} mo · {(quote.downRate * 100).toFixed(0)}% down ·{" "}
             {(quote.residualRate * 100).toFixed(1)}% residual · {aprPct}% APR ·{" "}
@@ -682,7 +685,7 @@ function InCardQuote({
             </button>
           </div>
           <p className="text-center text-[10px] text-fg-subtle">
-            Built-in lease application · feeds CRM
+            Apply online · 5-minute approval · {PLUS_APPLICABLE_TAX}
           </p>
         </div>
       ) : (
@@ -692,6 +695,7 @@ function InCardQuote({
             <span className="font-medium text-fg">
               {formatCadExact(quote.monthlyPaymentCents)}/mo
             </span>
+            <span className="text-fg-subtle"> · {PLUS_APPLICABLE_TAX}</span>
             {" · "}
             {termMonths} mo · {(downRate * 100).toFixed(0)}% down · {formatNumber(kmPerYear)} km/yr
           </p>
@@ -813,66 +817,6 @@ function Field({
         className="h-9 w-full rounded-full border border-border bg-surface px-3 text-sm text-fg outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/20"
       />
     </label>
-  );
-}
-
-function LearnMoreDialog({
-  dealerName,
-  listingUrl,
-  onClose,
-}: {
-  dealerName: string;
-  listingUrl: string;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="learn-more-title"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-[var(--radius-xl)] border border-border bg-surface p-6 shadow-[var(--shadow-card-hover)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="learn-more-title" className="text-base font-medium tracking-tight text-fg">
-          Leaving Palmetto
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-fg-muted">
-          You are about to open the dealer listing on{" "}
-          <span className="font-medium text-fg">{dealerName}</span>. Lease quotes and applications stay
-          on this site.
-        </p>
-        <div className="mt-5 flex flex-col gap-2">
-          <a
-            href={listingUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
-          >
-            Continue to dealer site
-          </a>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center justify-center rounded-full text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
-          >
-            Stay here
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 

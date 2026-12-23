@@ -3,7 +3,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { calculateLease } from "./calc";
+import { calculatePublicLease } from "./public-quote";
 import {
   getCatalogVehicleById,
   getCatalogVehicleBySlug,
@@ -49,7 +49,7 @@ async function toCard(
   settings?: Awaited<ReturnType<typeof loadQuoteSettingsAsync>>,
 ): Promise<VehicleCard> {
   const qs = settings ?? (await loadQuoteSettingsAsync());
-  const quote = calculateLease(Number(row.price_cents), qs);
+  const quote = calculatePublicLease(Number(row.price_cents), qs);
   const photos = parsePhotos(row.photo_urls).length
     ? parsePhotos(row.photo_urls)
     : [];
@@ -210,14 +210,51 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.slug = ${data.slug}
+          and v.status = 'active' and d.active = true and v.price_cents >= 15000000
+          and v.thumbnail_url like 'data:image/%'
+          and coalesce(v.thumbnail_source, '') = 'photographed'
         limit 1
       `;
       if (rows[0] && rowOnShopperGrid(rows[0])) return toCard(rows[0]);
+      return null;
     } catch {
       /* fall through */
     }
     return getCatalogVehicleBySlug(data.slug, await loadQuoteSettingsAsync());
   });
+
+/** Direct DB read for sitemap.xml — do not wrap this in a server-fn HTTP hop. */
+export async function loadShopperVehicleSlugs(): Promise<string[]> {
+  try {
+    const sql = await getSql();
+    const rows = await sql<
+      Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+    >`
+      select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+      from vehicles v
+      join dealerships d on d.id = v.dealership_id
+      where v.status = 'active' and d.active = true and v.price_cents >= 15000000
+        and v.thumbnail_url like 'data:image/%'
+        and coalesce(v.thumbnail_source, '') = 'photographed'
+      order by v.price_cents desc
+    `;
+    const seen = new Set<string>();
+    const slugs: string[] = [];
+    for (const row of rows.filter(rowOnShopperGrid)) {
+      const slug = (row.slug || "").trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      slugs.push(slug);
+    }
+    return slugs;
+  } catch {
+    return listCatalogVehicles(await loadQuoteSettingsAsync()).map((v) => v.slug);
+  }
+}
+
+export const listShopperVehicleSlugs = createServerFn({ method: "GET" }).handler(async () => {
+  return loadShopperVehicleSlugs();
+});
 
 export const listDealers = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -488,7 +525,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       image = inventoryTileHandoffUrl(v.id);
     }
 
-    const quote = calculateLease(priceCents, settings);
+    const quote = calculatePublicLease(priceCents, settings);
     if (!image) image = inventoryTileHandoffUrl(data.vehicleId);
     const handoff = await handoffLeaseToCrm({
       vehicleId: data.vehicleId,

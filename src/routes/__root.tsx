@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Palmetto — premium Canadian auto leasing. A division of Paul Motor Co. Live lease quotes from partner dealer inventory.",
+          "Palmetto — luxury, exotic, and collector car leasing in Canada. A division of Paul Motor Co., est. 1918. Live quotes and 5-minute approval.",
       },
       { name: "apple-mobile-web-app-title", content: APP_NAME },
       { name: "theme-color", content: "#ececec" },

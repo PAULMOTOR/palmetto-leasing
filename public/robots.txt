@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /desk
+Disallow: /admin
+Disallow: /login
+Disallow: /portal
+
+Sitemap: https://www.palmettoleasing.com/sitemap.xml

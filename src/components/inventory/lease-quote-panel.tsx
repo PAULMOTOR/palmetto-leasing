@@ -2,11 +2,8 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard } from "@/lib/leasing/types";
-import {
-  calculateLease,
-  LEASE_TERM_MONTHS,
-  residualForTerm,
-} from "@/lib/leasing/calc";
+import { LEASE_TERM_MONTHS, residualForTerm } from "@/lib/leasing/calc";
+import { calculatePublicLease, PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
 import { submitLeaseQuote } from "@/lib/leasing/queries";
 import { formatCad, formatCadExact } from "@/lib/utils";
 
@@ -18,7 +15,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   const [done, setDone] = useState<{ leadId: string | number } | null>(null);
 
   const quote = useMemo(
-    () => calculateLease(vehicle.price_cents, { termMonths: LEASE_TERM_MONTHS }),
+    () => calculatePublicLease(vehicle.price_cents, { termMonths: LEASE_TERM_MONTHS }),
     [vehicle.price_cents],
   );
   const residualPct = Math.round(quote.residualRate * 100);
@@ -37,8 +34,8 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
         },
       });
       setDone({ leadId: result.leadId });
-      toast.success("Quote sent to CRM", {
-        description: `Lead #${result.leadId}`,
+      toast.success("Quote request sent", {
+        description: `Reference #${result.leadId}`,
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not submit quote");
@@ -71,6 +68,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
             {formatCadExact(quote.monthlyPaymentCents)}
             <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
           </p>
+          <p className="mt-1 text-xs text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
           <p className="mt-1 text-xs text-fg-subtle">
             {LEASE_TERM_MONTHS} mo · 20% down · {residualPct}% residual
           </p>
@@ -85,7 +83,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
 
       <form onSubmit={onSubmit} className="space-y-3">
         <p className="text-xs text-fg-muted">
-          Apply on this quote — feeds our CRM. Residual for {LEASE_TERM_MONTHS} mo is{" "}
+          Apply on this quote. Residual for {LEASE_TERM_MONTHS} mo is{" "}
           {(residualForTerm(LEASE_TERM_MONTHS) * 100).toFixed(0)}%.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">

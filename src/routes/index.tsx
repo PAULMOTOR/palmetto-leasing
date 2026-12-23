@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Phone, Search, X } from "lucide-react";
 import { z } from "zod";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
-import {
-  bootstrapInventory,
-  getInventoryStats,
-  listVehicles,
-} from "@/lib/leasing/queries";
+import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
   MONTHLY_RANGES,
   type MonthlyRangeId,
@@ -15,70 +11,143 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
+import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
 import { canonicalMake, uniqueCanonicalMakes } from "@/lib/leasing/makes";
 
+const SORT_OPTIONS = [
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "newest", label: "Newest" },
+  { value: "monthly", label: "Monthly payment" },
+] as const;
+
+type SortId = (typeof SORT_OPTIONS)[number]["value"];
+
+const MONTHLY_IDS = MONTHLY_RANGES.map((r) => r.id);
+
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>) =>
-    z
+  validateSearch: (search: Record<string, unknown>) => {
+    const dealer =
+      typeof search.dealer === "string" && /^[a-z0-9-]{2,64}$/i.test(search.dealer)
+        ? search.dealer.toLowerCase()
+        : undefined;
+    const make = typeof search.make === "string" && search.make.trim() ? search.make.trim() : undefined;
+    const model =
+      typeof search.model === "string" && search.model.trim() ? search.model.trim() : undefined;
+    const year =
+      typeof search.year === "string" && /^(19|20)\d{2}$/.test(search.year)
+        ? search.year
+        : typeof search.year === "number" && search.year >= 1980
+          ? String(search.year)
+          : undefined;
+    const monthly =
+      typeof search.monthly === "string" && MONTHLY_IDS.includes(search.monthly as MonthlyRangeId)
+        ? (search.monthly as MonthlyRangeId)
+        : undefined;
+    const q = typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined;
+    const sort =
+      typeof search.sort === "string" && SORT_OPTIONS.some((s) => s.value === search.sort)
+        ? (search.sort as SortId)
+        : undefined;
+    const pageRaw = typeof search.page === "number" ? search.page : Number(search.page);
+    const page = Number.isFinite(pageRaw) && pageRaw > 1 ? Math.floor(pageRaw) : undefined;
+    return z
       .object({
         dealer: z.string().optional(),
+        make: z.string().optional(),
+        model: z.string().optional(),
+        year: z.string().optional(),
+        monthly: z.enum(["1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"]).optional(),
+        q: z.string().optional(),
+        sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
+        page: z.number().optional(),
       })
-      .parse({
-        dealer:
-          typeof search.dealer === "string" && /^[a-z0-9-]{2,64}$/i.test(search.dealer)
-            ? search.dealer.toLowerCase()
-            : undefined,
-      }),
+      .parse({ dealer, make, model, year, monthly, q, sort, page });
+  },
   component: InventoryPage,
 });
 
-/** Hide filters after this much idle while scrolled down; re-show on scroll. */
-const FILTER_IDLE_MS = 1200;
-/** Stay fully visible while near the top of the page. */
-const TOP_ALWAYS_VISIBLE_PX = 48;
 /** Cards per page. Full catalog stays in memory so filters still run over every car. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
+
+type InventorySearch = {
+  dealer?: string;
+  make?: string;
+  model?: string;
+  year?: string;
+  monthly?: MonthlyRangeId;
+  q?: string;
+  sort?: SortId;
+  page?: number;
+};
 
 function InventoryPage() {
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
   const [vehicles, setVehicles] = useState<VehicleCardType[]>([]);
-  const [stats, setStats] = useState<{ total: number } | null>(null);
   const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(DEFAULT_QUOTE_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [queryDraft, setQueryDraft] = useState(search.q || "");
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const [year, setYear] = useState("");
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [monthly, setMonthly] = useState<MonthlyRangeId | "">("");
-  const [dealer, setDealer] = useState(search.dealer || "");
+  const dealer = search.dealer || "";
+  const year = search.year || "";
+  const make = search.make || "";
+  const model = search.model || "";
+  const monthly = search.monthly || "";
+  const q = search.q || "";
+  const sort: SortId = search.sort || "price_desc";
+  const page = search.page || 1;
 
-  const [filtersVisible, setFiltersVisible] = useState(true);
-  const [filterPinned, setFilterPinned] = useState(false);
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastY = useRef(0);
+  const patchSearch = (patch: InventorySearch, resetPage = true) => {
+    const next: InventorySearch = {
+      dealer: dealer || undefined,
+      make: make || undefined,
+      model: model || undefined,
+      year: year || undefined,
+      monthly: monthly || undefined,
+      q: q || undefined,
+      sort: sort === "price_desc" ? undefined : sort,
+      page: page > 1 ? page : undefined,
+      ...patch,
+    };
+    if (resetPage) next.page = undefined;
+    void navigate({
+      search: {
+        dealer: next.dealer || undefined,
+        make: next.make || undefined,
+        model: next.model || undefined,
+        year: next.year || undefined,
+        monthly: next.monthly || undefined,
+        q: next.q || undefined,
+        sort: next.sort && next.sort !== "price_desc" ? next.sort : undefined,
+        page: next.page && next.page > 1 ? next.page : undefined,
+      },
+      replace: true,
+    });
+  };
+
+  useEffect(() => {
+    setQueryDraft(search.q || "");
+  }, [search.q]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
       try {
-        const [list, st, qs] = await Promise.all([
+        const [list, qs] = await Promise.all([
           listVehicles({ data: { sort: "price_desc" } }),
-          getInventoryStats(),
           getQuoteSettings().catch(() => DEFAULT_QUOTE_SETTINGS),
         ]);
         if (cancelled) return;
         setVehicles(list);
-        setStats({ total: st.total });
         setQuoteSettings(qs);
         void bootstrapInventory();
       } finally {
@@ -89,67 +158,6 @@ function InventoryPage() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    lastY.current = window.scrollY;
-
-    const clearIdle = () => {
-      if (idleTimer.current) clearTimeout(idleTimer.current);
-      idleTimer.current = null;
-    };
-
-    const atTop = () => window.scrollY <= TOP_ALWAYS_VISIBLE_PX;
-
-    const scheduleHide = () => {
-      clearIdle();
-      if (atTop() || filterPinned) {
-        setFiltersVisible(true);
-        return;
-      }
-      idleTimer.current = setTimeout(() => {
-        if (!filterPinned && !atTop()) setFiltersVisible(false);
-      }, FILTER_IDLE_MS);
-    };
-
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (atTop()) {
-        setFiltersVisible(true);
-        clearIdle();
-      } else if (Math.abs(y - lastY.current) > 2) {
-        setFiltersVisible(true);
-        scheduleHide();
-      }
-      lastY.current = y;
-    };
-
-    if (atTop()) {
-      setFiltersVisible(true);
-    } else {
-      scheduleHide();
-    }
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      clearIdle();
-    };
-  }, [filterPinned]);
-
-  useEffect(() => {
-    if (filterPinned) {
-      setFiltersVisible(true);
-      return;
-    }
-    if (window.scrollY <= TOP_ALWAYS_VISIBLE_PX) {
-      setFiltersVisible(true);
-      return;
-    }
-    const t = setTimeout(() => {
-      if (window.scrollY > TOP_ALWAYS_VISIBLE_PX) setFiltersVisible(false);
-    }, FILTER_IDLE_MS);
-    return () => clearTimeout(t);
-  }, [filterPinned]);
 
   const dealers = useMemo(() => {
     const map = new Map<string, string>();
@@ -188,9 +196,32 @@ function InventoryPage() {
     if (make) list = list.filter((v) => canonicalMake(v.make) === make);
     if (model) list = list.filter((v) => v.model === model);
     if (monthly) list = list.filter((v) => inMonthlyRange(v.monthly_payment_cents, monthly));
-    return list;
-  }, [dealerPool, year, make, model, monthly]);
+    if (q) {
+      const needle = q.toLowerCase();
+      list = list.filter((v) =>
+        `${v.year} ${v.make} ${v.model} ${v.trim} ${v.exterior_color} ${v.dealer_name}`
+          .toLowerCase()
+          .includes(needle),
+      );
+    }
+    const sorted = list.slice();
+    switch (sort) {
+      case "price_asc":
+        sorted.sort((a, b) => a.price_cents - b.price_cents);
+        break;
+      case "newest":
+        sorted.sort((a, b) => b.year - a.year || b.price_cents - a.price_cents);
+        break;
+      case "monthly":
+        sorted.sort((a, b) => a.monthly_payment_cents - b.monthly_payment_cents);
+        break;
+      default:
+        sorted.sort((a, b) => b.price_cents - a.price_cents);
+    }
+    return sorted;
+  }, [dealerPool, year, make, model, monthly, q, sort]);
 
+  const catalogCount = vehicles.length;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageStart = (currentPage - 1) * pageSize;
@@ -215,158 +246,201 @@ function InventoryPage() {
   }, [paged, expandedId, columns]);
 
   useEffect(() => {
-    setPage(1);
     setExpandedId(null);
-  }, [dealer, year, make, model, monthly, pageSize]);
+  }, [dealer, year, make, model, monthly, q, sort, pageSize, currentPage]);
 
   const goToPage = (next: number) => {
     const clamped = Math.min(Math.max(1, next), pageCount);
     if (clamped === currentPage) return;
-    setPage(clamped);
+    patchSearch({ page: clamped > 1 ? clamped : undefined }, false);
     setExpandedId(null);
     requestAnimationFrame(() => {
       gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
 
-  const setDealerParam = (slug: string) => {
-    void navigate({
-      search: { dealer: slug || undefined },
-      replace: true,
-    });
-  };
-
-  const hasFilters = Boolean(dealer || year || make || model || monthly);
+  const hasFilters = Boolean(dealer || year || make || model || monthly || q || sort !== "price_desc");
   const heroThumbs = useMemo(
     () => paged.slice(0, 3).map((v) => v.thumbnail_url).filter(Boolean),
     [paged],
   );
   const clearFilters = () => {
-    setDealer("");
-    setYear("");
-    setMake("");
-    setModel("");
-    setMonthly("");
-    setDealerParam("");
+    setQueryDraft("");
+    void navigate({ search: {}, replace: true });
   };
+
+  const wa = whatsappHref();
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
-      <div
-        id="inventory-filter-shell"
-        className={cn(
-          "pointer-events-none fixed inset-x-0 top-[4.75rem] z-30 sm:top-[5.25rem]",
-        )}
-        aria-hidden={!filtersVisible}
-      >
-        <div className="pointer-events-none mx-auto max-w-[1280px] px-4 sm:px-6">
-          <div
-            id="inventory-filters"
-            className={cn(
-              "pointer-events-auto origin-top border-b bg-[var(--color-canvas,#f3f3f3)]/95 px-4 py-4 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-md will-change-transform sm:px-6",
-              filtersVisible
-                ? "border-border/70"
-                : "border-transparent pointer-events-none",
-            )}
-            style={{
-              transform: filtersVisible
-                ? "translate3d(0, 0, 0)"
-                : "translate3d(0, calc(-100% - 12px), 0)",
-              opacity: filtersVisible ? 1 : 0,
-              transition:
-                "transform 480ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms cubic-bezier(0.4, 0, 0.2, 1)",
-            }}
-            onMouseEnter={() => setFilterPinned(true)}
-            onMouseLeave={() => setFilterPinned(false)}
-            onFocusCapture={() => setFilterPinned(true)}
-            onBlurCapture={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setFilterPinned(false);
-              }
-            }}
-          >
-            <p className="mb-2.5 text-[13px] text-fg-muted">
-              {loading
-                ? "Loading…"
-                : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
-              {hasFilters && stats && filtered.length !== stats.total ? (
-                <span className="text-fg-subtle"> · of {stats.total}</span>
-              ) : null}
-              {!loading && filtered.length > pageSize ? (
-                <span className="text-fg-subtle">
-                  {" "}
-                  · {rangeFrom}–{rangeTo}
-                </span>
-              ) : null}
-            </p>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border/50 pb-3">
-              <FilterSelect
-                label="Dealer"
-                value={dealer}
-                onChange={(v) => {
-                  setDealer(v);
-                  setYear("");
-                  setMake("");
-                  setModel("");
-                  setDealerParam(v);
-                }}
-                options={dealers}
-              />
-              <FilterSelect
-                label="Year"
-                value={year}
-                onChange={setYear}
-                options={years.map((y) => ({ value: String(y), label: String(y) }))}
-              />
-              <FilterSelect
-                label="Make"
-                value={make}
-                onChange={(v) => {
-                  setMake(v);
-                  setModel("");
-                }}
-                options={makes.map((m) => ({ value: m, label: m }))}
-              />
-              <FilterSelect
-                label="Model"
-                value={model}
-                onChange={setModel}
-                options={models.map((m) => ({ value: m, label: m }))}
-              />
-              <FilterSelect
-                label="Monthly Pmnt"
-                value={monthly}
-                onChange={(v) => setMonthly(v as MonthlyRangeId | "")}
-                options={MONTHLY_RANGES.map((r) => ({ value: r.id, label: r.label }))}
-              />
-              <FilterSelect
-                label="Per page"
-                value={String(pageSize)}
-                onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
-                options={PAGE_SIZE_OPTIONS.map((n) => ({
-                  value: String(n),
-                  label: `${n} per page`,
-                }))}
-                allowEmpty={false}
-              />
-              {hasFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors hover:text-fg"
-                >
-                  <X className="size-3.5" />
-                  Clear
-                </button>
-              )}
-            </div>
+      <section className="border-b border-border/70 pt-8 pb-8 sm:pt-10 sm:pb-10">
+        <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
+          Paul Motor Co. · est. 1918
+        </p>
+        <h1 className="mt-3 max-w-2xl font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
+          Lease a luxury, exotic, or collector car in Canada.
+        </h1>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-[15px]">
+          Photographed inventory, a live monthly quote, and 5-minute approval — with Canada-wide
+          leasing and delivery from Palmetto.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <a
+            href="#inventory-grid"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-palmetto px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            Browse inventory
+          </a>
+          <a
+            href={telHref()}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-brass px-5 text-sm font-medium text-palmetto transition-colors hover:bg-surface"
+          >
+            <Phone className="size-4" aria-hidden />
+            {CONTACT.phoneDisplay}
+          </a>
+          {wa ? (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-medium text-fg-muted transition-colors hover:text-fg"
+            >
+              WhatsApp
+            </a>
+          ) : null}
+        </div>
+      </section>
+
+      <section
+        aria-label="Why Palmetto"
+        className="grid gap-4 border-b border-border/70 py-6 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        {[
+          { title: "Est. 1918", body: "Paul Motor Co. heritage, now leasing through Palmetto." },
+          { title: "5-minute approval", body: "Apply online and hear back while the car is still in view." },
+          { title: "Canada-wide", body: "Leasing and delivery for buyers from coast to coast." },
+          {
+            title: "Talk to us",
+            body: CONTACT.phoneDisplay,
+            href: telHref(),
+          },
+        ].map((item) => (
+          <div key={item.title} className="rounded-[var(--radius-lg)] bg-surface px-4 py-4 shadow-[var(--shadow-card)]">
+            <p className="text-[11px] font-medium tracking-[0.16em] text-brass uppercase">{item.title}</p>
+            {item.href ? (
+              <a href={item.href} className="mt-1 block text-sm font-medium text-palmetto hover:underline">
+                {item.body}
+              </a>
+            ) : (
+              <p className="mt-1 text-sm leading-relaxed text-fg-muted">{item.body}</p>
+            )}
           </div>
+        ))}
+      </section>
+
+      <div
+        id="inventory-filters"
+        className="sticky top-[4.75rem] z-30 border-b border-border/70 bg-[var(--color-bg)]/95 py-4 backdrop-blur-md sm:top-[5.25rem]"
+      >
+        <p className="mb-2.5 text-[13px] text-fg-muted">
+          {loading
+            ? "Loading…"
+            : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
+          {hasFilters && catalogCount > 0 && filtered.length !== catalogCount ? (
+            <span className="text-fg-subtle"> · of {catalogCount}</span>
+          ) : null}
+          {!loading && filtered.length > pageSize ? (
+            <span className="text-fg-subtle">
+              {" "}
+              · {rangeFrom}–{rangeTo}
+            </span>
+          ) : null}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <label className="relative inline-flex min-w-[12rem] flex-1 items-center gap-2 text-[13px] text-fg-muted sm:max-w-xs">
+            <Search className="size-3.5 opacity-60" aria-hidden />
+            <input
+              type="search"
+              value={queryDraft}
+              onChange={(e) => setQueryDraft(e.target.value)}
+              onBlur={() => patchSearch({ q: queryDraft.trim() || undefined })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  patchSearch({ q: queryDraft.trim() || undefined });
+                }
+              }}
+              placeholder="Search make, model, colour…"
+              className="h-8 w-full bg-transparent text-[13px] text-fg outline-none placeholder:text-fg-subtle"
+              aria-label="Search inventory"
+            />
+          </label>
+          <FilterSelect
+            label="Dealer"
+            value={dealer}
+            onChange={(v) =>
+              patchSearch({ dealer: v || undefined, year: undefined, make: undefined, model: undefined })
+            }
+            options={dealers}
+          />
+          <FilterSelect
+            label="Year"
+            value={year}
+            onChange={(v) => patchSearch({ year: v || undefined })}
+            options={years.map((y) => ({ value: String(y), label: String(y) }))}
+          />
+          <FilterSelect
+            label="Make"
+            value={make}
+            onChange={(v) => patchSearch({ make: v || undefined, model: undefined })}
+            options={makes.map((m) => ({ value: m, label: m }))}
+          />
+          <FilterSelect
+            label="Model"
+            value={model}
+            onChange={(v) => patchSearch({ model: v || undefined })}
+            options={models.map((m) => ({ value: m, label: m }))}
+          />
+          <FilterSelect
+            label="Monthly Pmnt"
+            value={monthly}
+            onChange={(v) => patchSearch({ monthly: (v as MonthlyRangeId) || undefined })}
+            options={MONTHLY_RANGES.map((r) => ({ value: r.id, label: r.label }))}
+          />
+          <FilterSelect
+            label="Sort"
+            value={sort}
+            onChange={(v) => patchSearch({ sort: (v as SortId) || "price_desc" })}
+            options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
+            allowEmpty={false}
+          />
+          <FilterSelect
+            label="Per page"
+            value={String(pageSize)}
+            onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
+            options={PAGE_SIZE_OPTIONS.map((n) => ({
+              value: String(n),
+              label: `${n} per page`,
+            }))}
+            allowEmpty={false}
+          />
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors hover:text-fg"
+            >
+              <X className="size-3.5" />
+              Clear
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="pt-[5.5rem] sm:pt-24">
+      <div className="pt-6">
         {loading ? (
           <div className="flex min-h-[40vh] items-center justify-center text-fg-muted">
             <Loader2 className="size-6 animate-spin" />
@@ -385,11 +459,7 @@ function InventoryPage() {
             )}
           </div>
         ) : (
-          <div
-            ref={gridRef}
-            id="inventory-grid"
-            className="scroll-mt-36 sm:scroll-mt-44"
-          >
+          <div ref={gridRef} id="inventory-grid" className="scroll-mt-36 sm:scroll-mt-44">
             <div
               key={currentPage}
               className="grid min-w-0 grid-cols-1 gap-4 overflow-x-clip sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
@@ -420,6 +490,13 @@ function InventoryPage() {
           </div>
         )}
       </div>
+
+      <p className="mt-8 text-center text-[12px] text-fg-subtle">
+        New to leasing?{" "}
+        <Link to="/how-it-works" className="text-fg-muted underline-offset-2 hover:underline">
+          See how it works
+        </Link>
+      </p>
     </div>
   );
 }

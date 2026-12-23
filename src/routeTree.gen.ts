@@ -15,10 +15,12 @@ import { Route as CrmRouteImport } from './routes/crm'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
 import { Route as PortalDealerRouteImport } from './routes/portal/dealer'
+import { Route as VehicleSlugRouteImport } from './routes/vehicle/$slug'
 import { Route as ApiAdminCrawlRouteImport } from './routes/api/admin/crawl'
 import { Route as ApiAdminMailRouteImport } from './routes/api/admin/mail'
 import { Route as ApiAdminRerenderRouteImport } from './routes/api/admin/rerender'
@@ -63,6 +65,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeskSlugRoute = DeskSlugRouteImport.update({
   id: '/desk/$slug',
   path: '/desk/$slug',
@@ -81,6 +88,11 @@ const PortalClientRoute = PortalClientRouteImport.update({
 const PortalDealerRoute = PortalDealerRouteImport.update({
   id: '/portal/dealer',
   path: '/portal/dealer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VehicleSlugRoute = VehicleSlugRouteImport.update({
+  id: '/vehicle/$slug',
+  path: '/vehicle/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminCrawlRoute = ApiAdminCrawlRouteImport.update({
@@ -156,10 +168,12 @@ export interface FileRoutesByFullPath {
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -181,9 +195,11 @@ export interface FileRoutesByTo {
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -206,10 +222,12 @@ export interface FileRoutesById {
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -233,10 +251,12 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/sitemap.xml'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
     | '/api/admin/rerender'
@@ -258,9 +278,11 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/sitemap.xml'
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
     | '/api/admin/rerender'
@@ -282,10 +304,12 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/sitemap.xml'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
     | '/api/admin/rerender'
@@ -308,10 +332,12 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   InventoryRoute: typeof InventoryRoute
   LoginRoute: typeof LoginRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DeskSlugRoute: typeof DeskSlugRouteWithChildren
   LeaseSlugRoute: typeof LeaseSlugRoute
   PortalClientRoute: typeof PortalClientRoute
   PortalDealerRoute: typeof PortalDealerRoute
+  VehicleSlugRoute: typeof VehicleSlugRoute
   ApiAdminCrawlRoute: typeof ApiAdminCrawlRoute
   ApiAdminMailRoute: typeof ApiAdminMailRoute
   ApiAdminRerenderRoute: typeof ApiAdminRerenderRoute
@@ -366,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/desk/$slug': {
       id: '/desk/$slug'
       path: '/desk/$slug'
@@ -392,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/portal/dealer'
       fullPath: '/portal/dealer'
       preLoaderRoute: typeof PortalDealerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vehicle/$slug': {
+      id: '/vehicle/$slug'
+      path: '/vehicle/$slug'
+      fullPath: '/vehicle/$slug'
+      preLoaderRoute: typeof VehicleSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/crawl': {
@@ -515,10 +555,12 @@ const rootRouteChildren: RootRouteChildren = {
   HowItWorksRoute: HowItWorksRoute,
   InventoryRoute: InventoryRoute,
   LoginRoute: LoginRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   DeskSlugRoute: DeskSlugRouteWithChildren,
   LeaseSlugRoute: LeaseSlugRoute,
   PortalClientRoute: PortalClientRoute,
   PortalDealerRoute: PortalDealerRoute,
+  VehicleSlugRoute: VehicleSlugRoute,
   ApiAdminCrawlRoute: ApiAdminCrawlRoute,
   ApiAdminMailRoute: ApiAdminMailRoute,
   ApiAdminRerenderRoute: ApiAdminRerenderRoute,
