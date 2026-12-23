@@ -5,6 +5,7 @@
  */
 import type { LeaseQuote } from "@/lib/leasing/calc";
 import { resolveDealerSlug } from "@/lib/crm/dealers";
+import { normalizeShopperProvince } from "@/lib/leasing/shopper-province";
 
 /** Canonical Apply payload (what CRM_HANDOFF_URL receives). */
 export type HandoffPayload = {
@@ -143,7 +144,7 @@ export async function handoffLeaseToCrm(input: {
       ? `${explicitFirst} ${explicitLast}`
       : input.customerName.trim();
   const nameParts = name.split(/\s+/).filter(Boolean);
-  const shopperProvince = field(app.province);
+  const shopperProvince = normalizeShopperProvince(field(app.province));
   const email = input.customerEmail.trim().toLowerCase();
   const phone = field(input.customerPhone);
   const creditConsent = app.consentCredit === true || app.creditConsent === true;
@@ -204,7 +205,12 @@ export async function handoffLeaseToCrm(input: {
     source: input.source || "apply_now",
     site,
     createdAt: new Date().toISOString(),
-    application: input.application,
+    application: input.application
+      ? {
+          ...input.application,
+          ...(shopperProvince ? { province: shopperProvince } : {}),
+        }
+      : input.application,
   };
 
   const urlRaw = process.env.CRM_HANDOFF_URL?.trim();

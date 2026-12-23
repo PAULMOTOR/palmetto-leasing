@@ -23,7 +23,7 @@ import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
-import { isLeaseProvince } from "./shopper-province";
+import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 
 function rowHasDealerPhotos(
   row: { photo_urls?: string; specs_json?: string },
@@ -453,14 +453,15 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
     const source = data.source || "apply_now";
     const firstName = (data.firstName || data.application?.firstName || "").trim();
     const lastName = (data.lastName || data.application?.lastName || "").trim();
-    const province = (data.application?.province || "").trim().toUpperCase();
+    const province = normalizeShopperProvince(data.application?.province);
+    const publicSource = source === "apply_now" || source === "lease_quote";
     if (source === "apply_now") {
       if (!firstName || !lastName) {
         throw new Error("Legal first and last name are required");
       }
-      if (!isLeaseProvince(province)) {
-        throw new Error("Select your province");
-      }
+    }
+    if (publicSource && !isLeaseProvince(province)) {
+      throw new Error("Select your province");
     }
     const customerName =
       firstName && lastName ? `${firstName} ${lastName}` : data.customerName.trim();
@@ -469,7 +470,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
           ...data.application,
           ...(firstName ? { firstName } : {}),
           ...(lastName ? { lastName } : {}),
-          ...(province ? { province } : { province: undefined }),
+          ...(province ? { province } : {}),
         }
       : firstName || lastName || province
         ? {
