@@ -10,7 +10,7 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
-import { smsHref, telHref } from "@/lib/leasing/contact";
+import { telHref, whatsappHref } from "@/lib/leasing/contact";
 import { screeningFromVehicle } from "@/lib/leasing/screening";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
@@ -446,6 +446,7 @@ export function InventoryPage() {
     () => paged.slice(0, 3).map((v) => v.thumbnail_url).filter(Boolean),
     [paged],
   );
+  const advisorWhatsApp = whatsappHref();
   const clearFilters = () => {
     setQueryDraft("");
     void navigate({ to: "/", search: {} as never, replace: true, resetScroll: false });
@@ -501,10 +502,19 @@ export function InventoryPage() {
           <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
             Call
           </a>
-          {" or "}
-          <a href={smsHref()} className="font-medium text-fg underline-offset-2 hover:underline">
-            text
-          </a>
+          {advisorWhatsApp ? (
+            <>
+              {" or "}
+              <a
+                href={advisorWhatsApp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-fg underline-offset-2 hover:underline"
+              >
+                WhatsApp
+              </a>
+            </>
+          ) : null}
           {" an advisor"}
         </p>
       </section>

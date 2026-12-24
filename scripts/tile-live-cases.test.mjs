@@ -235,7 +235,8 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   const admin = readFileSync(new URL("../src/routes/admin.tsx", import.meta.url), "utf8");
   assert.match(card, /\{expanded \? "Close" : "Lease"\}/);
   assert.doesNotMatch(card, /Learn More/);
-  assert.doesNotMatch(page, /WhatsApp/);
+  assert.doesNotMatch(card, /WhatsApp/);
+  assert.match(page, /whatsappHref/);
   assert.match(footer, /WhatsApp/);
   assert.match(page, /Available Vehicle/);
   assert.match(page, /label="Per page"/);
@@ -243,6 +244,11 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.match(page, /Find a car · Tap Lease · Apply in minutes/);
   assert.match(page, /Not sure where to start\?/);
   assert.match(page, /an advisor/);
+  assert.doesNotMatch(page, /smsHref/);
+  assert.doesNotMatch(page, /sms:/);
+  const contact = readFileSync(new URL("../src/lib/leasing/contact.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(contact, /smsHref/);
+  assert.doesNotMatch(contact, /sms:/);
   assert.match(page, /Collector cars/);
   assert.match(page, /Under \$5,000\/mo/);
   assert.match(page, /Hide filters/);
