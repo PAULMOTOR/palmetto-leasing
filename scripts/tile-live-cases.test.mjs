@@ -6,11 +6,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import jpeg from "jpeg-js";
 import { candidateUrls, classifyFetchUrl, shrinkThumb } from "../src/lib/imagine/photo-candidates.ts";
-import { hardReject, pickSlots, spoilerLabel } from "../src/lib/imagine/photo-pick.ts";
+import { hardReject, pickSlots, spoilerLabel, storedPicksReusable, TILE_PICK_REV } from "../src/lib/imagine/photo-pick.ts";
+import { keepAdminSlots } from "../src/lib/imagine/ensure-picks.ts";
 import { readScores, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
 import { compositeStudioTile, matteCar } from "../src/lib/imagine/tile-matte.ts";
-import { renderStudioTemplate, STUDIO_FLOOR } from "../src/lib/imagine/studio-template.ts";
-import { decodeJpegBuffer, scoreTileRaster } from "../src/lib/imagine/tile-pixels.ts";
+import { lightingReferencePath, renderStudioTemplate, STUDIO_FLOOR } from "../src/lib/imagine/studio-template.ts";
+import { decodeJpegBuffer, findCarBox, scoreTileRaster } from "../src/lib/imagine/tile-pixels.ts";
 import { isInteriorPhoto, isLikelyJunk } from "../src/lib/leasing/gallery.ts";
 
 function photo(i, role, confidence, extra = {}) {
@@ -100,14 +101,20 @@ test("Alberta full-size listing photos shrink instead of being sent raw", () => 
 test("studio template is an empty floor with documented colours", () => {
   const tile = renderStudioTemplate(64);
   const i = 0;
-  assert.ok(Math.abs(tile.data[i] - STUDIO_FLOOR.top.r) <= 2);
-  const asset = readFileSync(new URL("../public/vehicles/palmetto-studio-v1.jpg", import.meta.url));
+  assert.ok(Math.abs(tile.data[i] - STUDIO_FLOOR.farLeft.r) <= 2);
+  const asset = readFileSync(new URL("../public/vehicles/palmetto-studio-v2.jpg", import.meta.url));
   const decoded = jpeg.decode(asset, { useTArray: true });
   assert.equal(decoded.width, 1024);
   assert.equal(decoded.height, 1024);
+  const lighting = readFileSync(new URL("../public/vehicles/palmetto-lighting-f430-scuderia.jpg", import.meta.url));
+  assert.ok(lighting.length > 1000);
   const spec = readFileSync(new URL("../docs/brand/tile-image-spec.md", import.meta.url), "utf8");
-  assert.match(spec, /palmetto-studio-v1/);
-  assert.match(spec, /236, 236, 234/);
+  assert.match(spec, /palmetto-studio-v2/);
+  assert.match(spec, /palmetto-lighting-f430-scuderia/);
+  assert.match(spec, /camera-left/);
+  const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(gen, /palmetto-lighting-f430-scuderia/);
+  assert.match(gen, /studioTemplateDataUri/);
 });
 
 test("matte composite puts a car on the studio template without a flat dealer fill", () => {
@@ -150,10 +157,178 @@ test("identify logging records counts and scores without secrets", () => {
   assert.doesNotMatch(src, /bestFront:.*apiKey/);
 });
 
+test("Renders cards always offer Identify, and Re-identify when picks exist", () => {
+  const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../src/routes/api/admin/tile-picks.ts", import.meta.url), "utf8");
+  assert.match(panel, /Identify photos/);
+  assert.match(panel, /Re-identify photos/);
+  assert.match(panel, /Identify page/);
+  assert.doesNotMatch(panel, /\{!r\.picks \? \(/);
+  assert.match(api, /force: true/);
+});
+
+test("a failed or pre-rev pick result is not reused", () => {
+  const failed = {
+    fingerprint: "gallery",
+    spoiler: "unclear",
+    needs: "Needs Front 3/4 and Rear 3/4",
+  };
+  assert.equal(storedPicksReusable(failed, "gallery"), false);
+  assert.equal(
+    storedPicksReusable(
+      {
+        fingerprint: "gallery",
+        pickRev: TILE_PICK_REV,
+        spoiler: "none",
+        front: { key: "f", url: "https://cdn.example/f.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
+        rear: { key: "r", url: "https://cdn.example/r.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
+      },
+      "gallery",
+    ),
+    true,
+  );
+});
+
+test("re-identify keeps an admin slot and refreshes the auto slots", () => {
+  const adminFront = {
+    key: "admin-front",
+    url: "https://cdn.example/admin-front.jpg",
+    confidence: 1,
+    quality: 100,
+    band: "accept",
+    source: "admin",
+  };
+  const merged = keepAdminSlots(
+    {
+      fingerprint: "new-gallery",
+      spoiler: "none",
+      front: { key: "auto-front", url: "https://cdn.example/auto-front.jpg", confidence: 0.9, quality: 80, band: "accept", source: "auto" },
+      rear: { key: "auto-rear", url: "https://cdn.example/auto-rear.jpg", confidence: 0.9, quality: 80, band: "accept", source: "auto" },
+    },
+    {
+      fingerprint: "old-gallery",
+      spoiler: "unclear",
+      needs: "Needs Front 3/4 and Rear 3/4",
+      front: adminFront,
+    },
+    new Set(["admin-front", "auto-front", "auto-rear"]),
+  );
+  assert.equal(merged.front?.url, adminFront.url);
+  assert.equal(merged.front?.source, "admin");
+  assert.equal(merged.rear?.url, "https://cdn.example/auto-rear.jpg");
+  assert.equal(merged.pickRev, TILE_PICK_REV);
+});
+
 test("QC composites onto the studio and reports measured fill", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   assert.match(qc, /compositeStudioTileDataUri/);
   assert.doesNotMatch(qc, /autoFixDataUri/);
   assert.match(qc, /pixel\.fill\.toFixed\(3\)/);
   assert.match(qc, /lip, not a raised wing/);
+  assert.match(qc, /copied lighting reference stripes/);
+  assert.match(qc, /copied lighting reference car/);
+  assert.match(qc, /looksLikeLightingReference/);
+});
+
+test("glass stays opaque and the matte drops a light fringe", () => {
+  const side = 160;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      const body = x >= 50 && x <= 110 && y >= 28 && y <= 132;
+      const glass = x >= 62 && x <= 98 && y >= 58 && y <= 88;
+      const fringe = !body && x >= 48 && x <= 112 && y >= 26 && y <= 134;
+      if (glass) {
+        data[i] = 36;
+        data[i + 1] = 38;
+        data[i + 2] = 40;
+      } else if (body) {
+        data[i] = 180;
+        data[i + 1] = 20;
+        data[i + 2] = 20;
+      } else if (fringe) {
+        data[i] = 228;
+        data[i + 1] = 228;
+        data[i + 2] = 226;
+      } else {
+        data[i] = 226;
+        data[i + 1] = 226;
+        data[i + 2] = 225;
+      }
+      data[i + 3] = 255;
+    }
+  }
+  const src = { width: side, height: side, data };
+  const alpha = matteCar(src);
+  assert.ok(alpha);
+  assert.ok(alpha[70 * side + 80] > 0.98);
+  assert.ok(alpha[27 * side + 49] < 0.35);
+  const placed = compositeStudioTile(src, renderStudioTemplate(160));
+  assert.ok(placed);
+  const right = placed.raster.data;
+  const shadowX = 118;
+  const shadowY = 120;
+  const si = (shadowY * 160 + shadowX) * 4;
+  assert.ok(right[si] < 220);
+});
+
+test("lighting-reference copy check separates the F430 from other cars", () => {
+  const ref = decodeJpegBuffer(readFileSync(lightingReferencePath()));
+  const other = decodeJpegBuffer(readFileSync(new URL("../public/vehicles/top-ferrari-458.jpg", import.meta.url)));
+  assert.ok(ref);
+  assert.ok(other);
+  assert.ok(carMad(ref, ref) < 1);
+  assert.ok(carMad(ref, other) > 30);
+  const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
+  assert.match(qc, /sum \/ n < 30/);
+  assert.match(qc, /f430\|scuderia/);
+});
+
+function paintBox(tile) {
+  let minX = tile.width;
+  let minY = tile.height;
+  let maxX = 0;
+  let maxY = 0;
+  for (let y = 0; y < tile.height; y++) {
+    for (let x = 0; x < tile.width; x++) {
+      const i = (y * tile.width + x) * 4;
+      const c = Math.max(tile.data[i], tile.data[i + 1], tile.data[i + 2]) - Math.min(tile.data[i], tile.data[i + 1], tile.data[i + 2]);
+      const lum = (tile.data[i] * 299 + tile.data[i + 1] * 587 + tile.data[i + 2] * 114) / 1000;
+      if (c <= 18 && lum >= 70) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function carMad(a, b) {
+  const boxA = paintBox(a);
+  const boxB = paintBox(b);
+  const side = 32;
+  let sum = 0;
+  let n = 0;
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const ax = Math.round(boxA.minX + ((x + 0.5) / side) * (boxA.maxX - boxA.minX));
+      const ay = Math.round(boxA.minY + ((y + 0.5) / side) * (boxA.maxY - boxA.minY));
+      const bx = Math.round(boxB.minX + ((x + 0.5) / side) * (boxB.maxX - boxB.minX));
+      const by = Math.round(boxB.minY + ((y + 0.5) / side) * (boxB.maxY - boxB.minY));
+      const ai = (ay * a.width + ax) * 4;
+      const bi = (by * b.width + bx) * 4;
+      sum += Math.abs(a.data[ai] - b.data[bi]) + Math.abs(a.data[ai + 1] - b.data[bi + 1]) + Math.abs(a.data[ai + 2] - b.data[bi + 2]);
+      n += 3;
+    }
+  }
+  return sum / n;
+}
+
+test("renders cards show the review reason instead of only the confidence percent", () => {
+  const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /reviewReason/);
+  assert.match(panel, /needs review/);
+  assert.doesNotMatch(panel, /Math\.round\(pick\.confidence \* 100\)/);
 });

@@ -7,14 +7,18 @@ import { reviewStudioTile, type TileQa } from "./tile-qa";
 import {
   rotate180DataUri,
   decodeJpegDataUri,
+  decodeJpegBuffer,
   findCarBox,
   formatPixelFailure,
   rearWingLikely,
   scoreTileDataUri,
+  type Raster,
   type TilePixelScore,
 } from "./tile-pixels";
+import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
 import { raisedWing } from "./photo-pick";
+import { lightingReferencePath } from "./studio-template";
 import { visionUnavailableKeepsTile } from "./tile-qc-policy";
 
 export type TileQcVerdict = {
@@ -143,6 +147,18 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
+  const copiedEarly = copiedLightingReference(dataUri, opts.car);
+  if (copiedEarly) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: copiedEarly,
+      dataUri,
+      pixel,
+    };
+  }
+
   if (opts.skipVision) {
     const pixelOk = Boolean(pixel?.ok);
     return {
@@ -210,6 +226,19 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
+  const copied = copiedLightingReference(dataUri, opts.car);
+  if (copied) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: copied,
+      dataUri,
+      pixel,
+      vision,
+    };
+  }
+
   if (!vision.ok) {
     return {
       ok: false,
@@ -262,6 +291,109 @@ function inventedRearWing(
   if (!rear || !findCarBox(rear)) return null;
   if (rearWingLikely(rear)) return null;
   return "invented rear wing; source rear photo shows none";
+}
+
+/**
+ * The F430 Scuderia lighting photo is never an Imagine input.
+ * If a non-F430 tile copies that car, its twin silver stripes, or its body, reject it.
+ */
+function copiedLightingReference(tileDataUri: string, car: ThumbSubject): string | null {
+  const blob = `${car.make} ${car.model} ${car.trim || ""}`.toLowerCase();
+  if (/f430|scuderia/.test(blob)) return null;
+  const tile = decodeJpegDataUri(tileDataUri);
+  if (!tile || !findCarBox(tile)) return null;
+  if (twinSilverStripes(tile)) return "copied lighting reference stripes";
+  if (looksLikeLightingReference(tile)) return "copied lighting reference car";
+  return null;
+}
+
+let lightingRef: Raster | null | undefined;
+
+function loadLightingReference(): Raster | null {
+  if (lightingRef !== undefined) return lightingRef;
+  try {
+    lightingRef = decodeJpegBuffer(readFileSync(lightingReferencePath()));
+  } catch {
+    lightingRef = null;
+  }
+  return lightingRef;
+}
+
+/** Tight box from paint and dark trim. The reference shadow is not part of the car. */
+function paintBox(tile: Raster): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  let minX = tile.width;
+  let minY = tile.height;
+  let maxX = 0;
+  let maxY = 0;
+  let n = 0;
+  for (let y = 0; y < tile.height; y++) {
+    for (let x = 0; x < tile.width; x++) {
+      const i = (y * tile.width + x) * 4;
+      const c = Math.max(tile.data[i]!, tile.data[i + 1]!, tile.data[i + 2]!) - Math.min(tile.data[i]!, tile.data[i + 1]!, tile.data[i + 2]!);
+      const lum = (tile.data[i]! * 299 + tile.data[i + 1]! * 587 + tile.data[i + 2]! * 114) / 1000;
+      if (c <= 18 && lum >= 70) continue;
+      n += 1;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (n < 80 || maxX <= minX || maxY <= minY) return null;
+  return { minX, minY, maxX, maxY };
+}
+
+function looksLikeLightingReference(tile: Raster): boolean {
+  const ref = loadLightingReference();
+  if (!ref) return false;
+  const refBox = paintBox(ref);
+  const tileBox = paintBox(tile) || findCarBox(tile);
+  if (!refBox || !tileBox) return false;
+  const side = 32;
+  let sum = 0;
+  let n = 0;
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const rx = Math.round(refBox.minX + ((x + 0.5) / side) * (refBox.maxX - refBox.minX));
+      const ry = Math.round(refBox.minY + ((y + 0.5) / side) * (refBox.maxY - refBox.minY));
+      const tx = Math.round(tileBox.minX + ((x + 0.5) / side) * (tileBox.maxX - tileBox.minX));
+      const ty = Math.round(tileBox.minY + ((y + 0.5) / side) * (tileBox.maxY - tileBox.minY));
+      const ri = (Math.min(ref.height - 1, ry) * ref.width + Math.min(ref.width - 1, rx)) * 4;
+      const ti = (Math.min(tile.height - 1, ty) * tile.width + Math.min(tile.width - 1, tx)) * 4;
+      sum +=
+        Math.abs(ref.data[ri]! - tile.data[ti]!) +
+        Math.abs(ref.data[ri + 1]! - tile.data[ti + 1]!) +
+        Math.abs(ref.data[ri + 2]! - tile.data[ti + 2]!);
+      n += 3;
+    }
+  }
+  // A re-composited copy of the reference measures about 21. Other cars measure 48 or more.
+  return n > 0 && sum / n < 30;
+}
+
+function twinSilverStripes(tile: Raster): boolean {
+  const box = findCarBox(tile);
+  if (!box) return false;
+  const cx = Math.round((box.minX + box.maxX) / 2);
+  const y0 = Math.round(box.minY + (box.maxY - box.minY) * 0.62);
+  const y1 = Math.round(box.minY + (box.maxY - box.minY) * 0.82);
+  let hits = 0;
+  let rows = 0;
+  for (let y = y0; y <= y1; y += 2) {
+    rows += 1;
+    const left = stripeLum(tile, cx - 10, y);
+    const right = stripeLum(tile, cx + 10, y);
+    const mid = stripeLum(tile, cx, y);
+    if (left > 140 && right > 140 && mid + 25 < left && mid + 25 < right) hits += 1;
+  }
+  return rows > 0 && hits / rows > 0.55;
+}
+
+function stripeLum(tile: Raster, x: number, y: number): number {
+  const xx = Math.max(0, Math.min(tile.width - 1, x));
+  const yy = Math.max(0, Math.min(tile.height - 1, y));
+  const i = (yy * tile.width + xx) * 4;
+  return (tile.data[i]! * 299 + tile.data[i + 1]! * 587 + tile.data[i + 2]! * 114) / 1000;
 }
 
 function visionFailureReason(vision: TileQa): string {

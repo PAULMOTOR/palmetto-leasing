@@ -1,22 +1,29 @@
 /**
- * Canonical empty Palmetto studio. Version v1.
+ * Canonical empty Palmetto studio. Version v2.
  * No vehicle is present — a car in a reference image gets copied.
  *
- * Documented floor (sRGB):
- *   floor  RGB 236, 236, 234
- *   The floor is uniform so every tile shares the same background.
- * Asset: public/vehicles/palmetto-studio-v1.jpg (1024×1024).
+ * The empty floor is a slightly elevated front-camera view: smooth light grey,
+ * camera-left a little brighter, near edge a little lighter than the far edge.
+ * The F430 Scuderia photo is the lighting and camera reference for people.
+ * It is never sent to Imagine.
+ *
+ * Asset: public/vehicles/palmetto-studio-v2.jpg (1024×1024).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeJpegBuffer, decodeJpegDataUri, encodeJpegDataUri, type Raster } from "./tile-pixels.ts";
 
-export const STUDIO_TEMPLATE_VERSION = "v1";
-export const STUDIO_TEMPLATE_FILE = "palmetto-studio-v1.jpg";
+export const STUDIO_TEMPLATE_VERSION = "v2";
+export const STUDIO_TEMPLATE_FILE = "palmetto-studio-v2.jpg";
+export const LIGHTING_REFERENCE_FILE = "palmetto-lighting-f430-scuderia.jpg";
+/** Empty template plus text. The car photo is not an Imagine input. */
+export const LIGHTING_REFERENCE_SENT_TO_IMAGINE = false;
+
 export const STUDIO_FLOOR = {
-  top: { r: 236, g: 236, b: 234 },
-  bottom: { r: 236, g: 236, b: 234 },
-  centreLift: 0,
+  farLeft: { r: 226, g: 226, b: 225 },
+  farRight: { r: 218, g: 218, b: 217 },
+  nearLeft: { r: 236, g: 236, b: 235 },
+  nearRight: { r: 228, g: 228, b: 227 },
 } as const;
 
 let cached: Raster | null = null;
@@ -24,6 +31,10 @@ let cachedUri: string | null = null;
 
 export function studioTemplatePath(): string {
   return join(process.cwd(), "public/vehicles", STUDIO_TEMPLATE_FILE);
+}
+
+export function lightingReferencePath(): string {
+  return join(process.cwd(), "public/vehicles", LIGHTING_REFERENCE_FILE);
 }
 
 export function loadStudioTemplate(): Raster {
@@ -36,7 +47,7 @@ export function loadStudioTemplate(): Raster {
       return raster;
     }
   } catch {
-    // Serverless deploys may not ship public/ beside the function. The in-memory floor matches v1.
+    // Serverless deploys may not ship public/ beside the function. The in-memory floor matches v2.
   }
   cached = renderStudioTemplate(1024);
   return cached;
@@ -61,23 +72,23 @@ export function studioTemplateDataUri(): string {
 /** Build the same floor in memory so tests do not depend on JPEG noise. */
 export function renderStudioTemplate(side = 1024): Raster {
   const data = new Uint8Array(side * side * 4);
-  const { top, bottom, centreLift } = STUDIO_FLOOR;
+  const { farLeft, farRight, nearLeft, nearRight } = STUDIO_FLOOR;
   for (let y = 0; y < side; y++) {
-    const t = side === 1 ? 0 : y / (side - 1);
+    const ty = side === 1 ? 0 : y / (side - 1);
     for (let x = 0; x < side; x++) {
-      const cx = x / Math.max(1, side - 1) - 0.5;
-      const cy = y / Math.max(1, side - 1) - 0.42;
-      const lift = Math.max(0, 1 - Math.sqrt(cx * cx + cy * cy) * 1.35) * centreLift;
+      const tx = side === 1 ? 0 : x / (side - 1);
       const i = (y * side + x) * 4;
-      data[i] = clampByte(top.r * (1 - t) + bottom.r * t + lift);
-      data[i + 1] = clampByte(top.g * (1 - t) + bottom.g * t + lift);
-      data[i + 2] = clampByte(top.b * (1 - t) + bottom.b * t + lift);
+      data[i] = mix(farLeft.r, farRight.r, nearLeft.r, nearRight.r, tx, ty);
+      data[i + 1] = mix(farLeft.g, farRight.g, nearLeft.g, nearRight.g, tx, ty);
+      data[i + 2] = mix(farLeft.b, farRight.b, nearLeft.b, nearRight.b, tx, ty);
       data[i + 3] = 255;
     }
   }
   return { width: side, height: side, data };
 }
 
-function clampByte(n: number): number {
-  return Math.max(0, Math.min(255, Math.round(n)));
+function mix(fl: number, fr: number, nl: number, nr: number, tx: number, ty: number): number {
+  const far = fl * (1 - tx) + fr * tx;
+  const near = nl * (1 - tx) + nr * tx;
+  return Math.max(0, Math.min(255, Math.round(far * (1 - ty) + near * ty)));
 }

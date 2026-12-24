@@ -19,15 +19,18 @@ export type MatteResult = {
   minMargin: number;
 };
 
-export function compositeStudioTileDataUri(dataUri: string): string | null {
+/** directional paints a left-key shadow. generated keeps Imagine's own shadow and nearby floor. */
+export type ShadowMode = "directional" | "generated";
+
+export function compositeStudioTileDataUri(dataUri: string, mode: ShadowMode = "directional"): string | null {
   const src = decodeJpegDataUri(dataUri);
   if (!src) return null;
-  const placed = compositeStudioTile(src);
+  const placed = compositeStudioTile(src, undefined, mode);
   if (!placed) return null;
   return encodeJpegDataUri(placed.raster, 90);
 }
 
-export function compositeStudioTile(src: Raster, template?: Raster): MatteResult | null {
+export function compositeStudioTile(src: Raster, template?: Raster, mode: ShadowMode = "directional"): MatteResult | null {
   const studio = template || safeTemplate(src.width);
   const alpha = matteCar(src);
   if (!alpha) return null;
@@ -41,10 +44,14 @@ export function compositeStudioTile(src: Raster, template?: Raster): MatteResult
   const srcCx = (box.minX + box.maxX) / 2;
   const srcCy = (box.minY + box.maxY) / 2;
   const out = scaleTemplate(studio, side);
-  paintContactShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale);
+  if (mode === "generated") {
+    blitGeneratedGround(out, src, alpha, srcCx, srcCy, scale);
+  } else {
+    paintDirectionalShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale);
+  }
   blitMattedCar(out, src, alpha, srcCx, srcCy, scale);
   const measured = scoreTileRaster(out);
-  if (measured.minMargin < TILE_QC.minMargin || measured.fill > TILE_QC.targetFill + TILE_QC.fillTolerance) {
+  if (measured.minMargin < TILE_QC.minMargin + 0.004 || measured.fill > TILE_QC.targetFill + TILE_QC.fillTolerance) {
     const shrink = Math.min(
       TILE_QC.targetFill / Math.max(0.01, measured.fill),
       (1 - 2 * TILE_QC.minMargin) / Math.max(0.01, measured.fill),
@@ -52,7 +59,11 @@ export function compositeStudioTile(src: Raster, template?: Raster): MatteResult
     if (shrink < 0.999) {
       scale *= shrink;
       const retry = scaleTemplate(studio, side);
-      paintContactShadow(retry, alpha, src.width, src.height, srcCx, srcCy, scale);
+      if (mode === "generated") {
+        blitGeneratedGround(retry, src, alpha, srcCx, srcCy, scale);
+      } else {
+        paintDirectionalShadow(retry, alpha, src.width, src.height, srcCx, srcCy, scale);
+      }
       blitMattedCar(retry, src, alpha, srcCx, srcCy, scale);
       return finishPlaced(retry);
     }
@@ -87,12 +98,17 @@ export function matteCar(src: Raster): Float32Array | null {
   peelFringe(fg, src, model, res, grad, pale);
   peelContactShadow(fg, src, model);
   if (!pale) {
+    fillMaskHoles(fg, w, h);
     growBrightPanels(fg, src, model);
     peelDarkHalo(fg, src, model);
   }
   keepLargestMask(fg, w, h);
   fillMaskHoles(fg, w, h);
   recoverEdge(fg, src, model, pale);
+  defringeHalo(fg, src, model);
+  keepLargestMask(fg, w, h);
+  fillMaskHoles(fg, w, h);
+  defringeHalo(fg, src, model);
 
   let kept = 0;
   for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
@@ -205,7 +221,13 @@ function recoverEdge(fg: Uint8Array, src: Raster, model: Float32Array, pale: boo
         else if (L > floorLum + 8) add.push(p);
         continue;
       }
-      if (chromaAt(data, i) > floorChroma(model, p) + 12 || lumAt(data, i) > lumAt(model, p * 3) + 10) add.push(p);
+      if (chromaAt(data, i) > floorChroma(model, p) + 12) {
+        add.push(p);
+        continue;
+      }
+      // A bright pixel is bodywork only when it continues a pale panel or stripe.
+      // A bright ring around coloured paint is the cut-out halo.
+      if (lumAt(data, i) > lumAt(model, p * 3) + 10 && paleInteriorNeighbour(fg, src, x, y)) add.push(p);
     }
   }
   for (const p of add) fg[p] = 1;
@@ -230,10 +252,15 @@ function softAlpha(
         chromaAt(data, i) <= floorChroma(model, p) + 8 &&
         lumAt(data, i) > lumAt(model, p * 3) - 16;
       if (floorLike && !fg[p]) continue;
-      if (fg[p] && blurred[p]! >= 0.92) {
+      const edge = blurred[p]! < 0.92;
+      const paleFringe =
+        edge && lumAt(data, i) > 198 && chromaAt(data, i) < 28 && !paleInteriorNeighbour(fg, src, x, y);
+      const glassOrCabin = lumAt(data, i) < 92 || (fg[p] && lumAt(data, i) > lumAt(model, p * 3) + 18 && !paleFringe);
+      if (fg[p] && (blurred[p]! >= 0.92 || glassOrCabin)) {
         alpha[p] = 1;
         continue;
       }
+      if (paleFringe) continue;
       const cover = blurred[p]!;
       if (cover <= 0.05 && !fg[p]) continue;
       if (!pale && !floorLike) {
@@ -393,12 +420,39 @@ function growBrightPanels(fg: Uint8Array, src: Raster, model: Float32Array) {
         if (!fg[p - 1] && !fg[p + 1] && !fg[p - w] && !fg[p + w]) continue;
         const i = p * 4;
         const floorLum = lumAt(model, p * 3);
-        if (lumAt(data, i) > floorLum + 12 && chromaAt(data, i) < 24) add.push(p);
+        if (lumAt(data, i) <= floorLum + 12 || chromaAt(data, i) >= 24) continue;
+        // Grow a stripe or pale panel from pixels that are already pale bodywork.
+        // Do not grow a bright ring off coloured paint.
+        if (paleInteriorNeighbour(fg, src, x, y)) add.push(p);
       }
     }
     if (!add.length) break;
     for (const p of add) fg[p] = 1;
   }
+}
+
+function paleNeighbour(fg: Uint8Array, src: Raster, x: number, y: number): boolean {
+  return paleMatch(fg, src, x, y, false);
+}
+
+/** A pale neighbour that is itself inside the body, not another halo pixel on the silhouette. */
+function paleInteriorNeighbour(fg: Uint8Array, src: Raster, x: number, y: number): boolean {
+  return paleMatch(fg, src, x, y, true);
+}
+
+function paleMatch(fg: Uint8Array, src: Raster, x: number, y: number, interiorOnly: boolean): boolean {
+  const { width: w, height: h, data } = src;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const xx = x + dx;
+    const yy = y + dy;
+    if (xx < 1 || yy < 1 || xx >= w - 1 || yy >= h - 1) continue;
+    const q = yy * w + xx;
+    if (!fg[q]) continue;
+    if (interiorOnly && !(fg[q - 1] && fg[q + 1] && fg[q - w] && fg[q + w])) continue;
+    const qi = q * 4;
+    if (lumAt(data, qi) > 190 && chromaAt(data, qi) < 30) return true;
+  }
+  return false;
 }
 
 /**
@@ -446,11 +500,66 @@ function peelDarkHalo(fg: Uint8Array, src: Raster, model: Float32Array) {
         if (fg[p]) continue;
         if (!fg[p - 1] && !fg[p + 1] && !fg[p - w] && !fg[p + w]) continue;
         const i = p * 4;
-        if (lumAt(data, i) > 200 && chromaAt(data, i) < 30) add.push(p);
+        if (lumAt(data, i) > 200 && chromaAt(data, i) < 30 && paleInteriorNeighbour(fg, src, x, y)) add.push(p);
       }
     }
     if (!add.length) break;
     for (const p of add) fg[p] = 1;
+  }
+}
+
+/** Erode a light fringe that sits on the silhouette, including mirrors, wings, and splitters. */
+function defringeHalo(fg: Uint8Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 5; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        const floorLum = lumAt(model, p * 3);
+        const L = lumAt(data, i);
+        const c = chromaAt(data, i);
+        if (c > floorChroma(model, p) + 22) continue;
+        if (L < floorLum - 36) continue;
+        // A pale fringe on a dark or coloured edge is not bodywork. A white panel stays
+        // because an interior neighbour is also pale. Neighbouring halo pixels do not count.
+        if (L > 198 && c < 28) {
+          if (!paleInteriorNeighbour(fg, src, x, y)) {
+            drop.push(p);
+            continue;
+          }
+        }
+        let bodyR = 0;
+        let bodyG = 0;
+        let bodyB = 0;
+        let bodyN = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]] as const) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const q = yy * w + xx;
+          if (!fg[q]) continue;
+          const qi = q * 4;
+          if (lumAt(data, qi) > floorLum - 18 && chromaAt(data, qi) < 20) continue;
+          bodyR += data[qi]!;
+          bodyG += data[qi + 1]!;
+          bodyB += data[qi + 2]!;
+          bodyN += 1;
+        }
+        if (!bodyN) {
+          if (L > floorLum - 16) drop.push(p);
+          continue;
+        }
+        const toBody = Math.hypot(data[i]! - bodyR / bodyN, data[i + 1]! - bodyG / bodyN, data[i + 2]! - bodyB / bodyN);
+        const toFloor = Math.hypot(data[i]! - model[p * 3]!, data[i + 1]! - model[p * 3 + 1]!, data[i + 2]! - model[p * 3 + 2]!);
+        if (toFloor + 6 < toBody) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
   }
 }
 
@@ -573,7 +682,7 @@ function despill(sample: number[], alpha: number, src: Raster, sx: number, sy: n
     b: src.data[i + 2]!,
   };
   const floorDist = Math.hypot(local.r - floor.r, local.g - floor.g, local.b - floor.b);
-  if (floorDist > 42) return;
+  if (floorDist > 64) return;
   for (let c = 0; c < 3; c++) {
     const observed = sample[c]!;
     const bg = c === 0 ? floor.r : c === 1 ? floor.g : floor.b;
@@ -628,7 +737,11 @@ function scaleTemplate(src: Raster, side: number): Raster {
   return { width: side, height: side, data: out };
 }
 
-function paintContactShadow(
+/**
+ * Left-key studio shadow. Contact darkening hugs the body.
+ * The soft cast falls to the right and slightly toward the bottom. No symmetric halo.
+ */
+function paintDirectionalShadow(
   out: Raster,
   alpha: Float32Array,
   srcW: number,
@@ -638,23 +751,92 @@ function paintContactShadow(
   scale: number,
 ) {
   const side = out.width;
-  const shadow = new Float32Array(side * side);
+  const contact = new Float32Array(side * side);
+  const cast = new Float32Array(side * side);
+  const contactShiftX = 3;
+  const contactShiftY = 4;
+  const castShiftX = Math.max(14, Math.round(side * 0.034));
+  const castShiftY = Math.max(8, Math.round(side * 0.02));
   for (let y = 0; y < side; y++) {
     const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
     for (let x = 0; x < side; x++) {
       const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
-      shadow[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx, sy - 10 / scale);
+      contact[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx - contactShiftX / scale, sy - contactShiftY / scale);
+      cast[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx - castShiftX / scale, sy - castShiftY / scale);
     }
   }
-  const blurred = blurAlpha(shadow, side, 10);
-  for (let p = 0; p < blurred.length; p++) {
-    const a = Math.min(0.14, blurred[p]! * 0.18);
-    if (a <= 0.01) continue;
+  const contactBlur = blurAlpha(contact, side, 4);
+  const castBlur = blurAlpha(cast, side, Math.max(28, Math.round(side * 0.058)));
+  for (let p = 0; p < contactBlur.length; p++) {
+    const a = Math.min(0.32, contactBlur[p]! * 0.48) + Math.min(0.28, castBlur[p]! * 0.42);
+    if (a <= 0.012) continue;
     const i = p * 4;
-    out.data[i] = Math.round(out.data[i]! * (1 - a));
-    out.data[i + 1] = Math.round(out.data[i + 1]! * (1 - a));
-    out.data[i + 2] = Math.round(out.data[i + 2]! * (1 - a));
+    const shade = Math.min(0.42, a);
+    out.data[i] = Math.round(out.data[i]! * (1 - shade));
+    out.data[i + 1] = Math.round(out.data[i + 1]! * (1 - shade));
+    out.data[i + 2] = Math.round(out.data[i + 2]! * (1 - shade));
   }
+}
+
+/**
+ * Keep Imagine's own shadow and a feathered ring of nearby floor.
+ * Only the far background is replaced with the template.
+ */
+function blitGeneratedGround(
+  out: Raster,
+  src: Raster,
+  alpha: Float32Array,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+) {
+  const side = out.width;
+  const near = blurAlpha(
+    rasterAlpha(alpha, src.width, src.height, side, srcCx, srcCy, scale),
+    side,
+    Math.max(16, Math.round(side * 0.04)),
+  );
+  for (let y = 0; y < side; y++) {
+    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
+      const body = sampleAlpha(alpha, src.width, src.height, sx, sy);
+      if (body >= 0.92) continue;
+      const ring = near[y * side + x]!;
+      if (ring <= 0.04) continue;
+      const sample = [0, 0, 0];
+      sampleRgb(src, sx, sy, sample);
+      const i = (y * side + x) * 4;
+      const floorLum = (out.data[i]! * 299 + out.data[i + 1]! * 587 + out.data[i + 2]! * 114) / 1000;
+      const sampleLum = (sample[0]! * 299 + sample[1]! * 587 + sample[2]! * 114) / 1000;
+      const shadow = sampleLum < floorLum - 6;
+      const keep = shadow ? Math.min(0.96, ring * 1.25) : Math.min(0.35, ring * 0.45);
+      if (keep <= 0.02) continue;
+      out.data[i] = Math.round(sample[0]! * keep + out.data[i]! * (1 - keep));
+      out.data[i + 1] = Math.round(sample[1]! * keep + out.data[i + 1]! * (1 - keep));
+      out.data[i + 2] = Math.round(sample[2]! * keep + out.data[i + 2]! * (1 - keep));
+    }
+  }
+}
+
+function rasterAlpha(
+  alpha: Float32Array,
+  srcW: number,
+  srcH: number,
+  side: number,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+): Float32Array {
+  const out = new Float32Array(side * side);
+  for (let y = 0; y < side; y++) {
+    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
+      out[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx, sy);
+    }
+  }
+  return out;
 }
 
 function blitMattedCar(
@@ -675,7 +857,7 @@ function blitMattedCar(
       const i = (y * side + x) * 4;
       const sample = [0, 0, 0];
       sampleRgb(src, sx, sy, sample);
-      if (a < 0.98) despill(sample, a, src, sx, sy);
+      if (a < 0.995) despill(sample, Math.max(a, 0.35), src, sx, sy);
       out.data[i] = Math.round(sample[0]! * a + out.data[i]! * (1 - a));
       out.data[i + 1] = Math.round(sample[1]! * a + out.data[i + 1]! * (1 - a));
       out.data[i + 2] = Math.round(sample[2]! * a + out.data[i + 2]! * (1 - a));

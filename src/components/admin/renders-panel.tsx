@@ -5,6 +5,7 @@ import { listAdminRenders, type AdminRenderRow } from "@/lib/admin/renders";
 import { Button } from "@/components/ui/button";
 import { formatCad, formatNumber } from "@/lib/utils";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
+import { reviewReason, type SlotPick } from "@/lib/imagine/photo-pick";
 
 type Slot = "front" | "rear" | "interior";
 type Triple = { front?: string; rear?: string; interior?: string };
@@ -85,6 +86,8 @@ export function RendersPanel({
   const [picking, setPicking] = useState<{ id: string; slot: Slot } | null>(null);
   const [dealerId, setDealerId] = useState("");
   const [batching, setBatching] = useState(false);
+  const [identifyId, setIdentifyId] = useState<string | null>(null);
+  const [identifyingPage, setIdentifyingPage] = useState(false);
   const [flagged, setFlagged] = useState<
     { id: string; title: string; dealerName: string; tileQcReason: string; tileQcAction: string }[]
   >([]);
@@ -254,9 +257,59 @@ export function RendersPanel({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ token, vehicleId, ...body }),
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      picks?: { needs?: string; front?: { url?: string }; rear?: { url?: string }; seats?: { url?: string } };
+    };
     if (!res.ok || data.ok === false) throw new Error(data.error || "Could not save photo pick");
     await load();
+    return data;
+  }
+
+  async function identifyRow(row: AdminRenderRow) {
+    setIdentifyId(row.id);
+    try {
+      const data = await postPick(row.id, { action: "classify" });
+      const needs = data.picks?.needs || "";
+      if (needs) {
+        toast.message(needs, { description: row.title });
+      } else {
+        toast.success("Photos identified", { description: row.title });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not identify photos");
+    } finally {
+      setIdentifyId(null);
+    }
+  }
+
+  async function identifyPage() {
+    const page = filtered;
+    if (!page.length) {
+      toast.error("No cars on this page");
+      return;
+    }
+    setIdentifyingPage(true);
+    let ok = 0;
+    let failed = 0;
+    try {
+      for (const row of page) {
+        setIdentifyId(row.id);
+        try {
+          await postPick(row.id, { action: "classify" });
+          ok += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      toast.success(`Identified ${ok} car${ok === 1 ? "" : "s"} on this page`, {
+        description: failed ? `${failed} could not be identified` : "Tiles were not re-rendered",
+      });
+    } finally {
+      setIdentifyId(null);
+      setIdentifyingPage(false);
+    }
   }
 
   async function onPick(rowId: string, slot: Slot, file: File | undefined) {
@@ -311,11 +364,20 @@ export function RendersPanel({
           </select>
           <Button
             size="sm"
-            disabled={batching || !dealerId || queue === 0}
+            disabled={batching || identifyingPage || !dealerId || queue === 0}
             onClick={() => void postDealerBatch()}
           >
             {batching ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {dealerId ? `Next 3 · ${queue} left` : "Next 3"}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={batching || identifyingPage || loading || !filtered.length}
+            onClick={() => void identifyPage()}
+          >
+            {identifyingPage ? <Loader2 className="animate-spin" /> : null}
+            Identify page
           </Button>
           <input
             type="search"
@@ -341,6 +403,7 @@ export function RendersPanel({
             const rearReady = Boolean(u.rear || r.picks?.rear?.url);
             const ready = frontReady && rearReady;
             const busy = busyId === r.id;
+            const identifying = identifyId === r.id || identifyingPage;
             return (
               <article
                 key={r.id}
@@ -393,21 +456,16 @@ export function RendersPanel({
                     </p>
                   ) : null}
                   {r.tileNeeds ? <p className="text-[11px] text-fg">{r.tileNeeds}</p> : null}
-                  {!r.picks ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="w-full"
-                      disabled={busy}
-                      onClick={() =>
-                        void postPick(r.id, { action: "classify" }).catch((err) =>
-                          toast.error(err instanceof Error ? err.message : "Could not identify photos"),
-                        )
-                      }
-                    >
-                      Identify photos
-                    </Button>
-                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full"
+                    disabled={busy || identifying || batching}
+                    onClick={() => void identifyRow(r)}
+                  >
+                    {identifying && identifyId === r.id ? <Loader2 className="animate-spin" /> : null}
+                    {r.picks ? "Re-identify photos" : "Identify photos"}
+                  </Button>
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
@@ -437,7 +495,11 @@ export function RendersPanel({
                           </button>
                           <p className="text-[9px] leading-tight text-fg-subtle">
                             {label}
-                            {pick ? ` · ${Math.round(pick.confidence * 100)}% · ${review ? "needs review" : pick.source}` : ""}
+                            {pick
+                              ? review
+                                ? ` · needs review · ${reviewReason(pick as SlotPick) || "needs review"}`
+                                : ` · ${pick.source}`
+                              : ""}
                           </p>
                           {slot === "rear" && r.picks ? (
                             <p className="text-[9px] text-fg-subtle">

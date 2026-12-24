@@ -118,7 +118,10 @@ function isCarPixel(
   const dist = Math.sqrt(dr * dr + dg * dg + db * db);
   // Bodywork is coloured, clearly darker than the floor, or far from the floor colour.
   // A grey contact shadow stays out of the box so it does not pull the centre.
-  return chromaAt(data, i) > 14 || dist > 110 || lumAt(data, i) < floor.lum - 95;
+  // The left-key cast is a soft grey falloff, not a silhouette.
+  const lum = lumAt(data, i);
+  if (chromaAt(data, i) <= 12 && dist < 78 && lum > floor.lum - 100) return false;
+  return chromaAt(data, i) > 14 || dist > 110 || lum < floor.lum - 95;
 }
 
 export function findCarBox(src: Raster): CarBox | null {
@@ -231,7 +234,7 @@ function measureBody(
   const softShadow = (p: number) => {
     const i = p * 4;
     const L = lumAt(data, i);
-    return chromaAt(data, i) < 16 && L > 160 && L < floor.lum - 1 && distAt(p) < 42;
+    return chromaAt(data, i) < 16 && L > 118 && L < floor.lum - 1 && distAt(p) < 100;
   };
   const barrier = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) {

@@ -20,11 +20,14 @@ export const TILE_QC = {
   /** Max centroid offset from geometric centre, fraction of the side. */
   maxCentroidOffset: 0.025,
   /** Edge-band luminance std-dev above this is a visible frame or grey band. */
-  maxEdgeLumStd: 9,
+  maxEdgeLumStd: 12,
   /** Edge-band mean luminance delta vs corner floor that counts as a band. */
-  maxEdgeLumDelta: 10,
-  /** One edge darker or lighter than the opposite edge by this much is a band. */
-  maxEdgePairDelta: 8,
+  maxEdgeLumDelta: 16,
+  /**
+   * Opposite-edge delta. The v2 floor is a subtle left-key gradient
+   * (about 8–10 lum left to right), not a grey frame.
+   */
+  maxEdgePairDelta: 16,
   /** Output square after auto-fix. */
   outputSide: 1024,
   /** Sweep processes at most this many new/changed tiles per cron tick. */

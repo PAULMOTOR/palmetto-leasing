@@ -3,7 +3,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bandFor, hardReject, pickSlots, qualityScore } from "../src/lib/imagine/photo-pick.ts";
+import { bandFor, hardReject, pickSlots, qualityScore, slotReadyForRender } from "../src/lib/imagine/photo-pick.ts";
 import { isRearOrThreeQuarterPhoto } from "../src/lib/leasing/gallery.ts";
 import { readFileSync } from "node:fs";
 
@@ -38,10 +38,43 @@ test("a clear front three-quarter beats a weaker runner-up", () => {
   assert.equal(picks.needs, "");
 });
 
-test("a near tie stays weak and asks for review", () => {
-  assert.equal(bandFor(0.9, 90, 0.04), "weak");
+test("two good shots of the same angle auto-accept the better one", () => {
+  assert.equal(bandFor(0.98, 99, 0.01, { runnerClearsAccept: true, agree: true, sameKind: true }), "accept");
+  assert.equal(bandFor(0.9, 90, 0.04, { agree: false, sameKind: true }), "weak");
   assert.equal(bandFor(0.7, 80, 0.2), "weak");
   assert.equal(bandFor(0.5, 90, 0.2), "missing");
+});
+
+test("near-identical rear shots do not block rendering", () => {
+  const picks = pickSlots(
+    [
+      { url: "https://cdn.example/front.jpg", bytes: 80_000, index: 0 },
+      { url: "https://cdn.example/rear-a.jpg", bytes: 90_000, index: 1 },
+      { url: "https://cdn.example/rear-b.jpg", bytes: 88_000, index: 2 },
+    ],
+    [photo(0, "front_3_4", 0.98), photo(1, "rear_3_4", 0.98), photo(2, "rear_3_4", 0.97)],
+  );
+  assert.equal(picks.rear?.band, "accept");
+  assert.equal(picks.needs, "");
+  assert.equal(slotReadyForRender(picks.rear, "rear"), true);
+});
+
+test("a gap demotion records close second", () => {
+  const picks = pickSlots(
+    [
+      { url: "https://cdn.example/front.jpg", bytes: 80_000, index: 0 },
+      { url: "https://cdn.example/rear-lip.jpg", bytes: 90_000, index: 1 },
+      { url: "https://cdn.example/rear-wing.jpg", bytes: 88_000, index: 2 },
+    ],
+    [
+      photo(0, "front_3_4", 0.98),
+      photo(1, "rear_3_4", 0.98, { spoilerVisible: "lip" }),
+      photo(2, "rear_3_4", 0.97, { spoilerVisible: "raised" }),
+    ],
+  );
+  assert.equal(picks.rear?.band, "weak");
+  assert.equal(picks.rear?.reason, "close second");
+  assert.equal(slotReadyForRender(picks.rear, "rear"), true);
 });
 
 test("cropped exteriors and open doors are rejected", () => {

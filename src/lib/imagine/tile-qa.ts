@@ -86,7 +86,7 @@ export async function reviewStudioTile(opts: {
                       `If the listed car is a Mercedes G-Class / G-Wagen, reject a rounded Urus-like rear, fastback wing, or Y headlights — it must stay boxy with a flat roof. ` +
                       cabinQa +
                       `Reject if bumpers or mirrors are clipped off the square. ` +
-                      `Also say whether the camera is a slight front angle with the front fascia readable, not a pure top-down. ` +
+                      `Also say whether the camera is a slight front angle with the front fascia, headlights, and bumper readable, not a pure top-down. slightFront must be true only when that fascia is readable. ` +
                       `Say whether a RAISED rear wing is visible at the tail. A small integrated lip or ducktail is not a raised wing. ` +
                       `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"rearWing":boolean,"reason":string}`,
                   },
@@ -146,7 +146,7 @@ export async function reviewStudioTile(opts: {
         const notOverhead = parsed.notOverhead === true || parsed.slightFront === false;
         const wrongBody = parsed.wrongBody === true;
         const noseDown = parsed.noseDown !== false && !inverted;
-        const slightFront = parsed.slightFront !== false && !notOverhead;
+        const slightFront = parsed.slightFront === true && !notOverhead;
         const ok = parsed.ok !== false && !inverted && !notOverhead && !wrongBody && noseDown && slightFront;
         return {
           ok,
