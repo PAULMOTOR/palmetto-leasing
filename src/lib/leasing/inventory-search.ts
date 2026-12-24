@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MONTHLY_RANGES, type MonthlyRangeId } from "@/lib/leasing/calc";
+import { searchParamText } from "@/lib/leasing/inventory-query";
 
 export const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: high to low" },
@@ -29,20 +30,15 @@ export function parseInventorySearch(search: Record<string, unknown>): Inventory
     typeof search.dealer === "string" && /^[a-z0-9-]{2,64}$/i.test(search.dealer)
       ? search.dealer.toLowerCase()
       : undefined;
-  const make = typeof search.make === "string" && search.make.trim() ? search.make.trim() : undefined;
-  const model =
-    typeof search.model === "string" && search.model.trim() ? search.model.trim() : undefined;
-  const year =
-    typeof search.year === "string" && /^(19|20)\d{2}$/.test(search.year)
-      ? search.year
-      : typeof search.year === "number" && search.year >= 1980
-        ? String(search.year)
-        : undefined;
+  const make = searchParamText(search.make);
+  const model = searchParamText(search.model);
+  const yearText = searchParamText(search.year, 4);
+  const year = yearText && /^(19|20)\d{2}$/.test(yearText) ? yearText : undefined;
   const monthly =
     typeof search.monthly === "string" && MONTHLY_IDS.includes(search.monthly as MonthlyRangeId)
       ? (search.monthly as MonthlyRangeId)
       : undefined;
-  const q = typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined;
+  const q = searchParamText(search.q);
   const tier = search.tier === "A" ? "A" : undefined;
   const sort =
     typeof search.sort === "string" && SORT_OPTIONS.some((s) => s.value === search.sort)

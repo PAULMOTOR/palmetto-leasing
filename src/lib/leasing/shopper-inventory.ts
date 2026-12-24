@@ -24,6 +24,7 @@ import {
 import { tileQcBlocksShopper } from "../imagine/tile-qc-policy";
 import type { SortId } from "./inventory-search";
 import { filterAdSafeListings } from "./ad-safe";
+import { vehicleMatchesModel, vehicleMatchesQuery } from "./inventory-query";
 
 export const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 export const DEFAULT_PAGE_SIZE = 24;
@@ -408,10 +409,6 @@ function filteredIdQuery(
     params.push(input.make);
     where.push(`${CANONICAL_MAKE_SQL} = $${params.length}`);
   }
-  if (input.model) {
-    params.push(input.model);
-    where.push(`v.model = $${params.length}`);
-  }
   if (input.monthly) {
     const bounds = monthlyPriceBounds(input.monthly, settings, maxPriceCents);
     if (bounds) {
@@ -421,13 +418,6 @@ function filteredIdQuery(
       where.push(`v.price_cents <= $${params.length}`);
     }
   }
-  if (input.q) {
-    params.push(`%${input.q.toLowerCase()}%`);
-    where.push(
-      `lower(concat_ws(' ', v.year::text, v.make, v.model, v.trim, v.exterior_color, d.name)) like $${params.length}`,
-    );
-  }
-
   return {
     text: `
       from vehicles v
@@ -543,12 +533,18 @@ export async function loadInventoryPage(
   if (input.tier === "A") {
     eligible = catalog.filter((v) => v.screening_tier === "A");
   }
+  if (input.model) {
+    eligible = eligible.filter((v) => vehicleMatchesModel(v, input.model));
+  }
+  if (input.q) {
+    eligible = eligible.filter((v) => vehicleMatchesQuery(v, input.q));
+  }
 
   const maxPrice = catalog.reduce((m, v) => Math.max(m, v.price_cents), SHOPPER_MIN_PRICE_CENTS + 1);
   const filteredIds = await queryFilteredIds(
     sql,
     eligible.map((v) => v.id),
-    input,
+    { ...input, model: undefined, q: undefined },
     settings,
     maxPrice,
   );
@@ -596,17 +592,10 @@ export function pageCatalogFallback(
   let list = dealer ? catalog.filter((v) => v.dealership_id === dealer) : catalog.slice();
   if (input.year) list = list.filter((v) => String(v.year) === input.year);
   if (make) list = list.filter((v) => canonicalMake(v.make) === make);
-  if (input.model) list = list.filter((v) => v.model === input.model);
+  if (input.model) list = list.filter((v) => vehicleMatchesModel(v, input.model));
   if (input.monthly) list = list.filter((v) => inMonthlyRange(v.monthly_payment_cents, input.monthly!));
   if (input.tier === "A") list = list.filter((v) => screeningFromVehicle(v).tier === "A");
-  if (input.q) {
-    const needle = input.q.toLowerCase();
-    list = list.filter((v) =>
-      `${v.year} ${v.make} ${v.model} ${v.trim} ${v.exterior_color} ${v.dealer_name}`
-        .toLowerCase()
-        .includes(needle),
-    );
-  }
+  if (input.q) list = list.filter((v) => vehicleMatchesQuery(v, input.q));
   const sort: SortId = input.sort || "price_desc";
   list = list.slice().sort((a, b) => compareShopperSort(a, b, sort));
 
