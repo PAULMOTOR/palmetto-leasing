@@ -32,6 +32,16 @@ import {
 } from "@/lib/leasing/gallery";
 import { formatCad, formatCadExact, formatNumber, cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
+import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
+import { attributionForLead } from "@/lib/analytics/attribution";
+import {
+  trackApplyStart,
+  trackApplySubmit,
+  trackProvinceSelected,
+  trackQuoteAdjust,
+  trackQuoteOpen,
+} from "@/lib/analytics/events";
+import { useConsent } from "@/lib/consent/context";
 
 const TERM_OPTIONS = LEASE_TERM_OPTIONS;
 
@@ -327,6 +337,11 @@ export function VehicleQuotePanel({
   const provinceSelectRef = useRef<HTMLSelectElement>(null);
   const sheet = presentation === "sheet";
   const title = vehicleDisplayTitle(vehicle);
+  const { consent: cookieConsent } = useConsent();
+
+  useEffect(() => {
+    trackQuoteOpen({ vehicle_id: vehicle.id, slug: vehicle.slug });
+  }, [vehicle.id, vehicle.slug]);
 
   const quote = useMemo(
     () =>
@@ -352,6 +367,7 @@ export function VehicleQuotePanel({
     const next = normalizeShopperProvince(code);
     setProvinceState(next);
     writeShopperProvince(next);
+    if (next) trackProvinceSelected(next);
   };
 
   const galleryAllowed = vehicle.gallery_allowed !== false;
@@ -445,6 +461,7 @@ export function VehicleQuotePanel({
           downPaymentRate: downRate,
           notes: `In-card apply · ${vehicle.year} ${vehicle.make} ${vehicle.model} · ${termMonths}mo · ${(downRate * 100).toFixed(0)}% down · ${formatNumber(kmPerYear)} km/yr`,
           kmPerYear,
+          attribution: attributionForLead() || undefined,
           application: {
             firstName: first,
             lastName: last,
@@ -461,6 +478,11 @@ export function VehicleQuotePanel({
       });
       setLeadId(result.leadId);
       setStep("done");
+      void trackApplySubmit({
+        email,
+        phone,
+        allowEnhancedConversions: cookieConsent.ads,
+      });
       toast.success("Application submitted", {
         description: `Reference #${result.leadId}`,
       });
@@ -537,7 +559,15 @@ export function VehicleQuotePanel({
       <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Term</p>
       <div className="flex flex-wrap gap-1.5">
         {TERM_OPTIONS.map((t) => (
-          <Chip key={t} active={termMonths === t} onClick={() => setTermMonths(t)} label={`${t} mo`} />
+          <Chip
+            key={t}
+            active={termMonths === t}
+            onClick={() => {
+              setTermMonths(t);
+              trackQuoteAdjust("term");
+            }}
+            label={`${t} mo`}
+          />
         ))}
       </div>
     </div>
@@ -555,7 +585,10 @@ export function VehicleQuotePanel({
         max={Math.round(MAX_DOWN_RATE * 100)}
         step={1}
         value={Math.round(downRate * 100)}
-        onChange={(e) => setDownRate(Number(e.target.value) / 100)}
+        onChange={(e) => {
+          setDownRate(Number(e.target.value) / 100);
+          trackQuoteAdjust("down");
+        }}
         className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
         aria-label="Down payment percent"
       />
@@ -583,7 +616,10 @@ export function VehicleQuotePanel({
             type="button"
             aria-label="Decrease annual kilometres"
             disabled={kmPerYear <= BASE_KM_PER_YEAR}
-            onClick={() => setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP))}
+            onClick={() => {
+              setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP));
+              trackQuoteAdjust("km");
+            }}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg disabled:opacity-30"
           >
             −
@@ -595,7 +631,10 @@ export function VehicleQuotePanel({
           max={Math.max(40_000, kmPerYear)}
           step={KM_STEP}
           value={kmPerYear}
-          onChange={(e) => setKmPerYear(Number(e.target.value))}
+          onChange={(e) => {
+            setKmPerYear(Number(e.target.value));
+            trackQuoteAdjust("km");
+          }}
           className="box-border h-1.5 min-w-0 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
           aria-label="Annual kilometre allowance"
         />
@@ -603,7 +642,10 @@ export function VehicleQuotePanel({
           <button
             type="button"
             aria-label="Increase annual kilometres"
-            onClick={() => setKmPerYear((k) => k + KM_STEP)}
+            onClick={() => {
+              setKmPerYear((k) => k + KM_STEP);
+              trackQuoteAdjust("km");
+            }}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg"
           >
             +
@@ -787,7 +829,10 @@ export function VehicleQuotePanel({
   const applyButton = (heightClass: string) => (
     <button
       type="button"
-      onClick={() => setStep("apply")}
+      onClick={() => {
+        trackApplyStart();
+        setStep("apply");
+      }}
       className={cn(
         "inline-flex w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]",
         heightClass,
@@ -798,9 +843,12 @@ export function VehicleQuotePanel({
   );
 
   const applyCaption = (
-    <p className="text-center text-[10px] text-fg-subtle">
-      Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
-    </p>
+    <div className="space-y-1 text-center">
+      <p className="text-[10px] text-fg-subtle">
+        Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
+      </p>
+      <p className="text-[10px] leading-snug text-fg-subtle">{QUOTE_DISCLOSURE}</p>
+    </div>
   );
 
   const backButton = (

@@ -23,6 +23,7 @@ import {
 } from "../imagine/thumb-source";
 import { tileQcBlocksShopper } from "../imagine/tile-qc-policy";
 import type { SortId } from "./inventory-search";
+import { filterAdSafeListings } from "./ad-safe";
 
 export const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 export const DEFAULT_PAGE_SIZE = 24;
@@ -44,6 +45,7 @@ export type InventoryPageInput = {
   pageSize?: number;
   tier?: "A";
   slug?: string;
+  adSafe?: boolean;
 };
 
 export type InventoryFacets = {
@@ -93,6 +95,7 @@ export type ShopperCandidate = {
   dealer_listing_url: string;
   thumbnail_source: string;
   dealer_name: string;
+  currency?: string;
   screening_tier?: string;
   monthly_payment_cents?: number;
 };
@@ -337,7 +340,7 @@ export async function loadShopperCandidates(sql: SqlQuery): Promise<ShopperCandi
   const selectSql = (studioPredicate: string) => `
     select
       v.id, v.slug, v.dealership_id, v.year, v.make, v.model, v.trim,
-      v.exterior_color, v.mileage, v.price_cents, v.vin, v.description,
+      v.exterior_color, v.mileage, v.price_cents, v.currency, v.vin, v.description,
       v.specs_json, v.photo_urls, v.dealer_listing_url,
       coalesce(v.thumbnail_source, '') as thumbnail_source,
       d.name as dealer_name
@@ -531,7 +534,7 @@ export async function loadInventoryPage(
 ): Promise<InventoryPageResult> {
   const pageSize = clampPageSize(input.pageSize);
   const requestedPage = Math.max(1, Math.floor(Number(input.page) || 1));
-  const catalog = await loadShopperCandidates(sql);
+  const catalog = filterAdSafeListings(await loadShopperCandidates(sql), Boolean(input.adSafe));
   for (const row of catalog) {
     row.monthly_payment_cents = monthlyAt(row.price_cents, settings);
   }
@@ -587,7 +590,7 @@ export function pageCatalogFallback(
 ): InventoryPageResult {
   const pageSize = clampPageSize(input.pageSize);
   const requestedPage = Math.max(1, Math.floor(Number(input.page) || 1));
-  const catalog = cards;
+  const catalog = filterAdSafeListings(cards, Boolean(input.adSafe));
   const dealer = input.dealer || "";
   const make = input.make || "";
   let list = dealer ? catalog.filter((v) => v.dealership_id === dealer) : catalog.slice();

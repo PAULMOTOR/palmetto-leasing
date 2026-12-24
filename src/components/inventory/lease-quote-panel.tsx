@@ -14,6 +14,15 @@ import {
 import { submitLeaseQuote } from "@/lib/leasing/queries";
 import { formatCad, formatCadExact } from "@/lib/utils";
 import { ProvinceSelect } from "@/components/inventory/province-select";
+import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
+import { attributionForLead } from "@/lib/analytics/attribution";
+import {
+  trackApplyStart,
+  trackApplySubmit,
+  trackProvinceSelected,
+  trackQuoteOpen,
+} from "@/lib/analytics/events";
+import { useConsent } from "@/lib/consent/context";
 
 export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   const [name, setName] = useState("");
@@ -32,16 +41,23 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
     [quote.monthlyPaymentCents, vehicle.price_cents, province],
   );
   const residualPct = Math.round(quote.residualRate * 100);
+  const { consent: cookieConsent } = useConsent();
 
   useEffect(() => {
     const saved = readShopperProvince();
     if (saved) setProvinceState(saved);
   }, []);
 
+  useEffect(() => {
+    trackQuoteOpen({ vehicle_id: vehicle.id, slug: vehicle.slug });
+    trackApplyStart();
+  }, [vehicle.id, vehicle.slug]);
+
   const setProvince = (code: string) => {
     const next = normalizeShopperProvince(code);
     setProvinceState(next);
     writeShopperProvince(next);
+    if (next) trackProvinceSelected(next);
   };
 
   async function onSubmit(e: React.FormEvent) {
@@ -61,9 +77,15 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
           customerPhone: phone,
           source: "lease_quote",
           application: { province: shopperProvince },
+          attribution: attributionForLead() || undefined,
         },
       });
       setDone({ leadId: result.leadId });
+      void trackApplySubmit({
+        email,
+        phone,
+        allowEnhancedConversions: cookieConsent.ads,
+      });
       toast.success("Quote request sent", {
         description: `Reference #${result.leadId}`,
       });
@@ -149,6 +171,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
           {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
           Apply with this quote
         </button>
+        <p className="text-[11px] leading-snug text-fg-subtle">{QUOTE_DISCLOSURE}</p>
       </form>
     </div>
   );

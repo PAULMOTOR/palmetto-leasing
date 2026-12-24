@@ -11,11 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ShopperRouteImport } from './routes/_shopper'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ShopperIndexRouteImport } from './routes/_shopper.index'
 import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
@@ -50,6 +53,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CrmRoute = CrmRouteImport.update({
   id: '/crm',
   path: '/crm',
@@ -70,9 +78,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopperIndexRoute = ShopperIndexRouteImport.update({
@@ -199,11 +217,14 @@ const DeskSlugDealsIdRoute = DeskSlugDealsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof ShopperIndexRoute
   '/admin': typeof AdminRoute
+  '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
@@ -230,11 +251,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
+  '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
@@ -263,11 +287,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_shopper': typeof ShopperRouteWithChildren
   '/admin': typeof AdminRoute
+  '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
@@ -298,11 +325,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/contact'
     | '/crm'
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/privacy'
     | '/sitemap.xml'
+    | '/terms'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
@@ -329,11 +359,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
+    | '/contact'
     | '/crm'
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/privacy'
     | '/sitemap.xml'
+    | '/terms'
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
@@ -361,11 +394,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_shopper'
     | '/admin'
+    | '/contact'
     | '/crm'
     | '/how-it-works'
     | '/inventory'
     | '/login'
+    | '/privacy'
     | '/sitemap.xml'
+    | '/terms'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
@@ -395,11 +431,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   ShopperRoute: typeof ShopperRouteWithChildren
   AdminRoute: typeof AdminRoute
+  ContactRoute: typeof ContactRoute
   CrmRoute: typeof CrmRoute
   HowItWorksRoute: typeof HowItWorksRoute
   InventoryRoute: typeof InventoryRoute
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   DeskSlugRoute: typeof DeskSlugRouteWithChildren
   LeaseSlugRoute: typeof LeaseSlugRoute
   PortalClientRoute: typeof PortalClientRoute
@@ -435,6 +474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crm': {
       id: '/crm'
       path: '/crm'
@@ -463,11 +509,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shopper/': {
@@ -677,11 +737,14 @@ const DeskSlugRouteWithChildren = DeskSlugRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   ShopperRoute: ShopperRouteWithChildren,
   AdminRoute: AdminRoute,
+  ContactRoute: ContactRoute,
   CrmRoute: CrmRoute,
   HowItWorksRoute: HowItWorksRoute,
   InventoryRoute: InventoryRoute,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   DeskSlugRoute: DeskSlugRouteWithChildren,
   LeaseSlugRoute: LeaseSlugRoute,
   PortalClientRoute: PortalClientRoute,

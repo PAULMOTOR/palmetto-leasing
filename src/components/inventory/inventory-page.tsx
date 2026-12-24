@@ -23,6 +23,7 @@ import {
   type SortId,
 } from "@/lib/leasing/inventory-search";
 import type { InventoryChipFlags, InventoryFacets } from "@/lib/leasing/shopper-inventory";
+import { captureLandingAttribution, readAdSession } from "@/lib/analytics/attribution";
 /** Cards per page. The server returns only this page of the catalog. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
@@ -161,6 +162,8 @@ export function InventoryPage() {
     (async () => {
       if (!loadedOnce.current) setLoading(true);
       try {
+        captureLandingAttribution();
+        const adSafe = readAdSession();
         const [result, qs] = await Promise.all([
           listVehicles({
             data: {
@@ -175,6 +178,7 @@ export function InventoryPage() {
               pageSize,
               tier: tier === "A" ? "A" : undefined,
               slug: openSlug || undefined,
+              adSafe: adSafe || undefined,
             },
           }),
           getQuoteSettings().catch(() => DEFAULT_QUOTE_SETTINGS),

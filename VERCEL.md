@@ -44,6 +44,14 @@ Production (and Preview if you want):
 | `CRM_HANDOFF_SECRET` | When CRM ready | *(long random)* | **Never** `VITE_` prefix |
 | `CRM_STATUS_URL` | Optional | `https://your-crm.vercel.app/api/status` | Client status lookup |
 | `VITE_AUTH_ENABLED` | Optional | `false` | Marketing site default |
+| `SEND_ATTRIBUTION_TO_CRM` | Optional | `true` | Default ON. Set `false` to omit the attribution object from CRM handoff |
+| `VITE_GA4_ID` | Optional | `G-…` | GA4. Unset = tags stay off |
+| `VITE_GADS_ID` | Optional | `AW-…` | Google Ads tag |
+| `VITE_GADS_LABEL_APPLY_SUBMIT` | Optional | conversion label | Primary Ads conversion |
+| `VITE_GADS_LABEL_QUOTE_OPEN` | Optional | conversion label | Secondary |
+| `VITE_GADS_LABEL_CALL` | Optional | conversion label | Secondary |
+| `VITE_GADS_LABEL_WHATSAPP` | Optional | conversion label | Secondary |
+| `VITE_CLARITY_ID` | Optional | Clarity project id | Microsoft Clarity, still env-gated |
 
 ### Do **not** set on this project
 
