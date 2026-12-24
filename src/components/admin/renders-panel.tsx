@@ -85,9 +85,7 @@ function cardStatus(row: AdminRenderRow): string {
   if (!row.hasStudio) {
     const frontReady = Boolean(row.picks?.front?.url);
     const rearReady = Boolean(row.picks?.rear?.url);
-    if (!frontReady && !rearReady) return "Needs photos: Front 3/4 and Rear 3/4";
     if (!frontReady) return "Needs photos: Front 3/4";
-    if (!rearReady) return "Needs photos: Rear 3/4";
     return "";
   }
   if (row.inferred) return "Failed: inferred tile";

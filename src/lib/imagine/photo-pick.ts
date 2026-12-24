@@ -10,6 +10,7 @@ export type PickBand = "accept" | "weak" | "missing";
 export type PickSource = "auto" | "admin" | "confirmed";
 
 export type RoofView = "high" | "low" | "none";
+export type PhotoFacing = "front" | "rear" | "side" | "unknown";
 
 export type PhotoScore = {
   i: number;
@@ -24,6 +25,8 @@ export type PhotoScore = {
   reject: string;
   /** How much of the roof and rear deck the camera sees. */
   roofView?: RoofView;
+  /** Which end of the car the camera sees. Used when no rear 3/4 exists. */
+  facing?: PhotoFacing;
 };
 
 /** Facts read from the dealer photos. These override the listing title. */
@@ -48,7 +51,7 @@ export type SlotPick = {
 };
 
 /** Bump when the picker or gallery fetch changes, so a Re-identify ignores older saved results. */
-export const TILE_PICK_REV = "14";
+export const TILE_PICK_REV = "15";
 
 export type TilePicks = {
   fingerprint: string;
@@ -57,6 +60,10 @@ export type TilePicks = {
   front?: SlotPick;
   rear?: SlotPick;
   seats?: SlotPick;
+  /** Side photo used when the gallery has no rear-facing shot. */
+  side?: SlotPick;
+  /** How the second render reference was chosen. */
+  rearSource?: "rear_3_4" | "rear_fallback" | "side" | "none";
   needs?: string;
   /** Per-photo vision scores. A cache hit restores these with the picks. */
   scores?: PhotoScore[];
@@ -169,7 +176,10 @@ export function pickSlots(
   }));
   const used = new Set<string>();
   const front = choose(rows, "front_3_4", used);
-  const rear = choose(rows, "rear_3_4", used);
+  const rearThreeQuarter = choose(rows, "rear_3_4", used);
+  const rearFallback = rearThreeQuarter ? undefined : chooseFacing(rows, "rear", used);
+  const rear = rearThreeQuarter || rearFallback;
+  const side = rear ? undefined : chooseFacing(rows, "side", used);
   const seats = choose(rows, "seats", used);
   const needs = needsLabel(front, rear);
   return {
@@ -178,8 +188,30 @@ export function pickSlots(
     spoiler: rear?.spoiler || "unclear",
     front,
     rear,
+    side,
     seats,
+    rearSource: rearThreeQuarter ? "rear_3_4" : rearFallback ? "rear_fallback" : side ? "side" : "none",
     needs,
+  };
+}
+
+function chooseFacing(rows: Candidate[], facing: PhotoFacing, used: Set<string>): SlotPick | undefined {
+  const ranked = rows
+    .filter((row) => !used.has(row.key) && row.score.facing === facing && row.score.role !== "junk" && row.score.role !== "seats")
+    .filter((row) => row.score.overlay !== "heavy" && row.score.light !== "night" && row.score.fullCar)
+    .sort((a, b) => b.score.roleConfidence - a.score.roleConfidence || b.bytes - a.bytes);
+  const winner = ranked[0];
+  if (!winner || winner.score.roleConfidence < PICK_WEAK_CONF) return undefined;
+  used.add(winner.key);
+  return {
+    key: winner.key,
+    url: winner.url,
+    confidence: clamp01(winner.score.roleConfidence),
+    quality: qualityScore({ ...winner.score, role: "rear_3_4" }, "rear_3_4"),
+    band: "accept",
+    source: "auto",
+    spoiler: winner.score.spoilerVisible,
+    reason: facing === "rear" ? "rear fallback" : "side fallback",
   };
 }
 
@@ -214,19 +246,16 @@ export function slotAccepted(slot: SlotPick | undefined): boolean {
   return slot.band === "accept";
 }
 
-/** Gap-only weakness on seats or rear must not block a render. */
+/** Gap-only weakness on seats or rear must not block a render. A missing rear does not block a render. */
 export function slotReadyForRender(slot: SlotPick | undefined, role: "front" | "rear" | "seats"): boolean {
   if (slotAccepted(slot)) return true;
   if ((role === "rear" || role === "seats") && gapOnlyWeak(slot)) return true;
+  if (role === "rear" && slot?.source === "auto" && (slot.reason === "rear fallback" || slot.reason === "side fallback")) return true;
   return false;
 }
 
-export function needsLabel(front?: SlotPick, rear?: SlotPick): string {
-  const missingFront = !slotReadyForRender(front, "front");
-  const missingRear = !slotReadyForRender(rear, "rear");
-  if (missingFront && missingRear) return "Needs Front 3/4 and Rear 3/4";
-  if (missingFront) return "Needs Front 3/4";
-  if (missingRear) return "Needs Rear 3/4";
+export function needsLabel(front?: SlotPick, _rear?: SlotPick): string {
+  if (!slotReadyForRender(front, "front")) return "Needs Front 3/4";
   return "";
 }
 
@@ -253,7 +282,7 @@ export function storedPicksReusable(picks: TilePicks | null, fingerprint: string
   if (picks.fingerprint !== fingerprint) return false;
   if (picks.needs) return false;
   if (!picks.scores?.length) return false;
-  return Boolean(picks.front && picks.rear);
+  return Boolean(picks.front);
 }
 
 function choose(

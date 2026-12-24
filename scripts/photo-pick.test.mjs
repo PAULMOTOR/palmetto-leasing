@@ -23,6 +23,32 @@ function photo(i, role, confidence, extra = {}) {
   };
 }
 
+test("a straight rear fills the rear slot when no rear three-quarter exists", () => {
+  const picks = pickSlots(
+    [
+      { url: "https://cdn.example/front.jpg", bytes: 80_000, index: 0 },
+      { url: "https://cdn.example/rear-straight.jpg", bytes: 70_000, index: 1 },
+    ],
+    [
+      photo(0, "front_3_4", 0.94, { facing: "front" }),
+      photo(1, "other", 0.8, { facing: "rear" }),
+    ],
+  );
+  assert.equal(picks.rear?.url, "https://cdn.example/rear-straight.jpg");
+  assert.equal(picks.rearSource, "rear_fallback");
+  assert.equal(picks.needs, "");
+  assert.equal(slotReadyForRender(picks.rear, "rear"), true);
+});
+
+test("needs photos only when the front three-quarter is missing", () => {
+  const picks = pickSlots(
+    [{ url: "https://cdn.example/side.jpg", bytes: 70_000, index: 0 }],
+    [photo(0, "other", 0.77, { facing: "side" })],
+  );
+  assert.equal(picks.needs, "Needs Front 3/4");
+  assert.equal(picks.side?.url, "https://cdn.example/side.jpg");
+});
+
 test("a clear front three-quarter beats a weaker runner-up", () => {
   const picks = pickSlots(
     [

@@ -39,7 +39,7 @@ export type TileQcVerdict = {
   /** Pixel score of the raw Imagine tile, before any composite or reframe. */
   rawPixel?: TilePixelScore | null;
   vision?: TileQa;
-  cove?: { far: number; near: number; dark: boolean };
+  cove?: { far: number; near: number; dark: boolean; extreme?: boolean; tint?: boolean };
   /** True when the only background failures are horizon or halo. */
   backgroundArtefact?: boolean;
 };
@@ -51,7 +51,7 @@ async function visionOrSkip(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   pose?: TilePose;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
-  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string; rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none" };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;
@@ -108,7 +108,7 @@ export async function qcNewStudioTile(opts: {
   rearDataUri?: string;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   pose?: TilePose;
-  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string; rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none" };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;
@@ -367,17 +367,23 @@ export async function qcNewStudioTile(opts: {
   };
 }
 
-function threeQuarterRawOk(pixel: TilePixelScore | null, cove?: { dark: boolean }): boolean {
+function threeQuarterRawOk(pixel: TilePixelScore | null, cove?: { dark: boolean; extreme?: boolean }): boolean {
   if (!pixel || pixel.cutoff || pixel.segmentationUncertain) return false;
   if (pixel.hardHorizon || pixel.jaggedHalo) return false;
   if (pixel.minMargin < TILE_QC.minMargin) return false;
   if (pixel.fill >= 0.97) return false;
   if (Math.abs(pixel.centroidOffset.x) > 0.06 || Math.abs(pixel.centroidOffset.y) > 0.06) return false;
-  if (cove?.dark) return false;
+  if (cove?.dark || cove?.extreme) return false;
   return true;
 }
 
-function threeQuarterFailReason(pixel: TilePixelScore | null, cove?: { far: number; near: number; dark: boolean }): string {
+function threeQuarterFailReason(
+  pixel: TilePixelScore | null,
+  cove?: { far: number; near: number; dark: boolean; extreme?: boolean; tint?: boolean },
+): string {
+  if (cove?.extreme) {
+    return `cove extreme; far ${cove.far.toFixed(0)}; near ${cove.near.toFixed(0)}${cove.tint ? "; tint" : ""}`;
+  }
   if (cove?.dark) return `cove too dark; far ${cove.far.toFixed(0)}; near ${cove.near.toFixed(0)}`;
   return pixel ? formatPixelFailure(pixel) : "pixel-fail";
 }
@@ -394,7 +400,7 @@ export async function qcThreeQuarterCompositeFallback(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   rearDataUri?: string;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
-  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string; rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none" };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;

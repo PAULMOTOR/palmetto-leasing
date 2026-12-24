@@ -39,17 +39,20 @@ export async function ensureTilePicks(opts: {
 }): Promise<{ picks: TilePicks; classified: boolean; error?: string; inputTokens?: number }> {
   let photos = opts.photos;
   let urls = candidateUrls(photos);
-  if (!urls.length && opts.vehicle?.listingUrl) {
+  const storedEarly = parseTilePicks(opts.stored);
+  const rearReady = Boolean(storedEarly?.rear && storedEarly.pickRev === TILE_PICK_REV);
+  if (opts.vehicle?.listingUrl && (!urls.length || !rearReady)) {
     const { fetchListingGallery } = await import("../leasing/fetch-listing-gallery");
-    const live = await fetchListingGallery(opts.vehicle.listingUrl, { limit: 24 });
+    const { normalizeGalleryUrls } = await import("../leasing/gallery");
+    const live = await fetchListingGallery(opts.vehicle.listingUrl, { limit: 40 });
     if (live.photos.length) {
-      photos = live.photos;
+      photos = normalizeGalleryUrls([...photos, ...live.photos]);
       urls = candidateUrls(photos);
     }
   }
   const fingerprint = galleryFingerprint(photos);
   const stored = parseTilePicks(opts.stored);
-  if (!opts.force && storedPicksReusable(stored, fingerprint)) {
+  if (!opts.force && storedPicksReusable(stored, fingerprint) && rearReady) {
     const scores = stored!.scores || [];
     logIdentify({
       vehicle: opts.vehicle,
@@ -84,7 +87,7 @@ export async function ensureTilePicks(opts: {
       best: null,
     });
     return {
-      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4" },
       classified: false,
       error: "XAI_API_KEY not set",
     };
@@ -102,7 +105,7 @@ export async function ensureTilePicks(opts: {
     });
     return {
       picks: keepAdminSlots(
-        { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+        { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4" },
         stored,
         new Set(),
       ),
@@ -145,7 +148,7 @@ export async function ensureTilePicks(opts: {
       best: null,
     });
     return {
-      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4" },
       classified: false,
       error: classified.error,
     };
@@ -216,6 +219,8 @@ export function keepAdminSlots(next: TilePicks, stored: TilePicks | null, galler
     front,
     rear,
     seats,
+    side: next.side || stored.side,
+    rearSource: next.rearSource || stored.rearSource,
     needs: needsLabel(front, rear),
     topSurface: next.topSurface || stored.topSurface,
   };

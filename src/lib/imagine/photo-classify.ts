@@ -35,10 +35,11 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
         {
           type: "text",
           text:
-            `Label each dealer photo of ONE car. The photos are the source of truth. Do not infer stripes, a rear window, or a variant from the model name. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"none","roofView":"low","reject":""}],"topSurface":{"facts":"","stripes":"unclear","stripeColour":"","rearDeck":"unclear","variant":""}}. ` +
+            `Label each dealer photo of ONE car. The photos are the source of truth. Do not infer stripes, a rear window, or a variant from the model name. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"none","roofView":"low","facing":"front","reject":""}],"topSurface":{"facts":"","stripes":"unclear","stripeColour":"","rearDeck":"unclear","variant":""}}. ` +
             `role is front_3_4, rear_3_4, seats, other, or junk. ` +
+            `facing is front, rear, side, or unknown. rear means the tail is visible: a rear three-quarter, a straight rear, a rear-side, or a high rear shot. side means the flank is the main view and the tail is not. ` +
             `front_3_4: nose and one front corner, both headlights readable, whole car in frame, camera outside the car. ` +
-            `rear_3_4: tail and one rear corner, whole car in frame. A straight rear or straight front is other. ` +
+            `rear_3_4: tail and one rear corner, whole car in frame. A straight rear or straight front is other, but facing is still rear or front. ` +
             `seats: front seats visible enough to read seat colour and material. A cabin shot still counts as seats when the seats are visible, even if the wheel or dash is also in frame. A wheel-only, dash-only, or door-card close-up with no readable seat is other. ` +
             `junk: logo, banner, building, another car, collage, document, plate close-up. ` +
             `fullCar is false if a bumper, roof, or mirror is cropped. For seats, fullCar is true when the seat cushions and backrests are readable. ` +
@@ -136,6 +137,7 @@ export function readScores(parsed: Record<string, unknown> | null, count: number
       spoilerVisible: spoilerOf(row.spoilerVisible),
       reject: String(row.reject || ""),
       roofView: roofViewOf(row.roofView),
+      facing: facingOf(row.facing),
     });
   }
   return found ? out : null;
@@ -154,6 +156,11 @@ function unscored(i: number): PhotoScore {
     spoilerVisible: "unclear",
     reject: "unscored",
   };
+}
+
+export function facingOf(value: unknown): "front" | "rear" | "side" | "unknown" {
+  if (value === "front" || value === "rear" || value === "side") return value;
+  return "unknown";
 }
 
 export function roofViewOf(value: unknown): RoofView {

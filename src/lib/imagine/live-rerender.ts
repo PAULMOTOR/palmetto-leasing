@@ -132,6 +132,8 @@ async function markRerenderFailed(
     (await sql<{ specs_json: string }>`select specs_json from vehicles where id = ${id} limit 1`)[0]?.specs_json || "{}",
   );
   specs.tileRerender = "fail";
+  specs.handsOffRev = "2";
+  if (reason) specs.tileQcAttempt = reason.slice(0, 180);
   if (reason && !specs.tileQcReason) specs.tileQcReason = reason.slice(0, 180);
   await sql`update vehicles set specs_json = ${JSON.stringify(specs)}, updated_at = now() where id = ${id}`;
 }

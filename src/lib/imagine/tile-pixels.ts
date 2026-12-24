@@ -3,7 +3,7 @@
  * No model calls. JPEG in, metrics / corrected JPEG out.
  */
 import jpeg from "jpeg-js";
-import { COVE_FAR_MIN, COVE_NEAR_MIN, TILE_QC } from "./tile-qc-config.ts";
+import { COVE_FAR_HARD, COVE_FAR_MIN, COVE_NEAR_HARD, COVE_NEAR_MIN, TILE_QC } from "./tile-qc-config.ts";
 import { hardHorizonLikely, jaggedHaloLikely } from "./tile-defects.ts";
 
 export type Raster = { width: number; height: number; data: Uint8Array };
@@ -614,13 +614,31 @@ export function scoreTileRaster(src: Raster, opts?: { framing?: "three-quarter" 
 }
 
 /** Far-cove and near-floor medians, ignoring the car and its shadow. */
-export function measureCoveTone(dataUri: string): { far: number; near: number; dark: boolean } {
+export function measureCoveTone(dataUri: string): { far: number; near: number; dark: boolean; extreme: boolean; tint: boolean } {
   const src = decodeJpegDataUri(dataUri);
-  if (!src) return { far: 0, near: 0, dark: true };
+  if (!src) return { far: 0, near: 0, dark: true, extreme: true, tint: false };
   const body = segmentCarAndShadow(src);
   const far = coveBandMedian(src, 0.02, 0.08, body);
   const near = coveBandMedian(src, 0.9, 0.98, body);
-  return { far, near, dark: far < COVE_FAR_MIN || near < COVE_NEAR_MIN };
+  const tint = coveBandChroma(src, body) > 18;
+  const extreme = far < COVE_FAR_HARD || near < COVE_NEAR_HARD || tint;
+  return { far, near, dark: far < COVE_FAR_MIN || near < COVE_NEAR_MIN || extreme, extreme, tint };
+}
+
+function coveBandChroma(src: Raster, body: { mask: Uint8Array; shadow: Uint8Array } | null): number {
+  const vals: number[] = [];
+  const y1 = Math.max(1, Math.round(src.height * 0.08));
+  for (let y = 1; y < y1; y += 2) {
+    for (let x = 4; x < src.width - 4; x += 4) {
+      const p = y * src.width + x;
+      if (body && (body.mask[p] || body.shadow[p])) continue;
+      const i = p * 4;
+      vals.push(Math.max(src.data[i]!, src.data[i + 1]!, src.data[i + 2]!) - Math.min(src.data[i]!, src.data[i + 1]!, src.data[i + 2]!));
+    }
+  }
+  if (!vals.length) return 0;
+  vals.sort((a, b) => a - b);
+  return vals[Math.floor(vals.length / 2)] || 0;
 }
 
 function coveBandMedian(

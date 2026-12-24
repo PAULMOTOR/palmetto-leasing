@@ -65,7 +65,7 @@ test("a weak or missing front still occupies the slot", () => {
   assert.equal(picks.front?.url, "https://cdn.example/front.jpg");
   assert.equal(picks.front?.band, "missing");
   assert.equal(picks.rear?.band, "missing");
-  assert.match(picks.needs || "", /Needs Front 3\/4 and Rear 3\/4/);
+  assert.equal(picks.needs, "Needs Front 3/4");
 });
 
 test("identify stores top-surface facts from the same vision JSON", () => {
@@ -598,6 +598,8 @@ test("live re-render includes dealer-photo cars and skips a finished studio tile
   assert.match(scope, /listingHasActualDealerPhotos/);
   assert.match(scope, /isShopperEligible/);
   assert.match(scope, /tileRerender === "fail"/);
+  assert.match(scope, /HANDS_OFF_REQUEUE/);
+  assert.match(scope, /cove too dark/);
   assert.match(scope, /Needs photos|needs front/);
   assert.match(job, /pickImagineBatch/);
   assert.match(job, /liveRerenderNeedsPhotos/);

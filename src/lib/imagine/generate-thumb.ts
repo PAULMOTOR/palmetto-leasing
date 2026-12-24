@@ -12,7 +12,6 @@ import {
 } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
 import { qcNewStudioTile, qcThreeQuarterCompositeFallback, type TileQcVerdict } from "./tile-qc";
-import { measureCoveTone } from "./tile-pixels";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
@@ -95,15 +94,17 @@ export async function generateVehicleThumbnail(opts: {
       vehicle: opts.vehicle,
     });
     const picks = ensured.picks;
-    if (!slotReadyForRender(picks.front, "front") || !slotReadyForRender(picks.rear, "rear")) {
-      const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
+    if (!slotReadyForRender(picks.front, "front")) {
+      const needs = picks.needs || "Needs Front 3/4";
       return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: STUDIO_PROMPT_REV };
     }
+    const second = slotReadyForRender(picks.rear, "rear") ? picks.rear : picks.side;
     const painted = await paintHero({
       car: opts.car,
       key,
       front: galleryImageUrl(picks.front!.url, "render"),
-      rear: galleryImageUrl(picks.rear!.url, "render"),
+      rear: second ? galleryImageUrl(second.url, "render") : galleryImageUrl(picks.front!.url, "render"),
+      rearKind: picks.rearSource || (second ? "rear_3_4" : "none"),
       seats:
         slotReadyForRender(picks.seats, "seats") && picks.seats
           ? galleryImageUrl(picks.seats.url, "render")
@@ -166,6 +167,7 @@ async function paintHero(opts: {
   key: string;
   front: string;
   rear: string;
+  rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none";
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   topSurface?: TopSurfaceFacts;
@@ -190,6 +192,7 @@ async function paintThreeQuarter(opts: {
   key: string;
   front: string;
   rear: string;
+  rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none";
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   topSurface?: TopSurfaceFacts;
@@ -205,6 +208,7 @@ async function paintThreeQuarter(opts: {
     studioIndex,
     spoiler: opts.spoiler,
     topSurface: opts.topSurface,
+    rearKind: opts.rearKind,
   });
   let images = [asImg(opts.front), asImg(opts.rear)];
   if (opts.seats) images.push(asImg(opts.seats));
@@ -219,7 +223,12 @@ async function paintThreeQuarter(opts: {
     rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
     rearSpoiler: opts.spoiler,
     pose: "three-quarter-v2" as const,
-    sourcePhotos: { front: opts.front, rear: rearForQc, roof: opts.roofPhoto },
+    sourcePhotos: {
+      front: opts.front,
+      rear: opts.rearKind === "none" ? undefined : rearForQc,
+      roof: opts.roofPhoto,
+      rearKind: opts.rearKind,
+    },
     topSurfaceFacts: opts.topSurface?.facts,
     topSurface: opts.topSurface,
   });
@@ -274,6 +283,10 @@ async function paintThreeQuarter(opts: {
       ok: qc.ok,
       reason: qc.reason,
       fill: qc.pixel?.fill ?? null,
+      margin: qc.pixel?.minMargin ?? null,
+      coveFar: qc.cove?.far ?? null,
+      coveNear: qc.cove?.near ?? null,
+      coveTint: qc.cove?.tint ?? null,
     });
     if (!qc.ok) {
       lastError = `QA: ${qc.reason}`;
@@ -284,16 +297,19 @@ async function paintThreeQuarter(opts: {
   const salvage = attempts.filter((attempt) => salvageableRaw(attempt.qc));
   if (attempts.length === RENDER_ATTEMPTS && salvage.length === attempts.length) {
     const better = salvage.slice().sort((a, b) => coveLightness(b.qc) - coveLightness(a.qc))[0]!;
-    const live = await liveCoveLightness(opts.liveTileUrl);
-    if (live == null || coveLightness(better.qc) >= live) {
-      return acceptedTile({
-        ...better.qc,
-        ok: true,
-        status: "pass",
-        dataUri: better.rawDataUri,
-        reason: `accepted better raw; ${better.qc.reason}`,
-      });
-    }
+    console.info("[tile-cove]", {
+      far: better.qc.cove?.far ?? null,
+      near: better.qc.cove?.near ?? null,
+      margin: better.qc.pixel?.minMargin ?? null,
+      accepted: "lighter raw",
+    });
+    return acceptedTile({
+      ...better.qc,
+      ok: true,
+      status: "pass",
+      dataUri: better.rawDataUri,
+      reason: `accepted lighter raw; far ${better.qc.cove?.far.toFixed(0)}; near ${better.qc.cove?.near.toFixed(0)}; ${better.qc.reason}`,
+    });
   }
   const bothBackground =
     attempts.length === RENDER_ATTEMPTS && attempts.every((attempt) => attempt.qc.backgroundArtefact);
@@ -315,25 +331,15 @@ async function paintThreeQuarter(opts: {
   };
 }
 
-/** Cove darkness, or a margin short by under 0.5%, with every other check passing. */
+/** After the retry, a moderate dark cove or a margin within 1% of target can still be kept. */
 function salvageableRaw(qc: TileQcVerdict): boolean {
   if (!qc.vision?.ok || !qc.pixel || !qc.cove) return false;
+  if (qc.cove.extreme) return false;
   if (qc.pixel.cutoff || qc.pixel.hardHorizon || qc.pixel.jaggedHalo) return false;
   if (qc.pixel.fill >= 0.97) return false;
   if (Math.abs(qc.pixel.centroidOffset.x) > 0.06 || Math.abs(qc.pixel.centroidOffset.y) > 0.06) return false;
-  const marginShort = 0.06 - qc.pixel.minMargin;
-  if (marginShort >= 0.005) return false;
-  if (qc.pixel.minMargin >= 0.06 && !qc.cove.dark) return false;
-  return qc.cove.dark || marginShort > 0;
-}
-
-async function liveCoveLightness(liveTileUrl?: string): Promise<number | null> {
-  if (!liveTileUrl) return null;
-  const dataUri = liveTileUrl.startsWith("data:image/") ? liveTileUrl : await fetchListingImageDataUri(liveTileUrl);
-  if (!dataUri) return null;
-  const cove = measureCoveTone(dataUri);
-  if (!cove.far && !cove.near) return null;
-  return cove.far + cove.near;
+  if (qc.pixel.minMargin < 0.06 - 0.01) return false;
+  return qc.cove.dark || qc.pixel.minMargin < 0.06;
 }
 
 function coveLightness(qc: TileQcVerdict): number {
