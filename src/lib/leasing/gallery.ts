@@ -146,10 +146,11 @@ export function upgradeImageUrl(url: string): string {
   out = bareAutoscoutUrl(out);
   if (/autoscout24\.net\/listing-images\//i.test(out)) return out;
 
-  // D2C dealer CDN: mb/s8 are tiny thumbs. cbc is the listing photograph.
+  // D2C dealer CDN: mb/s8 are tiny thumbs. cb is the listing photograph.
+  // Live Ferrari sites serve img1–img5.d2cmedia.ca, not only imagescdn.
   out = out.replace(
-    /(imagescdn\.d2cmedia\.ca\/)(?:mb|s8)([0-9a-f]+)/i,
-    "$1cbc$2",
+    /((?:imagescdn|img\d)\.d2cmedia\.ca\/)(?:mb|s8)([0-9a-f]+)/i,
+    "$1cb$2",
   );
 
   // AutoScout / AutoTrader CA listing CDN size segments
@@ -187,7 +188,7 @@ export function imageIdentityKey(url: string): string {
     // Strip size segment for autoscout: /listing-images/ID_UUID.ext/SIZE.ext
     let path = u.pathname
       .replace(/\/\d{2,4}x\d{2,4}\.(jpe?g|webp|png)$/i, "")
-      .replace(/\/(?:mb|s8|cbc)([0-9a-f]{16,})/i, "/d2c$1")
+      .replace(/\/(?:cbc|cb|mb|s8)([0-9a-f]{16,})/i, "/d2c$1")
       .replace(/_(?:thumb|small|medium|large|hires)/gi, "")
       .toLowerCase();
     return `${u.hostname}${path}`;
@@ -337,6 +338,8 @@ function scoreRes(url: string): number {
   const m = url.match(/\/(\d{2,4})x(\d{2,4})\./);
   if (m) return Number(m[1]) * Number(m[2]);
   if (/1920|1600|1280|large|hires|original/i.test(url)) return 1920 * 1080;
+  if (/d2cmedia\.ca\/(?:cb|cbc)[0-9a-f]/i.test(url)) return 1600 * 1200;
+  if (/d2cmedia\.ca\/(?:mb|s8)[0-9a-f]/i.test(url)) return 320 * 240;
   if (/thumb|small|120x|320x/i.test(url)) return 100;
   return 500;
 }

@@ -14,37 +14,64 @@ import {
   type TilePicks,
 } from "./photo-pick.ts";
 import { imageIdentityKey } from "../leasing/gallery.ts";
-import { loadPhotoCandidatesWithStats } from "./photo-candidates.ts";
+import { loadPhotoCandidatesWithStats, type DownloadFailure } from "./photo-candidates.ts";
 import { classifyGalleryThumbs } from "./photo-classify.ts";
+
+export type IdentifyVehicle = {
+  id?: string;
+  slug?: string;
+  dealer?: string;
+  listingUrl?: string;
+};
 
 export async function ensureTilePicks(opts: {
   photos: string[];
   stored?: string;
   apiKey?: string;
   force?: boolean;
+  vehicle?: IdentifyVehicle;
 }): Promise<{ picks: TilePicks; classified: boolean; error?: string; inputTokens?: number }> {
-  const loaded = await loadPhotoCandidatesWithStats(opts.photos);
+  let photos = opts.photos;
+  let loaded = await loadPhotoCandidatesWithStats(photos, { referer: opts.vehicle?.listingUrl });
+  if (!loaded.candidates.length && opts.vehicle?.listingUrl) {
+    const { fetchListingGallery } = await import("../leasing/fetch-listing-gallery");
+    const live = await fetchListingGallery(opts.vehicle.listingUrl, { limit: 24 });
+    if (live.photos.length) {
+      photos = live.photos;
+      loaded = await loadPhotoCandidatesWithStats(photos, { referer: opts.vehicle.listingUrl });
+    }
+  }
   const candidates = loaded.candidates;
-  const fingerprint = galleryFingerprint(candidates.map((c) => c.url));
+  const fingerprint = galleryFingerprint(photos);
   const stored = parseTilePicks(opts.stored);
   if (!opts.force && storedPicksReusable(stored, fingerprint)) {
+    const scores = stored!.scores || [];
     logIdentify({
+      vehicle: opts.vehicle,
       candidateCount: candidates.length,
       downloadFailures: loaded.downloadFailures,
       shrinkFailures: loaded.shrinkFailures,
+      failures: loaded.failures,
       visionStatus: "cached",
-      best: null,
+      best: scores.length ? bestRoleScores(scores) : null,
     });
     return {
-      picks: { ...stored!, pickRev: TILE_PICK_REV, needs: needsLabel(stored!.front, stored!.rear) },
+      picks: {
+        ...stored!,
+        pickRev: TILE_PICK_REV,
+        scores,
+        needs: needsLabel(stored!.front, stored!.rear),
+      },
       classified: false,
     };
   }
   if (!opts.apiKey) {
     logIdentify({
+      vehicle: opts.vehicle,
       candidateCount: candidates.length,
       downloadFailures: loaded.downloadFailures,
       shrinkFailures: loaded.shrinkFailures,
+      failures: loaded.failures,
       visionStatus: "no-key",
       best: null,
     });
@@ -56,9 +83,11 @@ export async function ensureTilePicks(opts: {
   }
   if (!candidates.length) {
     logIdentify({
+      vehicle: opts.vehicle,
       candidateCount: 0,
       downloadFailures: loaded.downloadFailures,
       shrinkFailures: loaded.shrinkFailures,
+      failures: loaded.failures,
       visionStatus: "no-candidates",
       best: null,
     });
@@ -78,9 +107,11 @@ export async function ensureTilePicks(opts: {
   });
   if (!classified.ok) {
     logIdentify({
+      vehicle: opts.vehicle,
       candidateCount: candidates.length,
       downloadFailures: loaded.downloadFailures,
       shrinkFailures: loaded.shrinkFailures,
+      failures: loaded.failures,
       visionStatus: classified.error,
       best: null,
     });
@@ -94,14 +125,17 @@ export async function ensureTilePicks(opts: {
     candidates.map((c) => ({ url: c.url, bytes: c.bytes, index: c.index })),
     classified.scores,
   );
+  picked.fingerprint = fingerprint;
   const galleryKeys = new Set(
     candidates.map((c) => imageIdentityKey(c.url)).concat(opts.photos.map((url) => imageIdentityKey(url))),
   );
-  const merged = keepAdminSlots(picked, stored, galleryKeys);
+  const merged = { ...keepAdminSlots(picked, stored, galleryKeys), scores: classified.scores };
   logIdentify({
+    vehicle: opts.vehicle,
     candidateCount: candidates.length,
     downloadFailures: loaded.downloadFailures,
     shrinkFailures: loaded.shrinkFailures,
+    failures: loaded.failures,
     visionStatus: "ok",
     best: bestRoleScores(classified.scores),
   });
@@ -109,16 +143,26 @@ export async function ensureTilePicks(opts: {
 }
 
 function logIdentify(info: {
+  vehicle?: IdentifyVehicle;
   candidateCount: number;
   downloadFailures: number;
   shrinkFailures: number;
+  failures: DownloadFailure[];
   visionStatus: string;
   best: { front: number; rear: number; seats: number } | null;
 }) {
   console.info("[tile-identify]", {
+    vehicleId: info.vehicle?.id || "",
+    slug: info.vehicle?.slug || "",
+    dealer: info.vehicle?.dealer || "",
     candidateCount: info.candidateCount,
     downloadFailures: info.downloadFailures,
     shrinkFailures: info.shrinkFailures,
+    downloadReasons: info.failures.slice(0, 12).map((f) => ({
+      url: f.url.slice(0, 180),
+      status: f.status,
+      reason: f.reason,
+    })),
     visionStatus: info.visionStatus,
     bestFront: info.best?.front ?? null,
     bestRear: info.best?.rear ?? null,

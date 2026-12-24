@@ -38,7 +38,8 @@ test("Competizione cabin URLs are not junk and are not dropped before classifica
   assert.equal(isLikelyJunk(seats), false);
   assert.equal(isInteriorPhoto(seats), false);
   const urls = candidateUrls([front, seats]);
-  assert.ok(urls.includes(seats));
+  assert.ok(urls.some((url) => url.includes("/11/Ferrari-812_Competizione-2022.jpg")));
+  assert.ok(urls.every((url) => !url.includes("/s8")));
   const candidates = readFileSync(new URL("../src/lib/imagine/photo-candidates.ts", import.meta.url), "utf8");
   assert.doesNotMatch(candidates, /looksLikeCabin/);
   assert.doesNotMatch(candidates, /isInteriorPhoto/);
@@ -182,11 +183,47 @@ test("a failed or pre-rev pick result is not reused", () => {
         spoiler: "none",
         front: { key: "f", url: "https://cdn.example/f.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
         rear: { key: "r", url: "https://cdn.example/r.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
+        scores: [photo(0, "front_3_4", 0.99), photo(1, "rear_3_4", 0.99)],
       },
       "gallery",
     ),
     true,
   );
+  assert.equal(
+    storedPicksReusable(
+      {
+        fingerprint: "gallery",
+        pickRev: TILE_PICK_REV,
+        spoiler: "none",
+        front: { key: "f", url: "https://cdn.example/f.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
+        rear: { key: "r", url: "https://cdn.example/r.jpg", confidence: 0.99, quality: 90, band: "accept", source: "auto" },
+      },
+      "gallery",
+    ),
+    false,
+  );
+});
+
+test("QC pass label cannot sit beside a pixel failure reason", () => {
+  const policy = readFileSync(new URL("../src/lib/imagine/tile-qc-policy.ts", import.meta.url), "utf8");
+  const batch = readFileSync(new URL("../src/lib/imagine/batch-thumbs.ts", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
+  assert.match(policy, /agreeingQcStatus/);
+  assert.match(batch, /stampFailedRerender/);
+  assert.match(batch, /tileQcAttempt/);
+  assert.doesNotMatch(batch, /hide \? \{ tileQc: "fail" \}/);
+  assert.match(panel, /Last render failed/);
+});
+
+test("identify logs name the vehicle and a cached hit restores scores", () => {
+  const src = readFileSync(new URL("../src/lib/imagine/ensure-picks.ts", import.meta.url), "utf8");
+  const fetchSrc = readFileSync(new URL("../src/lib/imagine/listing-photo-fetch.ts", import.meta.url), "utf8");
+  assert.match(src, /vehicleId/);
+  assert.match(src, /downloadReasons/);
+  assert.match(src, /opts\.force/);
+  assert.match(src, /stored!\.scores/);
+  assert.match(fetchSrc, /referer/);
+  assert.match(fetchSrc, /HTTP \$\{status\}/);
 });
 
 test("re-identify keeps an admin slot and refreshes the auto slots", () => {

@@ -12,6 +12,7 @@ import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
 import { listingPhotosInDealerOrder, normalizeGalleryUrls, upgradeImageUrl } from "@/lib/leasing/gallery";
 import { parseTilePicks } from "@/lib/imagine/photo-pick";
 import { STUDIO_PROMPT_REV } from "@/lib/imagine/thumb-prompt";
+import { agreeingQcStatus } from "@/lib/imagine/tile-qc-policy";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
 
 export type AdminRenderRow = {
@@ -35,6 +36,7 @@ export type AdminRenderRow = {
   tileQc: string;
   tileQcReason: string;
   tileQcAction: string;
+  tileQcAttempt: string;
   tileNeeds: string;
   gallery: string[];
   picks: {
@@ -114,9 +116,10 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         tileRev,
         promptRev,
         stale: hasStudio && promptRev !== STUDIO_PROMPT_REV,
-        tileQc: specs.tileQc || "",
+        tileQc: agreeingQcStatus(specs.tileQc || "", specs.tileQcReason || ""),
         tileQcReason: specs.tileQcReason || "",
         tileQcAction: specs.tileQcAction || "",
+        tileQcAttempt: specs.tileQcAttempt || "",
         tileNeeds: specs.tileNeeds || "",
         gallery: normalizeGalleryUrls(parsePhotos(r.photo_urls || "")).slice(0, 24),
         picks: parseTilePicks(specs.tilePickJson),

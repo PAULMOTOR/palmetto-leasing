@@ -113,6 +113,8 @@ export function matteCar(src: Raster): Float32Array | null {
   let kept = 0;
   for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
   if (kept < w * h * 0.02) return null;
+  // A matte that claims nearly the whole frame is a failed segmentation, not a car.
+  if (kept > w * h * 0.92) return null;
 
   return softAlpha(fg, src, model, res, pale);
 }

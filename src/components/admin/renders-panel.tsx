@@ -455,6 +455,9 @@ export function RendersPanel({
                       {r.tileQcReason ? ` · ${r.tileQcReason}` : ""}
                     </p>
                   ) : null}
+                  {r.tileQcAttempt ? (
+                    <p className="text-[11px] leading-snug text-fg-muted">Last render failed · {r.tileQcAttempt}</p>
+                  ) : null}
                   {r.tileNeeds ? <p className="text-[11px] text-fg">{r.tileNeeds}</p> : null}
                   <Button
                     size="sm"

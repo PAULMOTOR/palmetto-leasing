@@ -35,7 +35,7 @@ export type SlotPick = {
 };
 
 /** Bump when the picker or gallery fetch changes, so a Re-identify ignores older saved results. */
-export const TILE_PICK_REV = "12";
+export const TILE_PICK_REV = "13";
 
 export type TilePicks = {
   fingerprint: string;
@@ -45,6 +45,8 @@ export type TilePicks = {
   rear?: SlotPick;
   seats?: SlotPick;
   needs?: string;
+  /** Per-photo vision scores. A cache hit restores these with the picks. */
+  scores?: PhotoScore[];
 };
 
 export const PICK_ACCEPT_CONF = 0.8;
@@ -220,7 +222,8 @@ export function storedPicksReusable(picks: TilePicks | null, fingerprint: string
   if (!picks || picks.pickRev !== TILE_PICK_REV) return false;
   if (picks.fingerprint !== fingerprint) return false;
   if (picks.needs) return false;
-  return Boolean(picks.front || picks.rear || picks.seats);
+  if (!picks.scores?.length) return false;
+  return Boolean(picks.front && picks.rear);
 }
 
 function choose(

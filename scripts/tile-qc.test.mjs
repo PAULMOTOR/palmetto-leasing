@@ -203,7 +203,7 @@ test("failed QC hides a tile from the shopper grid", () => {
   const policy = readFileSync(new URL("../src/lib/imagine/tile-qc-policy.ts", import.meta.url), "utf8");
   const support = readFileSync(new URL("../src/lib/admin/image-support.ts", import.meta.url), "utf8");
   assert.match(qc, /tileQcBlocksShopper/);
-  assert.match(policy, /tileQc \|\| ""\) === "fail"/);
+  assert.match(policy, /agreeingQcStatus/);
   assert.match(queries, /tileQcBlocksShopper/);
   assert.match(queries, /tile-qc-policy/);
   assert.doesNotMatch(queries, /from ["']@\/lib\/imagine\/tile-qc["']/);

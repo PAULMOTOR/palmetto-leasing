@@ -93,12 +93,12 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  if (pixel.cutoff) {
+  if (pixel.cutoff || pixel.fill >= 0.98) {
     return {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: formatPixelFailure(pixel),
+      reason: pixel.fill >= 0.98 ? `segmentation failed; ${formatPixelFailure(pixel)}` : formatPixelFailure(pixel),
       dataUri,
       pixel,
     };
