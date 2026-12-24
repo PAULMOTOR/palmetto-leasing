@@ -127,7 +127,7 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
           Palmetto provides lease finance for{" "}
           <span className="font-medium text-fg">luxury, exotic, and collector cars</span> for Canadian
-          buyers, with <span className="font-medium text-fg">5-minute approval</span>.
+          buyers, with <span className="font-medium text-fg">a fast credit review</span>.
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
           Browse inventory, run a live lease estimate, and apply without leaving the site.

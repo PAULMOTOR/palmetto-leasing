@@ -10,7 +10,7 @@ export const Route = createFileRoute("/how-it-works")({
       {
         name: "description",
         content:
-          "Lease a luxury, exotic, or collector car in Canada with Palmetto. Browse, get a live quote, and apply for 5-minute approval.",
+          "Lease a luxury, exotic, or collector car in Canada with Palmetto. Browse, get a live quote, and apply online for a fast credit review.",
       },
     ],
   }),
@@ -30,7 +30,7 @@ const STEPS = [
   {
     n: "03",
     title: "Apply",
-    body: "Submit a short application online. Most buyers receive a 5-minute approval decision.",
+    body: "Submit a short application online. Palmetto reviews credit and follows up with next steps.",
   },
   {
     n: "04",

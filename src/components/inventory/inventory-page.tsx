@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
@@ -10,6 +10,8 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
+import { smsHref, telHref } from "@/lib/leasing/contact";
+import { screeningFromVehicle } from "@/lib/leasing/screening";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
@@ -23,6 +25,14 @@ import {
 /** Cards per page. Full catalog stays in memory so filters still run over every car. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
+const WELCOME_KEY = "palmetto_shopper_welcome_dismissed";
+
+type QuickChip = {
+  id: string;
+  label: string;
+  active: boolean;
+  apply: () => void;
+};
 
 export function InventoryPage() {
   const navigate = useNavigate();
@@ -34,6 +44,8 @@ export function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [queryDraft, setQueryDraft] = useState(search.q || "");
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const revealSlug = useRef<string | null>(openSlug);
   const skipPageSizeClose = useRef(true);
@@ -46,6 +58,7 @@ export function InventoryPage() {
   const q = search.q || "";
   const sort: SortId = search.sort || "price_desc";
   const page = search.page || 1;
+  const tier = search.tier === "A" ? "A" : "";
 
   const patchSearch = (patch: InventorySearch, resetPage = true) => {
     const next: InventorySearch = {
@@ -57,6 +70,7 @@ export function InventoryPage() {
       q: q || undefined,
       sort: sort === "price_desc" ? undefined : sort,
       page: page > 1 ? page : undefined,
+      tier: tier || undefined,
       ...patch,
     };
     if (resetPage) next.page = undefined;
@@ -80,6 +94,14 @@ export function InventoryPage() {
   useEffect(() => {
     setQueryDraft(search.q || "");
   }, [search.q]);
+
+  useEffect(() => {
+    try {
+      setWelcomeOpen(localStorage.getItem(WELCOME_KEY) !== "1");
+    } catch {
+      setWelcomeOpen(true);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -140,6 +162,7 @@ export function InventoryPage() {
     if (make) list = list.filter((v) => canonicalMake(v.make) === make);
     if (model) list = list.filter((v) => v.model === model);
     if (monthly) list = list.filter((v) => inMonthlyRange(v.monthly_payment_cents, monthly));
+    if (tier === "A") list = list.filter((v) => screeningFromVehicle(v).tier === "A");
     if (q) {
       const needle = q.toLowerCase();
       list = list.filter((v) =>
@@ -163,7 +186,7 @@ export function InventoryPage() {
         sorted.sort((a, b) => b.price_cents - a.price_cents);
     }
     return sorted;
-  }, [dealerPool, year, make, model, monthly, q, sort]);
+  }, [dealerPool, year, make, model, monthly, q, sort, tier]);
 
   const expandedId = useMemo(() => {
     if (!openSlug) return null;
@@ -211,6 +234,7 @@ export function InventoryPage() {
         q: q || undefined,
         sort: sort === "price_desc" ? undefined : sort,
         page: page > 1 ? page : undefined,
+        tier: tier || undefined,
       }) as never,
       replace: true,
       resetScroll: false,
@@ -228,6 +252,7 @@ export function InventoryPage() {
     q: q || undefined,
     sort: sort === "price_desc" ? undefined : sort,
     page: page > 1 ? page : undefined,
+    tier: tier || undefined,
   });
 
   useEffect(() => {
@@ -235,7 +260,7 @@ export function InventoryPage() {
     const inFiltered = filtered.findIndex((v) => v.slug === openSlug);
     if (inFiltered < 0) {
       const inCatalog = vehicles.some((v) => v.slug === openSlug);
-      if (inCatalog && (dealer || year || make || model || monthly || q)) {
+      if (inCatalog && (dealer || year || make || model || monthly || q || tier)) {
         revealSlug.current = openSlug;
         void navigate({
           to: "/vehicle/$slug",
@@ -273,6 +298,7 @@ export function InventoryPage() {
     model,
     monthly,
     q,
+    tier,
     navigate,
     currentSearch,
   ]);
@@ -312,7 +338,78 @@ export function InventoryPage() {
     });
   };
 
-  const hasFilters = Boolean(dealer || year || make || model || monthly || q || sort !== "price_desc");
+  const hasFilters = Boolean(dealer || year || make || model || monthly || q || tier || sort !== "price_desc");
+  const activeFilterCount = [dealer, year, make, model, monthly, sort !== "price_desc" ? sort : "", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""].filter(Boolean).length;
+  const chips = (() => {
+    const next: QuickChip[] = [];
+    if (vehicles.some((v) => canonicalMake(v.make) === "Ferrari")) {
+      next.push({
+        id: "ferrari",
+        label: "Ferrari",
+        active: make === "Ferrari" && !q && !tier,
+        apply: () =>
+          patchSearch({
+            make: make === "Ferrari" && !q && !tier ? undefined : "Ferrari",
+            model: undefined,
+            q: undefined,
+            tier: undefined,
+          }),
+      });
+    }
+    if (vehicles.some((v) => canonicalMake(v.make) === "Porsche" && /gt/i.test(`${v.model} ${v.trim}`))) {
+      next.push({
+        id: "porsche-gt",
+        label: "Porsche GT",
+        active: make === "Porsche" && q === "GT",
+        apply: () =>
+          patchSearch(
+            make === "Porsche" && q === "GT"
+              ? { make: undefined, q: undefined, model: undefined }
+              : { make: "Porsche", q: "GT", model: undefined, tier: undefined },
+          ),
+      });
+    }
+    if (vehicles.some((v) => canonicalMake(v.make) === "Lamborghini")) {
+      next.push({
+        id: "lamborghini",
+        label: "Lamborghini",
+        active: make === "Lamborghini" && !q && !tier,
+        apply: () =>
+          patchSearch({
+            make: make === "Lamborghini" && !q && !tier ? undefined : "Lamborghini",
+            model: undefined,
+            q: undefined,
+            tier: undefined,
+          }),
+      });
+    }
+    if (vehicles.some((v) => screeningFromVehicle(v).tier === "A")) {
+      next.push({
+        id: "collector",
+        label: "Collector cars",
+        active: tier === "A",
+        apply: () => patchSearch({ tier: tier === "A" ? undefined : "A", make: undefined, model: undefined, q: undefined }),
+      });
+    }
+    if (vehicles.some((v) => inMonthlyRange(v.monthly_payment_cents, "under-5000"))) {
+      next.push({
+        id: "under-5000",
+        label: "Under $5,000/mo",
+        active: monthly === "under-5000",
+        apply: () => patchSearch({ monthly: monthly === "under-5000" ? undefined : "under-5000" }),
+      });
+    }
+    return next;
+  })();
+
+  const dismissWelcome = () => {
+    setWelcomeOpen(false);
+    try {
+      localStorage.setItem(WELCOME_KEY, "1");
+    } catch {
+      /* private mode */
+    }
+  };
   const heroThumbs = useMemo(
     () => paged.slice(0, 3).map((v) => v.thumbnail_url).filter(Boolean),
     [paged],
@@ -326,67 +423,136 @@ export function InventoryPage() {
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
 
-      <section className="border-b border-border/70 pt-4 pb-3 sm:pt-4 sm:pb-3">
+      <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3">
         <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
-          Secure application · 5-minute approval · Canada-wide leasing
+          Secure application · Fast credit review · Canada-wide leasing
         </p>
         <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
           Lease a luxury, exotic, or collector car in Canada.
         </h1>
+        {welcomeOpen ? (
+          <div className="mt-2 flex items-start gap-2">
+            <p className="min-w-0 flex-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
+              Find a car · Tap Lease · Apply in minutes
+            </p>
+            <button
+              type="button"
+              onClick={dismissWelcome}
+              className="shrink-0 rounded-full p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+              aria-label="Dismiss welcome"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
+        <p className="mt-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
+          Not sure where to start?{" "}
+          <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
+            Call
+          </a>
+          {" or "}
+          <a href={smsHref()} className="font-medium text-fg underline-offset-2 hover:underline">
+            text
+          </a>
+          {" an advisor"}
+        </p>
       </section>
 
       <div
         id="inventory-filters"
         className="sticky top-[4.75rem] z-30 border-b border-border/70 bg-[var(--color-bg)]/95 py-2.5 backdrop-blur-md sm:top-[5.25rem]"
       >
-        <p className="mb-1.5 text-[13px] text-fg-muted">
-          {loading
-            ? "Loading…"
-            : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
-          {hasFilters && catalogCount > 0 && filtered.length !== catalogCount ? (
-            <span className="text-fg-subtle"> · of {catalogCount}</span>
-          ) : null}
-          {!loading && filtered.length > pageSize ? (
-            <span className="text-fg-subtle">
-              {" "}
-              · {rangeFrom}–{rangeTo}
-            </span>
-          ) : null}
-          {!loading ? (
-            <span className="ml-2 inline-flex align-baseline">
-              <FilterSelect
-                label="Per page"
-                value={String(pageSize)}
-                onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
-                options={PAGE_SIZE_OPTIONS.map((n) => ({
-                  value: String(n),
-                  label: `${n} per page`,
-                }))}
-                allowEmpty={false}
-              />
-            </span>
-          ) : null}
-        </p>
+        <label className="relative flex h-11 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm text-fg-muted">
+          <Search className="size-4 shrink-0 opacity-60" aria-hidden />
+          <input
+            type="search"
+            value={queryDraft}
+            onChange={(e) => setQueryDraft(e.target.value)}
+            onBlur={() => patchSearch({ q: queryDraft.trim() || undefined })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                patchSearch({ q: queryDraft.trim() || undefined });
+              }
+            }}
+            placeholder="Try Ferrari 812, Porsche GT3, G-Wagon…"
+            className="h-full w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+            aria-label="Search inventory"
+          />
+        </label>
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <label className="relative inline-flex min-w-[12rem] flex-1 items-center gap-2 text-[13px] text-fg-muted sm:max-w-xs">
-            <Search className="size-3.5 opacity-60" aria-hidden />
-            <input
-              type="search"
-              value={queryDraft}
-              onChange={(e) => setQueryDraft(e.target.value)}
-              onBlur={() => patchSearch({ q: queryDraft.trim() || undefined })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  patchSearch({ q: queryDraft.trim() || undefined });
-                }
-              }}
-              placeholder="Search make, model, colour…"
-              className="h-8 w-full bg-transparent text-[13px] text-fg outline-none placeholder:text-fg-subtle"
-              aria-label="Search inventory"
-            />
-          </label>
+        {chips.length ? (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {chips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  if (chip.id === "porsche-gt") setQueryDraft(chip.active ? "" : "GT");
+                  else if (chip.id === "ferrari" || chip.id === "lamborghini" || chip.id === "collector") {
+                    if (!chip.active) setQueryDraft("");
+                  }
+                  chip.apply();
+                }}
+                className={cn(
+                  "h-8 shrink-0 rounded-full border px-3 text-[12px] font-medium transition-colors",
+                  chip.active
+                    ? "border-fg bg-fg text-primary-fg"
+                    : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-[13px] text-fg-muted">
+            {loading
+              ? "Loading…"
+              : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
+            {hasFilters && catalogCount > 0 && filtered.length !== catalogCount ? (
+              <span className="text-fg-subtle"> · of {catalogCount}</span>
+            ) : null}
+            {!loading && filtered.length > pageSize ? (
+              <span className="text-fg-subtle">
+                {" "}
+                · {rangeFrom}–{rangeTo}
+              </span>
+            ) : null}
+            {!loading ? (
+              <span className="ml-2 hidden align-baseline sm:inline-flex">
+                <FilterSelect
+                  label="Per page"
+                  value={String(pageSize)}
+                  onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
+                  options={PAGE_SIZE_OPTIONS.map((n) => ({
+                    value: String(n),
+                    label: `${n} per page`,
+                  }))}
+                  allowEmpty={false}
+                />
+              </span>
+            ) : null}
+          </p>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg sm:hidden"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden />
+            Filters
+            {activeFilterCount ? (
+              <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        <div className={cn("mt-2 flex-wrap items-center gap-x-5 gap-y-2", filtersOpen ? "flex" : "hidden", "sm:flex")}>
           <FilterSelect
             label="Dealer"
             value={dealer}
@@ -426,6 +592,18 @@ export function InventoryPage() {
             options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
             allowEmpty={false}
           />
+          <span className="sm:hidden">
+            <FilterSelect
+              label="Per page"
+              value={String(pageSize)}
+              onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
+              options={PAGE_SIZE_OPTIONS.map((n) => ({
+                value: String(n),
+                label: `${n} per page`,
+              }))}
+              allowEmpty={false}
+            />
+          </span>
           {hasFilters && (
             <button
               type="button"

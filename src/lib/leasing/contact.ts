@@ -15,6 +15,10 @@ export function telHref(phoneTel: string = CONTACT.phoneTel): string {
   return `tel:${phoneTel}`;
 }
 
+export function smsHref(phoneTel: string = CONTACT.phoneTel): string {
+  return `sms:${phoneTel}`;
+}
+
 export function whatsappHref(whatsapp: string = CONTACT.whatsapp): string | null {
   const digits = whatsapp.replace(/\D/g, "");
   return digits ? `https://wa.me/${digits}` : null;

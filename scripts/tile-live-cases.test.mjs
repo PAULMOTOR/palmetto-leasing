@@ -239,10 +239,24 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.match(footer, /WhatsApp/);
   assert.match(page, /Available Vehicle/);
   assert.match(page, /label="Per page"/);
-  assert.equal((page.match(/label="Per page"/g) || []).length, 1);
+  assert.match(page, /Try Ferrari 812, Porsche GT3, G-Wagon/);
+  assert.match(page, /Find a car · Tap Lease · Apply in minutes/);
+  assert.match(page, /Not sure where to start\?/);
+  assert.match(page, /an advisor/);
+  assert.match(page, /Collector cars/);
+  assert.match(page, /Under \$5,000\/mo/);
+  assert.doesNotMatch(page, /5-minute approval/);
   assert.match(admin, /Dealership pool/);
   assert.match(admin, /<summary[^>]*>Settings<\/summary>/);
   assert.ok(admin.indexOf("Dealership pool") < admin.indexOf("Quote defaults"));
+  const header = readFileSync(new URL("../src/components/layout/header.tsx", import.meta.url), "utf8");
+  const root = readFileSync(new URL("../src/routes/__root.tsx", import.meta.url), "utf8");
+  const how = readFileSync(new URL("../src/routes/how-it-works.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(card, /5-minute approval/);
+  assert.doesNotMatch(header, /5-minute approval/);
+  assert.doesNotMatch(root, /5-minute approval/);
+  assert.doesNotMatch(how, /5-minute approval/);
+  assert.match(page, /Fast credit review/);
 });
 
 test("three-quarter preview stays off the live tile and the shopper grid", () => {

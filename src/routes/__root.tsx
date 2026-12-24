@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Palmetto — luxury, exotic, and collector car leasing in Canada. Live quotes, plus applicable tax, and 5-minute approval.",
+          "Palmetto — luxury, exotic, and collector car leasing in Canada. Live quotes, plus applicable tax, and a fast credit review.",
       },
       { name: "apple-mobile-web-app-title", content: APP_NAME },
       { name: "theme-color", content: "#ececec" },
