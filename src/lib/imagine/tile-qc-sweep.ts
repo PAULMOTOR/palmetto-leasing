@@ -43,7 +43,7 @@ export async function sweepNewTileQc(opts?: { limit?: number }): Promise<{
     if (!isStudioThumbUrl(r.thumbnail_url)) return false;
     const specs = parseSpecs(r.specs_json || "{}");
     // Only tiles the new pipeline marked pending, or a checked rev that no longer matches.
-    if (specs.tileQcPending === "1") return true;
+    if (specs.tileQcPending === "1" || specs.tileQc === "pending") return true;
     if (!specs.tileQc) return false;
     const checked = Number(specs.tileQcRev || 0);
     const rev = Math.max(1, Number(r.tile_rev) || 1);
@@ -71,7 +71,7 @@ export async function sweepNewTileQc(opts?: { limit?: number }): Promise<{
       skipVision: !apiKey,
     });
     const specs = stampTileQc(parseSpecs(r.specs_json || "{}"), verdict, Number(r.tile_rev) || 1);
-    if (verdict.ok) {
+    if (verdict.ok || verdict.status === "pending") {
       const changed = verdict.dataUri !== r.thumbnail_url;
       await sql`
         update vehicles
