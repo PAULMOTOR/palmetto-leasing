@@ -51,6 +51,7 @@ Production (and Preview if you want):
 | `VITE_GADS_LABEL_QUOTE_OPEN` | Optional | conversion label | Secondary |
 | `VITE_GADS_LABEL_CALL` | Optional | conversion label | Secondary |
 | `VITE_GADS_LABEL_WHATSAPP` | Optional | conversion label | Secondary |
+| `VITE_GADS_APPLY_VALUE` | Optional | `600` | Primary apply conversion value in CAD. Default 600 |
 | `VITE_CLARITY_ID` | Optional | Clarity project id | Microsoft Clarity, still env-gated |
 | `AD_LEAD_ALERT_TO` | Optional | `jeremy@…,guillaume@…` | Comma-separated. Unset = store sessions, send no email |
 | `AD_LEAD_ALERTS` | Optional | `instant` | `off`, `instant`, or `digest` (8am ET). Auto-digest after 50 emails/day |

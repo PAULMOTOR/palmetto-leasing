@@ -16,6 +16,7 @@ export type AnalyticsConfig = {
   gadsLabelQuoteOpen: string;
   gadsLabelCall: string;
   gadsLabelWhatsapp: string;
+  gadsApplyValue: string;
   clarityId: string;
 };
 
@@ -27,6 +28,7 @@ export function readAnalyticsConfig(): AnalyticsConfig {
     gadsLabelQuoteOpen: envId("VITE_GADS_LABEL_QUOTE_OPEN"),
     gadsLabelCall: envId("VITE_GADS_LABEL_CALL"),
     gadsLabelWhatsapp: envId("VITE_GADS_LABEL_WHATSAPP"),
+    gadsApplyValue: envId("VITE_GADS_APPLY_VALUE"),
     clarityId: envId("VITE_CLARITY_ID"),
   };
 }

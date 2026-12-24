@@ -42,6 +42,7 @@ import {
   trackQuoteAdjust,
   trackQuoteOpen,
 } from "@/lib/analytics/events";
+import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
 
 const TERM_OPTIONS = LEASE_TERM_OPTIONS;
@@ -340,7 +341,7 @@ export function VehicleQuotePanel({
   const provinceSelectRef = useRef<HTMLSelectElement>(null);
   const sheet = presentation === "sheet";
   const title = vehicleDisplayTitle(vehicle);
-  const { consent: cookieConsent } = useConsent();
+  const { consent: cookieConsent, region } = useConsent();
 
   useEffect(() => {
     trackQuoteOpen({
@@ -493,7 +494,12 @@ export function VehicleQuotePanel({
         email,
         phone,
         name: `${first} ${last}`,
-        allowEnhancedConversions: cookieConsent.ads,
+        transactionId: result.leadId,
+        allowEnhancedConversions: enhancedConversionsAllowed({
+          adsConsent: cookieConsent.ads,
+          requiresConsent: region.requiresConsent,
+          decided: cookieConsent.decided,
+        }),
       });
       toast.success("Application submitted", {
         description: `Reference #${result.leadId}`,
