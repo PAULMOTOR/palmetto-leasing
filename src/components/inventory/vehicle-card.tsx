@@ -524,6 +524,7 @@ export function VehicleQuotePanel({
   }
 
   const aprPct = (quote.baseInterestRate * 100).toFixed(2);
+  const aprLabel = locale === "fr" ? `${aprPct.replace(".", ",")} %` : `${aprPct}%`;
   const specs = vehicle.specs || {};
   const specRows: [string, string][] = [
     [t("body"), vehicle.body_style],
@@ -769,18 +770,13 @@ export function VehicleQuotePanel({
             </div>
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
               <span className="text-fg-muted">{t("apr")}</span>
-              <span className="tabular-nums font-medium text-fg">{aprPct}%</span>
+              <span className="tabular-nums font-medium text-fg">{aprLabel}</span>
             </div>
           </div>
           <p className="text-[12px] tabular-nums text-fg-muted">
             {t("excessKm")}{" "}
             <span className="font-medium text-fg">
-              {new Intl.NumberFormat("en-CA", {
-                style: "currency",
-                currency: "CAD",
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }).format(quote.excessKmPenaltyPerKm)}
+              {formatCadExact(Math.round(quote.excessKmPenaltyPerKm * 100))}
             </span>{" "}
             {t("perExtraKm")}
           </p>
