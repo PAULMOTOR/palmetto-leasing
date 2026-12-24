@@ -105,14 +105,116 @@ export function matteCar(src: Raster): Float32Array | null {
   keepLargestMask(fg, w, h);
   fillMaskHoles(fg, w, h);
   defringeHalo(fg, src, model);
+  peelGreyShelf(fg, src, model);
 
   let kept = 0;
   for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
+  // A wall/floor line can seal the lower studio and fillMaskHoles then claims the floor.
+  if (kept > w * h * 0.48) {
+    const salvage = salvageBodyMask(src);
+    if (!salvage) return null;
+    fg.set(salvage);
+    kept = 0;
+    for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
+  }
   if (kept < w * h * 0.02) return null;
   // A matte that claims nearly the whole frame is a failed segmentation, not a car.
   if (kept > w * h * 0.92) return null;
 
-  return softAlpha(fg, src, model, res, pale);
+  return featherAlpha(softAlpha(fg, src, model, res, pale), w, h);
+}
+
+/** Drop a flat mid-grey shelf stuck to the silhouette. Soft contact shadow stays out of the matte. */
+function peelGreyShelf(fg: Uint8Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 8; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > floorChroma(model, p) + 12) continue;
+        const L = lumAt(data, i);
+        if (L < 112 || L > 168) continue;
+        drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+  keepLargestMask(fg, w, h);
+}
+
+/** Rebuild a car mask from paint and dark trim when a horizon line fooled the flood fill. */
+function salvageBodyMask(src: Raster): Uint8Array | null {
+  const { width: w, height: h, data } = src;
+  const seed = new Uint8Array(w * h);
+  for (let p = 0; p < seed.length; p++) {
+    const i = p * 4;
+    if (chromaAt(data, i) > 18 || lumAt(data, i) < 72) seed[p] = 1;
+  }
+  const fg = dilate(seed, w, h, 2);
+  keepLargestMask(fg, w, h);
+  fillSmallHoles(fg, w, h, Math.round(w * h * 0.04));
+  peelGreyShelf(fg, src, localFloorModel(src));
+  let kept = 0;
+  for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
+  if (kept < w * h * 0.02 || kept > w * h * 0.48) return null;
+  return fg;
+}
+
+function fillSmallHoles(fg: Uint8Array, w: number, h: number, maxHole: number) {
+  const outside = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (outside[p] || fg[p]) return;
+    outside[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+  const seen = new Uint8Array(w * h);
+  for (let start = 0; start < fg.length; start++) {
+    if (seen[start] || fg[start] || outside[start]) continue;
+    const blob: number[] = [];
+    const walk = [start];
+    seen[start] = 1;
+    while (walk.length) {
+      const p = walk.pop()!;
+      blob.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const q = yy * w + xx;
+        if (seen[q] || fg[q] || outside[q]) continue;
+        seen[q] = 1;
+        walk.push(q);
+      }
+    }
+    if (blob.length <= maxHole) for (const p of blob) fg[p] = 1;
+  }
 }
 
 /** Paint and dark glass/tyres seed the car. The grey cut-out halo is not a seed. */
@@ -752,7 +854,119 @@ function paintGround(
     blitGeneratedGround(out, src, alpha, srcCx, srcCy, scale);
     return;
   }
-  paintDirectionalShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale, mode === "three-quarter");
+  if (mode === "three-quarter") {
+    paintSoftContactShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale);
+    return;
+  }
+  paintDirectionalShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale, false);
+}
+
+/** Anti-aliased matte: keep the solid body, feather only the silhouette. */
+function featherAlpha(alpha: Float32Array, w: number, h: number): Float32Array {
+  const blurred = blurAlphaRect(alpha, w, h, 3);
+  const out = new Float32Array(alpha.length);
+  for (let p = 0; p < alpha.length; p++) {
+    const a = alpha[p]!;
+    if (a >= 0.995) {
+      out[p] = 1;
+      continue;
+    }
+    if (a <= 0.01 && blurred[p]! < 0.03) {
+      out[p] = 0;
+      continue;
+    }
+    out[p] = Math.max(0, Math.min(1, blurred[p]! * 0.82 + a * 0.18));
+  }
+  return out;
+}
+
+/**
+ * Ground the car with a contact shadow under the body and a wide, low-opacity
+ * falloff to the right and down. Gradients only — no hard mask edge.
+ */
+function paintSoftContactShadow(
+  out: Raster,
+  alpha: Float32Array,
+  srcW: number,
+  srcH: number,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+) {
+  const side = out.width;
+  const body = blurAlpha(rasterAlpha(alpha, srcW, srcH, side, srcCx, srcCy, scale), side, 3);
+  const contact = new Float32Array(side * side);
+  const cast = new Float32Array(side * side);
+  const contactShiftX = 2;
+  const contactShiftY = 6;
+  const castShiftX = Math.max(16, Math.round(side * 0.04));
+  const castShiftY = Math.max(12, Math.round(side * 0.028));
+  for (let y = 0; y < side; y++) {
+    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
+      contact[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx - contactShiftX / scale, sy - contactShiftY / scale);
+      cast[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx - castShiftX / scale, sy - castShiftY / scale);
+    }
+  }
+  const contactBlur = blurAlpha(contact, side, Math.max(28, Math.round(side * 0.038)));
+  const castBlur = blurAlpha(cast, side, Math.max(88, Math.round(side * 0.13)));
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const p = y * side + x;
+      if (body[p]! >= 0.92) continue;
+      // Keep the cove above the car clean. Shadow belongs under and to the right.
+      let bodyAbove = 0;
+      const look = Math.max(8, Math.round(side * 0.02));
+      for (let dy = 1; dy <= look; dy++) {
+        const yy = y - dy;
+        if (yy < 0) break;
+        bodyAbove = Math.max(bodyAbove, body[yy * side + x]!);
+      }
+      const under = bodyAbove > 0.35 ? 1 : 0.35;
+      const shade = Math.min(
+        0.34,
+        Math.min(0.22, contactBlur[p]! * 0.36) * under + Math.min(0.16, castBlur[p]! * 0.26),
+      );
+      if (shade <= 0.012) continue;
+      const i = p * 4;
+      out.data[i] = Math.round(out.data[i]! * (1 - shade));
+      out.data[i + 1] = Math.round(out.data[i + 1]! * (1 - shade));
+      out.data[i + 2] = Math.round(out.data[i + 2]! * (1 - shade));
+    }
+  }
+}
+
+function blurAlphaRect(src: Float32Array, w: number, h: number, radius: number): Float32Array {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      let n = 0;
+      for (let dx = -radius; dx <= radius; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= w) continue;
+        s += src[y * w + xx]!;
+        n += 1;
+      }
+      tmp[y * w + x] = n ? s / n : 0;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      let n = 0;
+      for (let dy = -radius; dy <= radius; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        s += tmp[yy * w + x]!;
+        n += 1;
+      }
+      out[y * w + x] = n ? s / n : 0;
+    }
+  }
+  return out;
 }
 
 function paintDirectionalShadow(

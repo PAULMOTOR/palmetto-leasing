@@ -304,6 +304,9 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /elevatedThreeQuarter/);
   assert.match(qa, /fasciaReadable/);
   assert.match(qa, /three-quarter v2/);
+  assert.match(qa, /horizonLine/);
+  assert.match(qa, /jaggedHalo/);
+  assert.match(qa, /infinity cove/);
   assert.match(qa, /38 degrees toward the car's left side/);
   assert.match(qa, /Competizione-style aero lip/);
   assert.match(gen, /pose: "three-quarter-v2"/);

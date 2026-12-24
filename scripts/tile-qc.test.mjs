@@ -215,9 +215,35 @@ test("raw three-quarter previews segment the car instead of the studio floor", (
 test("three-quarter v2 composites only when the background check fails", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   assert.match(qc, /pose === "three-quarter-v2"/);
-  assert.match(qc, /backgroundFailed = pixel\.backgroundUniform === false/);
+  assert.match(qc, /pixel\.backgroundUniform === false \|\| pixel\.hardHorizon === true \|\| pixel\.jaggedHalo === true/);
   assert.match(qc, /if \(!threeQuarter \|\| backgroundFailed\)/);
   assert.match(qc, /cutoff, fill, margin|backgroundUniform/);
+});
+
+test("live Senna tile fails the jagged halo check", () => {
+  const raster = decodeJpegBuffer(readFileSync(new URL("./fixtures/tile-qc/senna-halo.jpg", import.meta.url)));
+  assert.ok(raster);
+  const score = scoreTileRaster(raster);
+  assert.equal(score.jaggedHalo, true);
+  assert.equal(score.ok, false);
+  assert.ok(score.reasons.some((r) => r.includes("jagged halo")));
+});
+
+test("Marianetti Ford GT tile fails the hard horizon check", () => {
+  const raster = decodeJpegBuffer(readFileSync(new URL("./fixtures/tile-qc/gt-horizon.jpg", import.meta.url)));
+  assert.ok(raster);
+  const score = scoreTileRaster(raster);
+  assert.equal(score.hardHorizon, true);
+  assert.equal(score.backgroundUniform, false);
+  assert.ok(score.reasons.some((r) => r.includes("hard horizon")));
+});
+
+test("a passing three-quarter tile has no horizon and no jagged halo", () => {
+  const raster = decodeJpegBuffer(readFileSync(new URL("./fixtures/tile-qc/preview-812.jpg", import.meta.url)));
+  assert.ok(raster);
+  const score = scoreTileRaster(raster);
+  assert.equal(score.hardHorizon, false);
+  assert.equal(score.jaggedHalo, false);
 });
 
 test("failed QC hides a tile from the shopper grid", () => {

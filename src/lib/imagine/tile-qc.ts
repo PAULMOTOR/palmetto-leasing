@@ -116,7 +116,8 @@ export async function qcNewStudioTile(opts: {
   // Three-quarter v2 keeps Imagine's raw floor and shadow unless the background check fails.
   let action: TileQcVerdict["action"] = "pass";
   const threeQuarter = opts.pose === "three-quarter-v2";
-  const backgroundFailed = pixel.backgroundUniform === false;
+  const backgroundFailed =
+    pixel.backgroundUniform === false || pixel.hardHorizon === true || pixel.jaggedHalo === true;
   if (!threeQuarter || backgroundFailed) {
     action = "composite";
     const placed = compositeStudioTileDataUri(
@@ -262,6 +263,8 @@ export async function qcNewStudioTile(opts: {
       !pixel.cutoff &&
       !pixel.segmentationUncertain &&
       pixel.backgroundUniform &&
+      !pixel.hardHorizon &&
+      !pixel.jaggedHalo &&
       pixel.minMargin >= 0.03 &&
       pixel.fill >= 0.72 &&
       pixel.fill <= 0.98 &&
@@ -412,6 +415,8 @@ function visionFailureReason(vision: TileQa): string {
   if (vision.inverted || !vision.noseDown) fails.push("nose not toward bottom");
   if (vision.notOverhead || !vision.slightFront) fails.push("camera angle");
   if (vision.wrongBody) fails.push("wrong body");
+  if (vision.horizonLine) fails.push("hard horizon");
+  if (vision.jaggedHalo) fails.push("jagged halo");
   if (!fails.length) fails.push("vision rejected");
   return fails.join("; ");
 }

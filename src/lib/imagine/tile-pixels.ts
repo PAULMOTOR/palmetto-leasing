@@ -4,6 +4,7 @@
  */
 import jpeg from "jpeg-js";
 import { TILE_QC } from "./tile-qc-config.ts";
+import { hardHorizonLikely, jaggedHaloLikely } from "./tile-defects.ts";
 
 export type Raster = { width: number; height: number; data: Uint8Array };
 
@@ -30,6 +31,10 @@ export type TilePixelScore = {
   action: "pass" | "autofix" | "regenerate";
   /** True when the body could not be separated from the studio floor. */
   segmentationUncertain: boolean;
+  /** Straight hard wall/floor line in the background. */
+  hardHorizon: boolean;
+  /** Stair-stepped cut-out edge or a uniform grey halo around the car. */
+  jaggedHalo: boolean;
 };
 
 export function decodeJpegDataUri(dataUri: string): Raster | null {
@@ -430,6 +435,7 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
   const edge = edgeUniformity(src, floor.lum);
   const reasons: string[] = [];
   if (!box || !body) {
+    const hardHorizon = hardHorizonLikely(src, null);
     return {
       ok: false,
       width: src.width,
@@ -442,9 +448,11 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
       cutoff: true,
       backgroundUniform: edge.uniform,
       edgeLumStd: edge.std,
-      reasons: ["no-car"],
+      reasons: hardHorizon ? ["no-car", "hard horizon"] : ["no-car"],
       action: "regenerate",
       segmentationUncertain: true,
+      hardHorizon,
+      jaggedHalo: false,
     };
   }
 
@@ -500,8 +508,12 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
     );
   }
   if (!edge.uniform) reasons.push(`background edge band std ${edge.std.toFixed(1)}`);
+  const hardHorizon = hardHorizonLikely(src, box, body.mask);
+  const jaggedHalo = jaggedHaloLikely(src, box, body.mask);
+  if (hardHorizon) reasons.push("hard horizon");
+  if (jaggedHalo) reasons.push("jagged halo");
 
-  const action: TilePixelScore["action"] = cutoff
+  const action: TilePixelScore["action"] = cutoff || hardHorizon || jaggedHalo
     ? "regenerate"
     : reasons.length
       ? "autofix"
@@ -517,11 +529,13 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
     minMargin,
     centroidOffset,
     cutoff,
-    backgroundUniform: edge.uniform,
+    backgroundUniform: edge.uniform && !hardHorizon,
     edgeLumStd: edge.std,
     reasons,
     action,
     segmentationUncertain: body.uncertain,
+    hardHorizon,
+    jaggedHalo,
   };
 }
 

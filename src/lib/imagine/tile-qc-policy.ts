@@ -14,7 +14,7 @@ export function qcReasonLooksPassed(reason: string): boolean {
 export function qcReasonLooksFailed(reason: string): boolean {
   const text = (reason || "").trim();
   if (!text || qcReasonLooksPassed(text)) return false;
-  return /cut off|fill \d|centre offset|background edge|segmentation|pixel-fail|no-car|margin \d|invented rear wing|nose not toward|camera angle|wrong body|vision rejected|studio-composite|unreadable-tile|composite-unreadable|copied lighting/i.test(
+  return /cut off|fill \d|centre offset|background edge|segmentation|pixel-fail|no-car|margin \d|invented rear wing|nose not toward|camera angle|wrong body|vision rejected|studio-composite|unreadable-tile|composite-unreadable|copied lighting|hard horizon|jagged halo/i.test(
     text,
   );
 }

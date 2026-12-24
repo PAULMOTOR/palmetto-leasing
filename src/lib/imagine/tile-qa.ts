@@ -23,6 +23,8 @@ export type TileQa = {
   sideVisible?: boolean;
   wheelsVisible?: boolean;
   fasciaReadable?: boolean;
+  horizonLine?: boolean;
+  jaggedHalo?: boolean;
 };
 
 export type TilePose = "overhead" | "three-quarter-v2";
@@ -160,6 +162,8 @@ export async function reviewStudioTile(opts: {
           const fasciaReadable = parsed.fasciaReadable === true;
           const wrongBody = parsed.wrongBody === true;
           const inverted = parsed.inverted === true;
+          const horizonLine = parsed.horizonLine === true;
+          const jaggedHalo = parsed.jaggedHalo === true;
           const ok =
             parsed.ok !== false &&
             noseLowerLeft &&
@@ -168,7 +172,9 @@ export async function reviewStudioTile(opts: {
             wheelsVisible &&
             fasciaReadable &&
             !wrongBody &&
-            !inverted;
+            !inverted &&
+            !horizonLine &&
+            !jaggedHalo;
           return {
             ok,
             inverted,
@@ -183,7 +189,9 @@ export async function reviewStudioTile(opts: {
             sideVisible,
             wheelsVisible,
             fasciaReadable,
-            reason: String(parsed.reason || (ok ? "pass" : "pose mismatch")).slice(0, 180),
+            horizonLine,
+            jaggedHalo,
+            reason: String(parsed.reason || (ok ? "pass" : horizonLine ? "hard horizon" : jaggedHalo ? "jagged halo" : "pose mismatch")).slice(0, 180),
           };
         }
         const inverted = parsed.inverted === true || parsed.noseDown === false;
@@ -253,9 +261,11 @@ function threeQuarterQaPrompt(
     `The long axis runs on a diagonal of about 40 degrees from vertical. The nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. ` +
     `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
     `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
+    `The background MUST be a seamless infinity cove: wall and floor blend in one smooth gradient. Set horizonLine true if you see a hard wall/floor line, horizon, or wall corner. ` +
+    `Set jaggedHalo true if the car has a stair-stepped cut-out edge, a hard grey halo band, or a pasted-on shadow. The car must sit on the floor with a soft contact shadow. ` +
     cabinQa +
     raisedWingQaRule(rearSpoiler) +
-    `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"reason":string}`
+    `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"horizonLine":boolean,"jaggedHalo":boolean,"reason":string}`
   );
 }
 
