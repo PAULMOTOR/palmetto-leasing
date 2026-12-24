@@ -123,8 +123,8 @@ export function InventoryPage() {
       }
       const header = document.querySelector("header");
       const headerHeight = header?.getBoundingClientRect().height ?? 76;
-      const top = gridHeaderRef.current?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
-      setMiniBar(top < headerHeight);
+      const bottom = gridHeaderRef.current?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+      setMiniBar(bottom < headerHeight);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -509,39 +509,6 @@ export function InventoryPage() {
         </p>
       </section>
 
-      {miniBar ? (
-        <div
-          id="inventory-mini-bar"
-          className="fixed top-[4.75rem] right-0 left-0 z-30 border-b border-border/70 bg-[var(--color-bg)]/95 sm:hidden"
-        >
-          <div className="mx-auto flex h-11 max-w-[1280px] items-center justify-between gap-3 px-4">
-            <button
-              type="button"
-              onClick={focusSearchFromMiniBar}
-              className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-surface text-fg"
-              aria-label="Search inventory"
-            >
-              <Search className="size-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg"
-              aria-expanded={filtersOpen}
-              onClick={openFiltersFromMiniBar}
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden />
-              Filters
-              {activeFilterCount ? (
-                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
-                  {activeFilterCount}
-                </span>
-              ) : null}
-              {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       <div
         id="inventory-filters"
         className="border-b border-border/70 bg-[var(--color-bg)] py-2.5 sm:sticky sm:top-[5.25rem] sm:z-30 sm:bg-[var(--color-bg)]/95 sm:backdrop-blur-md"
@@ -702,6 +669,39 @@ export function InventoryPage() {
           )}
         </div>
       </div>
+
+      {miniBar ? (
+        <div
+          id="inventory-mini-bar"
+          className="sticky top-[4.75rem] z-30 -mx-4 h-11 border-b border-border/70 bg-[var(--color-bg)] px-4 sm:hidden"
+        >
+          <div className="flex h-full items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={focusSearchFromMiniBar}
+              className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-surface text-fg"
+              aria-label="Search inventory"
+            >
+              <Search className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg"
+              aria-expanded={filtersOpen}
+              onClick={openFiltersFromMiniBar}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              Filters
+              {activeFilterCount ? (
+                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+              {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="pt-3">
         {loading ? (

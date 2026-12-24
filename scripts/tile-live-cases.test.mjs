@@ -249,7 +249,8 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.match(page, /palmetto_shopper_filters_open/);
   assert.match(page, /inventory-mini-bar/);
   assert.match(page, /sm:sticky sm:top-\[5.25rem\]/);
-  assert.doesNotMatch(page, /sticky top-\[4.75rem\]/);
+  assert.match(page, /id="inventory-mini-bar"[\s\S]*sticky top-\[4.75rem\]/);
+  assert.doesNotMatch(page, /id="inventory-filters"[\s\S]{0,180}sticky top-\[4.75rem\]/);
   assert.doesNotMatch(page, /5-minute approval/);
   assert.match(admin, /Dealership pool/);
   assert.match(admin, /<summary[^>]*>Settings<\/summary>/);
