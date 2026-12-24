@@ -14,11 +14,11 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: `${APP_NAME} | Paul Motor Leasing` },
+      { title: `${APP_NAME} | Lease finance in Canada` },
       {
         name: "description",
         content:
-          "Palmetto — luxury, exotic, and collector car leasing in Canada. A division of Paul Motor Co., est. 1918. Live quotes and 5-minute approval.",
+          "Palmetto — luxury, exotic, and collector car leasing in Canada. Live quotes, plus applicable tax, and 5-minute approval.",
       },
       { name: "apple-mobile-web-app-title", content: APP_NAME },
       { name: "theme-color", content: "#ececec" },

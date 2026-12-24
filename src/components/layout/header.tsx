@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { POWERED_BY_LINE } from "@/lib/brand";
 import { CONTACT, telHref } from "@/lib/leasing/contact";
 
 /**
@@ -59,7 +60,7 @@ export function Header() {
             rel="noopener noreferrer"
             className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block"
           >
-            A division of Paul Motor Co.
+            {POWERED_BY_LINE}
           </a>
         </div>
       </div>
@@ -124,10 +125,9 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           What is Palmetto?
         </h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Palmetto is the leasing house of{" "}
-          <span className="font-medium text-fg">Paul Motor Co., est. 1918</span> — luxury, exotic,
-          and collector cars for Canadian buyers, with{" "}
-          <span className="font-medium text-fg">5-minute approval</span>.
+          Palmetto provides lease finance for{" "}
+          <span className="font-medium text-fg">luxury, exotic, and collector cars</span> for Canadian
+          buyers, with <span className="font-medium text-fg">5-minute approval</span>.
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
           Browse inventory, run a live lease estimate, and apply without leaving the site.

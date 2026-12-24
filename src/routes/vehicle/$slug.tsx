@@ -33,7 +33,7 @@ export const Route = createFileRoute("/vehicle/$slug")({
     }
     const title = vehicleDisplayTitle(loaderData);
     const monthly = formatCadExact(loaderData.monthly_payment_cents);
-    const description = `Lease the ${title} with Palmetto, a division of Paul Motor Co. From ${monthly}/mo ${PLUS_APPLICABLE_TAX}. Canada-wide leasing and delivery.`;
+    const description = `Lease the ${title} with Palmetto. From ${monthly}/mo ${PLUS_APPLICABLE_TAX}. Canada-wide leasing and delivery.`;
     const url = vehicleCanonical(loaderData.slug);
     const image = vehicleOgImage(loaderData);
     return {

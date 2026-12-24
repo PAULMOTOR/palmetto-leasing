@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { LEGAL_LESSOR_LINE } from "@/lib/brand";
 import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
 
 export function Footer() {
@@ -14,7 +15,7 @@ export function Footer() {
           height={60}
         />
         <p className="text-[10px] tracking-[0.2em] text-fg-subtle uppercase">
-          Palmetto · A division of Paul Motor Co.
+          Palmetto
         </p>
         <p className="text-[12px] text-fg-muted">
           <a href={telHref()} className="transition-colors hover:text-fg">
@@ -46,6 +47,7 @@ export function Footer() {
         <p className="text-[11px] text-fg-subtle">
           Quotes are estimates · Final terms subject to credit approval · plus applicable tax
         </p>
+        <p className="text-[11px] text-fg-subtle">{LEGAL_LESSOR_LINE}</p>
       </div>
     </footer>
   );

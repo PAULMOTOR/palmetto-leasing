@@ -277,7 +277,7 @@ function InventoryPage() {
 
       <section className="border-b border-border/70 pt-8 pb-8 sm:pt-10 sm:pb-10">
         <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
-          Paul Motor Co. · est. 1918
+          Secure application · transparent payment
         </p>
         <h1 className="mt-3 max-w-2xl font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
           Lease a luxury, exotic, or collector car in Canada.
@@ -318,7 +318,7 @@ function InventoryPage() {
         className="grid gap-4 border-b border-border/70 py-6 sm:grid-cols-2 lg:grid-cols-4"
       >
         {[
-          { title: "Est. 1918", body: "Paul Motor Co. heritage, now leasing through Palmetto." },
+          { title: "Secure application", body: "Apply online with a live monthly quote, plus applicable tax." },
           { title: "5-minute approval", body: "Apply online and hear back while the car is still in view." },
           { title: "Canada-wide", body: "Leasing and delivery for buyers from coast to coast." },
           {

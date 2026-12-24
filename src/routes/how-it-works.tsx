@@ -35,7 +35,7 @@ const STEPS = [
   {
     n: "04",
     title: "Drive",
-    body: "Palmetto arranges Canada-wide leasing and delivery with the Paul Motor Co. team, est. 1918.",
+    body: "Palmetto arranges Canada-wide leasing and delivery.",
   },
 ];
 
@@ -43,7 +43,7 @@ function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
       <p className="text-center text-[11px] tracking-[0.18em] text-fg-subtle uppercase">
-        Paul Motor Co. · est. 1918
+        Palmetto
       </p>
       <h1 className="mt-2 text-center text-lg font-medium tracking-tight">How it works</h1>
       <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
