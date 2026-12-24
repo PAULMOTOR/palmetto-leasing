@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
@@ -10,7 +10,7 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
-import { smsHref, telHref } from "@/lib/leasing/contact";
+import { telHref, whatsappHref } from "@/lib/leasing/contact";
 import { screeningFromVehicle } from "@/lib/leasing/screening";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
@@ -26,6 +26,7 @@ import {
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
 const WELCOME_KEY = "palmetto_shopper_welcome_dismissed";
+const FILTERS_OPEN_KEY = "palmetto_shopper_filters_open";
 
 type QuickChip = {
   id: string;
@@ -46,7 +47,10 @@ export function InventoryPage() {
   const [queryDraft, setQueryDraft] = useState(search.q || "");
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [miniBar, setMiniBar] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const gridHeaderRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const revealSlug = useRef<string | null>(openSlug);
   const skipPageSizeClose = useRef(true);
 
@@ -101,6 +105,34 @@ export function InventoryPage() {
     } catch {
       setWelcomeOpen(true);
     }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(FILTERS_OPEN_KEY) === "1") setFiltersOpen(true);
+    } catch {
+      /* private mode */
+    }
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.innerWidth >= 640) {
+        setMiniBar(false);
+        return;
+      }
+      const header = document.querySelector("header");
+      const headerHeight = header?.getBoundingClientRect().height ?? 76;
+      const bottom = gridHeaderRef.current?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+      setMiniBar(bottom < headerHeight);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -414,9 +446,29 @@ export function InventoryPage() {
     () => paged.slice(0, 3).map((v) => v.thumbnail_url).filter(Boolean),
     [paged],
   );
+  const advisorWhatsApp = whatsappHref();
   const clearFilters = () => {
     setQueryDraft("");
     void navigate({ to: "/", search: {} as never, replace: true, resetScroll: false });
+  };
+
+  const setFiltersOpenAndRemember = (open: boolean) => {
+    setFiltersOpen(open);
+    try {
+      sessionStorage.setItem(FILTERS_OPEN_KEY, open ? "1" : "0");
+    } catch {
+      /* private mode */
+    }
+  };
+
+  const openFiltersFromMiniBar = () => {
+    setFiltersOpenAndRemember(true);
+    document.getElementById("inventory-filters")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const focusSearchFromMiniBar = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.setTimeout(() => searchInputRef.current?.focus(), 250);
   };
 
   return (
@@ -450,21 +502,31 @@ export function InventoryPage() {
           <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
             Call
           </a>
-          {" or "}
-          <a href={smsHref()} className="font-medium text-fg underline-offset-2 hover:underline">
-            text
-          </a>
+          {advisorWhatsApp ? (
+            <>
+              {" or "}
+              <a
+                href={advisorWhatsApp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-fg underline-offset-2 hover:underline"
+              >
+                WhatsApp
+              </a>
+            </>
+          ) : null}
           {" an advisor"}
         </p>
       </section>
 
       <div
         id="inventory-filters"
-        className="sticky top-[4.75rem] z-30 border-b border-border/70 bg-[var(--color-bg)]/95 py-2.5 backdrop-blur-md sm:top-[5.25rem]"
+        className="border-b border-border/70 bg-[var(--color-bg)] py-2.5 sm:sticky sm:top-[5.25rem] sm:z-30 sm:bg-[var(--color-bg)]/95 sm:backdrop-blur-md"
       >
         <label className="relative flex h-11 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm text-fg-muted">
           <Search className="size-4 shrink-0 opacity-60" aria-hidden />
           <input
+            ref={searchInputRef}
             type="search"
             value={queryDraft}
             onChange={(e) => setQueryDraft(e.target.value)}
@@ -507,7 +569,7 @@ export function InventoryPage() {
           </div>
         ) : null}
 
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div ref={gridHeaderRef} id="inventory-grid-header" className="mt-2 flex items-center justify-between gap-3">
           <p className="text-[13px] text-fg-muted">
             {loading
               ? "Loading…"
@@ -540,15 +602,16 @@ export function InventoryPage() {
             type="button"
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg sm:hidden"
             aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
+            onClick={() => setFiltersOpenAndRemember(!filtersOpen)}
           >
             <SlidersHorizontal className="size-3.5" aria-hidden />
-            Filters
+            {filtersOpen ? "Hide filters" : "Filters"}
             {activeFilterCount ? (
               <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
                 {activeFilterCount}
               </span>
             ) : null}
+            {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
           </button>
         </div>
 
@@ -616,6 +679,39 @@ export function InventoryPage() {
           )}
         </div>
       </div>
+
+      {miniBar ? (
+        <div
+          id="inventory-mini-bar"
+          className="sticky top-[4.75rem] z-30 -mx-4 h-11 border-b border-border/70 bg-[var(--color-bg)] px-4 sm:hidden"
+        >
+          <div className="flex h-full items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={focusSearchFromMiniBar}
+              className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-surface text-fg"
+              aria-label="Search inventory"
+            >
+              <Search className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg"
+              aria-expanded={filtersOpen}
+              onClick={openFiltersFromMiniBar}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              Filters
+              {activeFilterCount ? (
+                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+              {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="pt-3">
         {loading ? (
