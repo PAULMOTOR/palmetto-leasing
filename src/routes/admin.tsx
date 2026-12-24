@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { RendersPanel } from "@/components/admin/renders-panel";
+import { InventoryScreeningPanel } from "@/components/admin/inventory-screening";
 import { DealerPeople } from "@/components/admin/dealer-people";
 
 export const Route = createFileRoute("/admin")({
@@ -345,6 +346,12 @@ function AdminPage() {
               />
             ))}
           </div>
+
+          {token && (
+            <div className="mt-8">
+              <InventoryScreeningPanel token={token} />
+            </div>
+          )}
 
           <details className="mt-8 rounded-[var(--radius-xl)] border border-border bg-surface">
             <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Settings</summary>

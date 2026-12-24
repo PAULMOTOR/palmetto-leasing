@@ -14,6 +14,7 @@ import { parseTilePicks } from "@/lib/imagine/photo-pick";
 import { STUDIO_PROMPT_REV, THREE_QUARTER_PROMPT_REV } from "@/lib/imagine/thumb-prompt";
 import { agreeingQcStatus } from "@/lib/imagine/tile-qc-policy";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
+import { screeningFromVehicle, type ScreeningTier } from "@/lib/leasing/screening";
 
 export type AdminRenderRow = {
   id: string;
@@ -42,6 +43,8 @@ export type AdminRenderRow = {
   preview34Reason: string;
   canRevertTile: boolean;
   tileNeeds: string;
+  screeningTier: ScreeningTier;
+  screeningReason: string;
   gallery: string[];
   picks: {
     fingerprint: string;
@@ -88,12 +91,15 @@ export const listAdminRenders = createServerFn({ method: "GET" })
       dealer_name: string;
       dealership_id: string;
       specs_json: string;
+      slug: string;
+      description: string;
+      dealer_listing_url: string;
     }>`
       select v.id, v.year, v.make, v.model, v.trim, v.price_cents, v.mileage,
              v.thumbnail_url, coalesce(v.thumbnail_source, '') as thumbnail_source,
              v.photo_urls, v.updated_at::text as updated_at, coalesce(v.tile_rev, 1) as tile_rev,
              d.name as dealer_name,
-             v.dealership_id, v.specs_json
+             v.dealership_id, v.specs_json, v.slug, v.description, v.dealer_listing_url
       from vehicles v
       join dealerships d on d.id = v.dealership_id
       where v.status = 'active' and d.active = true
@@ -112,6 +118,7 @@ export const listAdminRenders = createServerFn({ method: "GET" })
       const hasListingPhoto = Boolean(dealerPhoto);
       const specs = parseSpecs(r.specs_json || "{}");
       const promptRev = specs.imagineRev || "";
+      const screening = screeningFromVehicle(r);
       return {
         id: r.id,
         title: vehicleDisplayTitle(r),
@@ -141,6 +148,8 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         preview34Reason: previewField(specs.preview34, "reason"),
         canRevertTile: Boolean(specs.previousTileJson),
         tileNeeds: specs.tileNeeds || "",
+        screeningTier: screening.tier,
+        screeningReason: screening.reason,
         gallery: normalizeGalleryUrls(parsePhotos(r.photo_urls || "")).slice(0, 24),
         picks: parseTilePicks(specs.tilePickJson),
       } satisfies AdminRenderRow;

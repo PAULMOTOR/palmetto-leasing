@@ -25,6 +25,11 @@ import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
 import { tileQcBlocksShopper } from "@/lib/imagine/tile-qc-policy";
 import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
+import {
+  isShopperEligible,
+  reportUnknownScreening,
+  screeningFromVehicle,
+} from "./screening";
 
 function rowHasDealerPhotos(
   row: { photo_urls?: string; specs_json?: string },
@@ -37,6 +42,15 @@ function rowHasDealerPhotos(
 
 function rowOnShopperGrid(
   row: {
+    id?: string;
+    slug?: string;
+    year?: number;
+    make?: string;
+    model?: string;
+    trim?: string;
+    description?: string;
+    dealer_listing_url?: string;
+    price_cents?: number;
     photo_urls?: string;
     specs_json?: string;
     thumbnail_url?: string;
@@ -44,7 +58,10 @@ function rowOnShopperGrid(
   },
 ): boolean {
   if (!isPhotographedStudioTile(row) || !rowHasDealerPhotos(row)) return false;
-  return !tileQcBlocksShopper(parseSpecs(row.specs_json || "{}"));
+  if (tileQcBlocksShopper(parseSpecs(row.specs_json || "{}"))) return false;
+  const screening = screeningFromVehicle(row);
+  if (screening.tier === "unknown") reportUnknownScreening(row, screening);
+  return isShopperEligible(row);
 }
 
 async function toCard(
@@ -140,7 +157,7 @@ export const listVehicles = createServerFn({ method: "GET" })
         select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
         from vehicles v
         join dealerships d on d.id = v.dealership_id
-        where v.status = 'active' and d.active = true and v.price_cents >= 15000000
+        where v.status = 'active' and d.active = true and v.price_cents > 15000000
           and v.thumbnail_url like 'data:image/%'
           and coalesce(v.thumbnail_source, '') = 'photographed'
         order by v.price_cents desc
@@ -213,7 +230,7 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.slug = ${data.slug}
-          and v.status = 'active' and d.active = true and v.price_cents >= 15000000
+          and v.status = 'active' and d.active = true and v.price_cents > 15000000
           and v.thumbnail_url like 'data:image/%'
           and coalesce(v.thumbnail_source, '') = 'photographed'
         limit 1
@@ -236,7 +253,7 @@ export async function loadShopperVehicleSlugs(): Promise<string[]> {
       select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
       from vehicles v
       join dealerships d on d.id = v.dealership_id
-      where v.status = 'active' and d.active = true and v.price_cents >= 15000000
+      where v.status = 'active' and d.active = true and v.price_cents > 15000000
         and v.thumbnail_url like 'data:image/%'
         and coalesce(v.thumbnail_source, '') = 'photographed'
       order by v.price_cents desc
@@ -263,23 +280,35 @@ export const listDealers = createServerFn({ method: "GET" }).handler(async () =>
   try {
     await ensureSeededInventory();
     const sql = await getSql();
-    const rows = await sql<{
+    const dealers = await sql<{
       id: string;
       name: string;
       city: string;
       province: string;
       brands: string;
-      count: number;
     }>`
-      select d.id, d.name, d.city, d.province, d.brands,
-        (select count(*)::int from vehicles v where v.dealership_id = d.id and v.status = 'active'
-          and v.thumbnail_url like 'data:image/%'
-          and coalesce(v.thumbnail_source, '') = 'photographed') as count
+      select d.id, d.name, d.city, d.province, d.brands
       from dealerships d
       where d.active = true
       order by d.name
     `;
-    return rows.filter((d) => Number(d.count) > 0);
+    const vehicles = await sql<
+      Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+    >`
+      select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+      from vehicles v
+      join dealerships d on d.id = v.dealership_id
+      where v.status = 'active' and d.active = true and v.price_cents > 15000000
+        and v.thumbnail_url like 'data:image/%'
+        and coalesce(v.thumbnail_source, '') = 'photographed'
+    `;
+    const counts = new Map<string, number>();
+    for (const row of vehicles.filter(rowOnShopperGrid)) {
+      counts.set(row.dealership_id, (counts.get(row.dealership_id) || 0) + 1);
+    }
+    return dealers
+      .map((d) => ({ ...d, count: counts.get(d.id) || 0 }))
+      .filter((d) => d.count > 0);
   } catch {
     return listCatalogDealerSummaries();
   }
@@ -289,20 +318,30 @@ export const getInventoryStats = createServerFn({ method: "GET" }).handler(async
   try {
     await ensureSeededInventory();
     const sql = await getSql();
-    const stats = await sql<{
-      total: number;
-      premium: number;
-      dealers: number;
-      min_price: number;
-      max_price: number;
-    }>`
-      select
-        (select count(*)::int from vehicles v join dealerships d on d.id = v.dealership_id where v.status = 'active' and d.active = true) as total,
-        (select count(*)::int from vehicles v join dealerships d on d.id = v.dealership_id where v.status = 'active' and d.active = true and v.is_premium = true) as premium,
-        (select count(*)::int from dealerships where active = true) as dealers,
-        coalesce((select min(v.price_cents)::bigint from vehicles v join dealerships d on d.id = v.dealership_id where v.status = 'active' and d.active = true), 0) as min_price,
-        coalesce((select max(v.price_cents)::bigint from vehicles v join dealerships d on d.id = v.dealership_id where v.status = 'active' and d.active = true), 0) as max_price
+    const shopperRows = await sql<
+      Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+    >`
+      select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+      from vehicles v
+      join dealerships d on d.id = v.dealership_id
+      where v.status = 'active' and d.active = true and v.price_cents > 15000000
+        and v.thumbnail_url like 'data:image/%'
+        and coalesce(v.thumbnail_source, '') = 'photographed'
     `;
+    const visible = shopperRows.filter(rowOnShopperGrid);
+    const prices = visible.map((v) => Number(v.price_cents)).filter((n) => Number.isFinite(n));
+    const dealerCount = await sql<{ dealers: number }>`
+      select count(*)::int as dealers from dealerships where active = true
+    `;
+    const stats = [
+      {
+        total: visible.length,
+        premium: visible.filter((v) => Boolean(v.is_premium)).length,
+        dealers: Number(dealerCount[0]?.dealers ?? 0),
+        min_price: prices.length ? Math.min(...prices) : 0,
+        max_price: prices.length ? Math.max(...prices) : 0,
+      },
+    ];
     const last = await sql<{ value: string }>`
       select value from app_meta where key = 'last_crawl_at' limit 1
     `;
