@@ -6,7 +6,7 @@
 import type { ThumbSubject } from "./thumb-prompt";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import jpeg from "jpeg-js";
-import { clipQaLog, parseQaJson, qaMessageText, type QaContent } from "./tile-qa-parse";
+import { clipQaLog, parseQaJson, qaMessageText, reasonNamesConcreteDefect, threeQuarterVerdictFromFlags, type QaContent } from "./tile-qa-parse";
 
 export type TileQa = {
   ok: boolean;
@@ -182,18 +182,24 @@ export async function reviewStudioTile(opts: {
           const horizonLine = parsed.horizonLine === true;
           const jaggedHalo = parsed.jaggedHalo === true;
           const photoMismatch = parsed.photoMismatch === true;
-          const ok =
-            parsed.ok !== false &&
-            noseLowerLeft &&
-            elevatedThreeQuarter &&
-            sideVisible &&
-            wheelsVisible &&
-            fasciaReadable &&
-            !wrongBody &&
-            !inverted &&
-            !horizonLine &&
-            !jaggedHalo &&
-            !photoMismatch;
+          const reason = String(parsed.reason || "");
+          const ok = threeQuarterVerdictFromFlags({
+            ...parsed,
+            noseLowerLeft,
+            elevatedThreeQuarter,
+            sideVisible,
+            wheelsVisible,
+            fasciaReadable,
+            wrongBody,
+            inverted,
+            horizonLine,
+            jaggedHalo,
+            photoMismatch,
+            reason,
+          });
+          if (ok && parsed.ok === false) {
+            console.info("[tile-qa] unexplained ok:false", { reason: clipQaLog(reason) });
+          }
           return {
             ok,
             inverted,

@@ -238,6 +238,7 @@ export async function generateMissingImagineThumbs(opts?: {
         referencePhotoUrls: pool,
         listingPhotosArePlaceholder: false,
         storedPicks: parseSpecs(r.specs_json).tilePickJson,
+        liveTileUrl: r.thumbnail_url || undefined,
       });
 
       if (imag.ok && imag.url && isStudioThumbUrl(imag.url)) {
@@ -396,6 +397,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     referencePhotoUrls: ordered,
     listingPhotosArePlaceholder: false,
     storedPicks: parseSpecs(r.specs_json).tilePickJson,
+    liveTileUrl: r.thumbnail_url || undefined,
     vehicle: { id: r.id, slug: r.slug, dealer: r.dealer_name, listingUrl: r.dealer_listing_url },
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {

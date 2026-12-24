@@ -84,6 +84,32 @@ test("identify stores top-surface facts from the same vision JSON", () => {
   assert.equal(facts.variant, "812 Competizione");
 });
 
+test("an unexplained vision ok:false passes when every structured flag passes", async () => {
+  const { reasonNamesConcreteDefect, threeQuarterVerdictFromFlags } = await import("../src/lib/imagine/tile-qa-parse.ts");
+  assert.equal(reasonNamesConcreteDefect("Elevated three-quarter, fascia and wheels visible, stripes match the photos."), false);
+  assert.equal(reasonNamesConcreteDefect("photo mismatch: roof stripes missing"), true);
+  const passing = {
+    ok: false,
+    noseLowerLeft: true,
+    elevatedThreeQuarter: true,
+    sideVisible: true,
+    wheelsVisible: true,
+    fasciaReadable: true,
+    wrongBody: false,
+    inverted: false,
+    horizonLine: false,
+    jaggedHalo: false,
+    photoMismatch: false,
+    reason: "Elevated three-quarter with the left flank, fascia, and wheels visible. Stripes match the dealer photos.",
+  };
+  assert.equal(threeQuarterVerdictFromFlags(passing), true);
+  assert.equal(threeQuarterVerdictFromFlags({ ...passing, photoMismatch: true, reason: "photo mismatch" }), false);
+  const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
+  assert.match(qa, /unexplained ok:false/);
+  assert.match(qa, /threeQuarterVerdictFromFlags/);
+  assert.doesNotMatch(qa, /parsed\.ok !== false &&\s*noseLowerLeft/);
+});
+
 test("vision QA treats Ford GT stripe facts as agreement, not a mismatch", () => {
   const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
   assert.match(qa, /Stored facts say stripes: yes/);

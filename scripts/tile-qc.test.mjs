@@ -416,7 +416,7 @@ test("three-quarter v2 keeps the raw tile and retries a dark cove", () => {
   assert.match(qc, /cove too dark/);
   assert.match(qc, /qcThreeQuarterCompositeFallback/);
   assert.match(qc, /compositeKeepsShadow/);
-  assert.match(gen, /accepted lighter cove/);
+  assert.match(gen, /accepted better raw/);
   assert.match(gen, /bothBackground/);
   assert.doesNotMatch(qc, /normaliseCoveTone/);
 });
@@ -452,6 +452,14 @@ test("cove darkness fails the Senna-like raw and passes the lighter raws", async
   assert.equal(senna.dark, true, `senna ${senna.far}/${senna.near}`);
   assert.equal(gt.dark, false, `gt ${gt.far}/${gt.near}`);
   assert.equal(ferrari.dark, false, `812 ${ferrari.far}/${ferrari.near}`);
+});
+
+test("a dark or slightly tight raw can replace a darker live tile", () => {
+  const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
+  assert.match(gen, /salvageableRaw/);
+  assert.match(gen, /marginShort >= 0\.005/);
+  assert.match(gen, /accepted better raw/);
+  assert.match(gen, /liveCoveLightness/);
 });
 
 test("a soft contact shadow does not fail the jagged halo check", () => {
