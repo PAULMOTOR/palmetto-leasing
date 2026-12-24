@@ -86,12 +86,17 @@ export const bootstrapInventory = createServerFn({ method: "POST" }).handler(asy
   }
 });
 
+const optionalSearchText = z.preprocess((value) => {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return value;
+}, z.string().optional());
+
 const inventoryPageInput = z
   .object({
-    q: z.string().optional(),
-    make: z.string().optional(),
-    model: z.string().optional(),
-    year: z.string().optional(),
+    q: optionalSearchText,
+    make: optionalSearchText,
+    model: optionalSearchText,
+    year: optionalSearchText,
     monthly: z
       .enum(["under-5000", "1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"])
       .optional(),

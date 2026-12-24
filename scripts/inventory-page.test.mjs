@@ -50,8 +50,15 @@ write("thumb-source.mjs", "src/lib/imagine/thumb-source.ts", (s) =>
     .replaceAll('from "../leasing/types.ts"', 'from "./types.mjs"'),
 );
 write("tile-qc-policy.mjs", "src/lib/imagine/tile-qc-policy.ts");
+write("inventory-query.mjs", "src/lib/leasing/inventory-query.ts", (s) =>
+  s
+    .replaceAll('from "./types"', 'from "./types.mjs"')
+    .replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
+);
 write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>
-  s.replaceAll('from "@/lib/leasing/calc"', 'from "./calc.mjs"'),
+  s
+    .replaceAll('from "@/lib/leasing/calc"', 'from "./calc.mjs"')
+    .replaceAll('from "@/lib/leasing/inventory-query"', 'from "./inventory-query.mjs"'),
 );
 write("ad-safe.mjs", "src/lib/leasing/ad-safe.ts", (s) =>
   s.replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
@@ -66,7 +73,8 @@ write("shopper-inventory.mjs", "src/lib/leasing/shopper-inventory.ts", (s) =>
     .replaceAll('from "../imagine/thumb-source"', 'from "./thumb-source.mjs"')
     .replaceAll('from "../imagine/tile-qc-policy"', 'from "./tile-qc-policy.mjs"')
     .replaceAll('from "./inventory-search"', 'from "./inventory-search.mjs"')
-    .replaceAll('from "./ad-safe"', 'from "./ad-safe.mjs"'),
+    .replaceAll('from "./ad-safe"', 'from "./ad-safe.mjs"')
+    .replaceAll('from "./inventory-query"', 'from "./inventory-query.mjs"'),
 );
 
 const { calculatePublicLease } = await import(pathToFileURL(join(dir, "public-quote.mjs")).href);
@@ -269,6 +277,73 @@ test("paged inventory keeps screening, filters, facets, and slug page", async ()
   );
   assert.equal(search.total, 1);
   assert.equal(search.vehicles[0].slug, "beta-porsche-gt3");
+
+  await insertCar(pg, {
+    id: "ferrari-812",
+    dealer: "alpha",
+    slug: "alpha-ferrari-812",
+    year: 2022,
+    make: "Ferrari",
+    model: "812",
+    trim: "Superfast",
+    mileage: 8120,
+    vin: "ZFF812VIN812",
+    price: 45_000_000,
+  });
+  await insertCar(pg, {
+    id: "ferrari-812gts",
+    dealer: "alpha",
+    slug: "alpha-ferrari-812gts",
+    year: 2021,
+    make: "Ferrari",
+    model: "812GTS",
+    trim: "GTS",
+    price: 46_000_000,
+  });
+  await insertCar(pg, {
+    id: "porsche-718",
+    dealer: "beta",
+    slug: "beta-porsche-718",
+    year: 2024,
+    make: "Porsche",
+    model: "718",
+    trim: "Spyder RS",
+    price: 25_000_000,
+  });
+  await insertCar(pg, {
+    id: "roma-mileage-812",
+    dealer: "alpha",
+    slug: "alpha-roma-mileage",
+    year: 2020,
+    make: "Ferrari",
+    model: "Roma",
+    trim: "",
+    mileage: 812,
+    vin: "ZFF812ROMA812",
+    price: 28_000_000,
+  });
+
+  const q812 = await inventory.loadInventoryPage(
+    sql,
+    { q: "812", sort: "price_desc", page: 1, pageSize: 24 },
+    DEFAULT_QUOTE_SETTINGS,
+    toCard,
+  );
+  assert.equal(q812.total, 2);
+  assert.deepEqual(
+    q812.vehicles.map((v) => v.model).sort(),
+    ["812", "812GTS"],
+  );
+
+  const porsche911 = await inventory.loadInventoryPage(
+    sql,
+    { make: "Porsche", model: "911", sort: "price_desc", page: 1, pageSize: 24 },
+    DEFAULT_QUOTE_SETTINGS,
+    toCard,
+  );
+  assert.equal(porsche911.total, 1);
+  assert.equal(porsche911.vehicles[0].model, "911");
+  assert.ok(porsche911.vehicles.every((v) => v.model !== "718"));
 
   const cheapest = page2.vehicles[page2.vehicles.length - 1];
   const slugHit = await inventory.loadInventoryPage(

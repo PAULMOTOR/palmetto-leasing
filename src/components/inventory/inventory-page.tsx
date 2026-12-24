@@ -61,7 +61,9 @@ export function InventoryPage() {
   const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(DEFAULT_QUOTE_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
-  const [queryDraft, setQueryDraft] = useState(search.q || "");
+  const [queryDraft, setQueryDraft] = useState(
+    search.q != null && search.q !== "" ? String(search.q) : "",
+  );
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [miniBar, setMiniBar] = useState(false);
@@ -78,9 +80,9 @@ export function InventoryPage() {
   const dealer = search.dealer || "";
   const year = search.year || "";
   const make = search.make || "";
-  const model = search.model || "";
+  const model = search.model != null && search.model !== "" ? String(search.model) : "";
   const monthly = search.monthly || "";
-  const q = search.q || "";
+  const q = search.q != null && search.q !== "" ? String(search.q) : "";
   const sort: SortId = search.sort || "price_desc";
   const page = search.page || 1;
   const tier = search.tier === "A" ? "A" : "";
@@ -117,7 +119,7 @@ export function InventoryPage() {
   };
 
   useEffect(() => {
-    setQueryDraft(search.q || "");
+    setQueryDraft(search.q != null && search.q !== "" ? String(search.q) : "");
   }, [search.q]);
 
   useEffect(() => {
