@@ -183,6 +183,21 @@ export function pickSlots(
   };
 }
 
+/** Gallery photo whose camera looks down the most on the roof or hood. */
+export function highestRoofPhotoIndex(scores: PhotoScore[]): number | null {
+  let best: PhotoScore | null = null;
+  for (const score of scores) {
+    if (score.reject || score.role === "junk" || score.role === "seats") continue;
+    if (!best) {
+      best = score;
+      continue;
+    }
+    const angle = roofViewRank(score.roofView) - roofViewRank(best.roofView);
+    if (angle > 0 || (angle === 0 && score.roleConfidence > best.roleConfidence)) best = score;
+  }
+  return best ? best.i : null;
+}
+
 export function bestRoleScores(scores: PhotoScore[]): {
   front: number;
   rear: number;

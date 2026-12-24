@@ -354,10 +354,12 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /38 degrees toward the car's left side/);
   assert.match(qa, /Competizione-style aero lip/);
   assert.match(qa, /photoMismatch/);
-  assert.match(qa, /photos override the listing title|photos and facts override the listing title/);
+  assert.match(qa, /stored top-surface facts are authoritative/);
+  assert.match(qa, /contradicts BOTH the stored facts AND the dealer photos/);
+  assert.match(qa, /highest camera angle/);
   assert.match(qa, /stripes: yes/);
   assert.match(qa, /photoMismatch must stay false/);
-  assert.match(qa, /concrete contradiction/);
+  assert.match(qa, /contradicts BOTH the stored facts AND the dealer photos/);
   assert.match(qa, /Dealer front photo/);
   assert.match(gen, /pose: "three-quarter-v2"/);
   assert.match(gen, /generateOverheadThumbnail/);

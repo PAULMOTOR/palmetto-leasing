@@ -46,7 +46,7 @@ async function visionOrSkip(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   pose?: TilePose;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
-  sourcePhotos?: { front?: string; rear?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;
@@ -103,7 +103,7 @@ export async function qcNewStudioTile(opts: {
   rearDataUri?: string;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   pose?: TilePose;
-  sourcePhotos?: { front?: string; rear?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;

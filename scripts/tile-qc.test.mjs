@@ -276,6 +276,114 @@ test("a margin rescale keeps the cove gradient instead of a flat edge band", asy
   assert.ok(Math.sqrt(variance) < 12);
 });
 
+test("a cast shadow at the edge is not a cut-off car", () => {
+  const side = 200;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    const lum = Math.round(200 + (28 * y) / (side - 1));
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = lum;
+      data[i + 1] = lum;
+      data[i + 2] = lum;
+      data[i + 3] = 255;
+    }
+  }
+  for (let y = 40; y < 150; y++) {
+    for (let x = 36; x < 130; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = 36;
+      data[i + 1] = 36;
+      data[i + 2] = 36;
+    }
+  }
+  for (let y = 70; y < 130; y++) {
+    for (let x = 120; x < side; x++) {
+      const fade = (x - 120) / (side - 120);
+      const lum = Math.round(150 + fade * 40);
+      const i = (y * side + x) * 4;
+      data[i] = lum;
+      data[i + 1] = lum;
+      data[i + 2] = lum;
+    }
+  }
+  const score = scoreTileRaster({ width: side, height: side, data }, { framing: "three-quarter" });
+  assert.equal(score.cutoff, false, score.reasons.join("; "));
+  assert.ok(score.box && score.box.maxX < side - 20, `box ${JSON.stringify(score.box)}`);
+  assert.ok(score.minMargin > 0.1, `margin ${score.minMargin}`);
+  assert.equal(score.backgroundUniform, true, `edge std ${score.edgeLumStd}`);
+});
+
+test("cove normalisation keeps a soft shadow smooth", async () => {
+  const { normaliseCoveTone } = await import("../src/lib/imagine/tile-cove.ts");
+  const side = 160;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = 150;
+      data[i + 1] = 150;
+      data[i + 2] = 150;
+      data[i + 3] = 255;
+    }
+  }
+  for (let y = 36; y < 100; y++) {
+    for (let x = 40; x < 110; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = 180;
+      data[i + 1] = 28;
+      data[i + 2] = 28;
+    }
+  }
+  for (let y = 96; y < 140; y++) {
+    for (let x = 48; x < 130; x++) {
+      const dx = (x - 88) / 42;
+      const dy = (y - 118) / 22;
+      const falloff = Math.min(1, dx * dx + dy * dy);
+      const lum = Math.round(108 + falloff * 42);
+      const i = (y * side + x) * 4;
+      data[i] = lum;
+      data[i + 1] = lum;
+      data[i + 2] = lum;
+    }
+  }
+  const before = { width: side, height: side, data };
+  const toned = normaliseCoveTone(before);
+  assert.equal(toned.ok, true);
+  if (!toned.ok) return;
+  const region = { x0: 56, y0: 104, x1: 120, y1: 132 };
+  const beforeEnergy = edgeEnergy(before, region);
+  const afterEnergy = edgeEnergy(toned.raster, region);
+  // A multiplicative gain scales the soft gradient. New speckles would raise edge energy beyond that scale.
+  assert.ok(afterEnergy <= beforeEnergy * toned.gain * 1.12 + 0.4, `edge energy ${beforeEnergy} -> ${afterEnergy}`);
+  assert.ok(maxNeighbourJump(toned.raster, region) <= maxNeighbourJump(before, region) * toned.gain + 2);
+});
+
+function maxNeighbourJump(raster, region) {
+  let max = 0;
+  for (let y = region.y0; y < region.y1; y++) {
+    for (let x = region.x0; x < region.x1; x++) {
+      const i = (y * raster.width + x) * 4;
+      max = Math.max(max, Math.abs(raster.data[i] - raster.data[i + 4]));
+    }
+  }
+  return max;
+}
+
+function edgeEnergy(raster, region) {
+  let sum = 0;
+  let n = 0;
+  for (let y = region.y0; y < region.y1; y++) {
+    for (let x = region.x0; x < region.x1; x++) {
+      const i = (y * raster.width + x) * 4;
+      const right = (y * raster.width + x + 1) * 4;
+      sum += Math.abs(raster.data[i] - raster.data[right]);
+      n += 1;
+    }
+  }
+  return sum / n;
+}
+
 test("cove normalisation lifts a dark background and leaves paint alone", async () => {
   const { normaliseCoveTone } = await import("../src/lib/imagine/tile-cove.ts");
   const side = 120;

@@ -15,7 +15,7 @@ import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
-import { slotReadyForRender, type TilePicks, type TopSurfaceFacts } from "./photo-pick";
+import { highestRoofPhotoIndex, slotReadyForRender, type TilePicks, type TopSurfaceFacts } from "./photo-pick";
 import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
 export { OVERHEAD_PROMPT_REV, THREE_QUARTER_PROMPT_REV };
@@ -107,6 +107,7 @@ export async function generateVehicleThumbnail(opts: {
           : undefined,
       spoiler: picks.spoiler || "unclear",
       topSurface: picks.topSurface,
+      roofPhoto: roofPhotoUrl(photos, picks),
       fromUploads: false,
       vehicle: opts.vehicle,
       onAttempt: opts.onAttempt,
@@ -164,11 +165,19 @@ async function paintHero(opts: {
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   topSurface?: TopSurfaceFacts;
+  roofPhoto?: string;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
   onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   return paintThreeQuarter(opts);
+}
+
+function roofPhotoUrl(photos: string[], picks: TilePicks): string | undefined {
+  const index = highestRoofPhotoIndex(picks.scores || []);
+  if (index == null) return undefined;
+  const url = photos[index];
+  return url ? galleryImageUrl(url, "render") : undefined;
 }
 
 async function paintThreeQuarter(opts: {
@@ -179,6 +188,7 @@ async function paintThreeQuarter(opts: {
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   topSurface?: TopSurfaceFacts;
+  roofPhoto?: string;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
   onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
@@ -233,7 +243,7 @@ async function paintThreeQuarter(opts: {
       rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
       rearSpoiler: opts.spoiler,
       pose: "three-quarter-v2",
-      sourcePhotos: { front: opts.front, rear: rearForQc },
+      sourcePhotos: { front: opts.front, rear: rearForQc, roof: opts.roofPhoto },
       topSurfaceFacts: opts.topSurface?.facts,
       topSurface: opts.topSurface,
     });

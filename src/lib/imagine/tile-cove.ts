@@ -5,7 +5,7 @@
  * not with a flat corner colour.
  */
 import { TILE_QC } from "./tile-qc-config.ts";
-import { findCarBox, type Raster } from "./tile-pixels.ts";
+import { findCarBox, segmentCarAndShadow, type Raster } from "./tile-pixels.ts";
 import { loadStudioTemplate34 } from "./studio-template.ts";
 
 const FAR_TARGET = 200;
@@ -19,20 +19,21 @@ export type CoveNormaliseResult =
 
 /** Lift or settle the cove toward the lighter studio profile. */
 export function normaliseCoveTone(src: Raster): CoveNormaliseResult {
-  const mask = carAndShadowMask(src);
-  const gain = medianCoveGain(src, mask);
+  const segmented = segmentCarAndShadow(src);
+  if (!segmented) return { ok: true, raster: src, gain: 1 };
+  const car = dilateMask(segmented.mask, src.width, src.height, 3);
+  const gain = medianCoveGain(src, car, segmented.shadow);
   if (gain == null) return { ok: true, raster: src, gain: 1 };
   if (gain < SAFE_GAIN_MIN || gain > SAFE_GAIN_MAX) return { ok: false, reason: "cove-gain" };
   if (gain > 0.98 && gain < 1.02) return { ok: true, raster: src, gain };
-  const map = lowFrequencyGain(src, mask);
+  const map = lowFrequencyGain(src, car, segmented.shadow);
   const out = new Uint8Array(src.data);
-  const feather = featherMask(mask.car, src.width, src.height, 4);
+  const feather = featherMask(car, src.width, src.height, Math.max(6, Math.round(Math.min(src.width, src.height) / 64)));
   for (let y = 0; y < src.height; y++) {
     for (let x = 0; x < src.width; x++) {
       const p = y * src.width + x;
-      if (mask.car[p]) continue;
       const i = p * 4;
-      // The same smooth gain lifts the cove and the soft shadow, so the shadow stays darker.
+      // Shadow is background. It gets the same smooth gain as the floor under it.
       const local = sampleGain(map, x, y, src.width, src.height);
       const keep = feather[p]!;
       const g = 1 + (local - 1) * (1 - keep);
@@ -84,36 +85,34 @@ export function reframeThreeQuarterRaster(src: Raster): Raster | null {
   return { width: side, height: side, data: out };
 }
 
-function lowFrequencyGain(src: Raster, mask: { car: Uint8Array; shadow: Uint8Array }): { cols: number; rows: number; gain: Float32Array } {
-  const cols = 12;
-  const rows = 12;
+function lowFrequencyGain(src: Raster, car: Uint8Array, shadow: Uint8Array): { cols: number; rows: number; gain: Float32Array } {
+  const cols = 16;
+  const rows = 16;
   const gain = new Float32Array(cols * rows);
   const filled = new Uint8Array(cols * rows);
   for (let row = 0; row < rows; row++) {
     const y0 = Math.floor((row * src.height) / rows);
-    const y1 = Math.floor(((row + 1) * src.height) / rows);
+    const y1 = Math.max(y0 + 1, Math.floor(((row + 1) * src.height) / rows));
     const target = targetLum((y0 + y1) / 2, src.height);
     for (let col = 0; col < cols; col++) {
       const x0 = Math.floor((col * src.width) / cols);
-      const x1 = Math.floor(((col + 1) * src.width) / cols);
+      const x1 = Math.max(x0 + 1, Math.floor(((col + 1) * src.width) / cols));
       const vals: number[] = [];
       for (let y = y0; y < y1; y += 2) {
         for (let x = x0; x < x1; x += 2) {
           const p = y * src.width + x;
-          if (mask.car[p] || mask.shadow[p]) continue;
-          const lum = lumAt(src.data, p * 4);
-          if (lum < 40) continue;
-          vals.push(lum);
+          if (car[p] || shadow[p]) continue;
+          vals.push(lumAt(src.data, p * 4));
         }
       }
       if (vals.length < 4) continue;
       vals.sort((a, b) => a - b);
       const observed = vals[Math.floor(vals.length / 2)] || target;
-      gain[row * cols + col] = clamp(target / observed, 0.7, 1.8);
+      gain[row * cols + col] = clamp(target / Math.max(1, observed), 0.7, 1.8);
       filled[row * cols + col] = 1;
     }
   }
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     for (let i = 0; i < gain.length; i++) {
       if (filled[i]) continue;
       const row = Math.floor(i / cols);
@@ -135,24 +134,44 @@ function lowFrequencyGain(src: Raster, mask: { car: Uint8Array; shadow: Uint8Arr
     }
   }
   for (let i = 0; i < gain.length; i++) if (!filled[i]) gain[i] = 1;
-  const smooth = new Float32Array(gain);
+  // Sigma of at least 1/8 of the tile. On this 16-cell grid that is 2 cells.
+  const sigma = Math.max(2, Math.min(src.width, src.height) / 8 / (src.width / cols));
+  return { cols, rows, gain: blurGain(gain, cols, rows, sigma) };
+}
+
+function blurGain(src: Float32Array, cols: number, rows: number, sigma: number): Float32Array {
+  const radius = Math.max(1, Math.ceil(sigma * 3));
+  const kernel: number[] = [];
+  let sum = 0;
+  for (let i = -radius; i <= radius; i++) {
+    const w = Math.exp(-(i * i) / (2 * sigma * sigma));
+    kernel.push(w);
+    sum += w;
+  }
+  for (let i = 0; i < kernel.length; i++) kernel[i]! /= sum;
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      let sum = 0;
-      let n = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const rr = row + dr;
-          const cc = col + dc;
-          if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
-          sum += gain[rr * cols + cc]!;
-          n += 1;
-        }
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const cc = Math.max(0, Math.min(cols - 1, col + k));
+        acc += src[row * cols + cc]! * kernel[k + radius]!;
       }
-      smooth[row * cols + col] = sum / n;
+      tmp[row * cols + col] = acc;
     }
   }
-  return { cols, rows, gain: smooth };
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const rr = Math.max(0, Math.min(rows - 1, row + k));
+        acc += tmp[rr * cols + col]! * kernel[k + radius]!;
+      }
+      out[row * cols + col] = acc;
+    }
+  }
+  return out;
 }
 
 function sampleGain(map: { cols: number; rows: number; gain: Float32Array }, x: number, y: number, width: number, height: number): number {
@@ -173,15 +192,15 @@ function sampleGain(map: { cols: number; rows: number; gain: Float32Array }, x: 
   return g0 * (1 - ty) + g1 * ty;
 }
 
-function medianCoveGain(src: Raster, mask: { car: Uint8Array; shadow: Uint8Array }): number | null {
+function medianCoveGain(src: Raster, car: Uint8Array, shadow: Uint8Array): number | null {
   const gains: number[] = [];
   for (let y = 2; y < src.height - 2; y += 4) {
     const target = targetLum(y, src.height);
     for (let x = 2; x < src.width - 2; x += 4) {
       const p = y * src.width + x;
-      if (mask.car[p] || mask.shadow[p]) continue;
+      if (car[p] || shadow[p]) continue;
       const lum = lumAt(src.data, p * 4);
-      if (lum < 40) continue;
+      if (lum < 1) continue;
       gains.push(target / lum);
     }
   }
@@ -190,36 +209,22 @@ function medianCoveGain(src: Raster, mask: { car: Uint8Array; shadow: Uint8Array
   return gains[Math.floor(gains.length / 2)] || 1;
 }
 
-function carAndShadowMask(src: Raster): { car: Uint8Array; shadow: Uint8Array } {
-  const { width: w, height: h, data } = src;
-  const car = new Uint8Array(w * h);
-  const shadow = new Uint8Array(w * h);
-  const floor = edgeFloorLum(src);
-  for (let p = 0; p < car.length; p++) {
-    const i = p * 4;
-    const lum = lumAt(data, i);
-    const chroma = Math.max(data[i]!, data[i + 1]!, data[i + 2]!) - Math.min(data[i]!, data[i + 1]!, data[i + 2]!);
-    if (chroma > 18 || lum < floor - 62) car[p] = 1;
-  }
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const p = y * w + x;
-      if (car[p]) continue;
-      const lum = lumAt(data, p * 4);
-      if (lum > floor - 8 || lum < floor - 70) continue;
-      let nearCar = false;
-      for (let dy = -8; dy <= 8 && !nearCar; dy++) {
-        for (let dx = -8; dx <= 8; dx++) {
+function dilateMask(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  const out = new Uint8Array(mask);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
           const xx = x + dx;
           const yy = y + dy;
           if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-          if (car[yy * w + xx]) nearCar = true;
+          out[yy * w + xx] = 1;
         }
       }
-      if (nearCar) shadow[p] = 1;
     }
   }
-  return { car, shadow };
+  return out;
 }
 
 function featherMask(car: Uint8Array, w: number, h: number, radius: number): Float32Array {
@@ -245,16 +250,6 @@ function featherMask(car: Uint8Array, w: number, h: number, radius: number): Flo
 function targetLum(y: number, height: number): number {
   const t = height <= 1 ? 0 : y / (height - 1);
   return FAR_TARGET + (NEAR_TARGET - FAR_TARGET) * t;
-}
-
-function edgeFloorLum(src: Raster): number {
-  const vals: number[] = [];
-  const band = Math.max(4, Math.round(src.height * 0.04));
-  for (let y = 0; y < band; y++) {
-    for (let x = 0; x < src.width; x += 4) vals.push(lumAt(src.data, (y * src.width + x) * 4));
-  }
-  vals.sort((a, b) => a - b);
-  return vals[Math.floor(vals.length / 2)] || 200;
 }
 
 function scaleTemplate(src: Raster, side: number): Raster {

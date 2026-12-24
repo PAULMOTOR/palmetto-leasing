@@ -143,7 +143,12 @@ export function findCarBox(src: Raster): CarBox | null {
   return body.box;
 }
 
-function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncertain: boolean } | null {
+/** Car silhouette with the cast shadow removed, plus the shadow pixels themselves. */
+export function segmentCarAndShadow(src: Raster): { box: CarBox; mask: Uint8Array; shadow: Uint8Array; uncertain: boolean } | null {
+  return segmentStudioBody(src);
+}
+
+function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; shadow: Uint8Array; uncertain: boolean } | null {
   const { width: w, height: h, data } = src;
   const bg = new Uint8Array(w * h);
   const stack: number[] = [];
@@ -213,8 +218,26 @@ function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncert
   }
   if (!best) return null;
 
+  const blob = new Uint8Array(w * h);
+  for (const p of best) blob[p] = 1;
+  const exterior = floodExterior(src);
   const mask = new Uint8Array(w * h);
-  for (const p of best) mask[p] = 1;
+  const shadow = new Uint8Array(w * h);
+  let kept = 0;
+  for (let p = 0; p < blob.length; p++) {
+    if (!blob[p]) continue;
+    // A cast shadow is reachable from the border through low-chroma floor. It is not the car.
+    if (exterior[p] && chromaAt(data, p * 4) <= 18) {
+      shadow[p] = 1;
+      continue;
+    }
+    mask[p] = 1;
+    kept += 1;
+  }
+  if (kept < w * h * 0.01) {
+    mask.set(blob);
+    shadow.fill(0);
+  }
   let minX = w;
   let minY = h;
   let maxX = -1;
@@ -240,8 +263,47 @@ function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncert
   return {
     box: { minX, minY, maxX, maxY },
     mask,
+    shadow,
     uncertain: fill >= 0.98,
   };
+}
+
+/** Pixels reachable from the border without crossing paint or a hard body edge. */
+function floodExterior(src: Raster): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const exterior = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const open = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (exterior[p]) return;
+    const i = p * 4;
+    if (chromaAt(data, i) > 18) return;
+    if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+      const grad = Math.hypot(lumAt(data, i + 4) - lumAt(data, i - 4), lumAt(data, i + w * 4) - lumAt(data, i - w * 4));
+      if (grad > 14 && lumAt(data, i) < 90) return;
+    }
+    exterior[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    open(x, 0);
+    open(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    open(0, y);
+    open(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    open(x + 1, y);
+    open(x - 1, y);
+    open(x, y + 1);
+    open(x, y - 1);
+  }
+  return exterior;
 }
 
 /** Long-axis length of the body mask, as a fraction of the square. */
@@ -370,11 +432,12 @@ function measureBody(
   return body;
 }
 
-function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std: number } {
+function edgeUniformity(src: Raster, floorLum: number, shadow?: Uint8Array): { uniform: boolean; std: number } {
   const { width: w, height: h, data } = src;
   const band = Math.max(3, Math.round(Math.min(w, h) * 0.025));
   const samples: number[] = [];
   const take = (x: number, y: number) => {
+    if (shadow?.[y * w + x]) return;
     samples.push(lumAt(data, (y * w + x) * 4));
   };
   for (let y = 0; y < band; y++) {
@@ -389,6 +452,11 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
   for (let x = w - band; x < w; x++) {
     for (let y = band; y < h - band; y += 3) take(x, y);
   }
+  if (samples.length < 12) {
+    for (let y = 0; y < band; y++) {
+      for (let x = 0; x < w; x += 3) samples.push(lumAt(data, (y * w + x) * 4));
+    }
+  }
   if (!samples.length) return { uniform: false, std: 99 };
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
   const variance = samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length;
@@ -397,7 +465,7 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
     const vals: number[] = [];
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
-        if (!pick(x, y)) continue;
+        if (!pick(x, y) || shadow?.[y * w + x]) continue;
         vals.push(lumAt(data, (y * w + x) * 4));
       }
     }
@@ -433,7 +501,7 @@ export function scoreTileRaster(src: Raster, opts?: { framing?: "three-quarter" 
   const floor = sampleFloor(src);
   const body = segmentStudioBody(src);
   const box = body?.box ?? null;
-  const edge = edgeUniformity(src, floor.lum);
+  const edge = edgeUniformity(src, floor.lum, body?.shadow);
   const reasons: string[] = [];
   if (!box || !body) {
     const hardHorizon = hardHorizonLikely(src, null);
