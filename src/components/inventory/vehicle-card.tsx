@@ -743,7 +743,7 @@ export function VehicleQuotePanel({
             </button>
           </div>
           <p className="text-center text-[10px] text-fg-subtle">
-            Apply online · 5-minute approval · {PLUS_APPLICABLE_TAX}
+            Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
           </p>
         </div>
       ) : (

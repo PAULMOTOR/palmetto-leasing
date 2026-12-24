@@ -324,6 +324,7 @@ export function estimateBuyout(
 }
 
 export type MonthlyRangeId =
+  | "under-5000"
   | "1000-1999"
   | "2000-2999"
   | "3000-3999"
@@ -336,6 +337,7 @@ export const MONTHLY_RANGES: {
   minCents: number;
   maxCents: number | null;
 }[] = [
+  { id: "under-5000", label: "Under $5,000", minCents: 1, maxCents: 499_999 },
   { id: "1000-1999", label: "$ 1,000–1,999", minCents: 100_000, maxCents: 199_999 },
   { id: "2000-2999", label: "$ 2,000–2,999", minCents: 200_000, maxCents: 299_999 },
   { id: "3000-3999", label: "$ 3,000–3,999", minCents: 300_000, maxCents: 399_999 },

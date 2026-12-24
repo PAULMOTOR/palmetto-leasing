@@ -21,6 +21,7 @@ export type InventorySearch = {
   q?: string;
   sort?: SortId;
   page?: number;
+  tier?: "A";
 };
 
 export function parseInventorySearch(search: Record<string, unknown>): InventorySearch {
@@ -42,6 +43,7 @@ export function parseInventorySearch(search: Record<string, unknown>): Inventory
       ? (search.monthly as MonthlyRangeId)
       : undefined;
   const q = typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined;
+  const tier = search.tier === "A" ? "A" : undefined;
   const sort =
     typeof search.sort === "string" && SORT_OPTIONS.some((s) => s.value === search.sort)
       ? (search.sort as SortId)
@@ -54,12 +56,13 @@ export function parseInventorySearch(search: Record<string, unknown>): Inventory
       make: z.string().optional(),
       model: z.string().optional(),
       year: z.string().optional(),
-      monthly: z.enum(["1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"]).optional(),
+      monthly: z.enum(["under-5000", "1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"]).optional(),
       q: z.string().optional(),
       sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
       page: z.number().optional(),
+      tier: z.literal("A").optional(),
     })
-    .parse({ dealer, make, model, year, monthly, q, sort, page });
+    .parse({ dealer, make, model, year, monthly, q, sort, page, tier });
 }
 
 export function inventorySearchParams(search: InventorySearch): InventorySearch {
@@ -72,5 +75,6 @@ export function inventorySearchParams(search: InventorySearch): InventorySearch 
     q: search.q || undefined,
     sort: search.sort && search.sort !== "price_desc" ? search.sort : undefined,
     page: search.page && search.page > 1 ? search.page : undefined,
+    tier: search.tier === "A" ? "A" : undefined,
   };
 }
