@@ -6,25 +6,31 @@ import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
   MONTHLY_RANGES,
   type MonthlyRangeId,
-  inMonthlyRange,
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
 import { telHref, whatsappHref } from "@/lib/leasing/contact";
-import { screeningFromVehicle } from "@/lib/leasing/screening";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
-import { canonicalMake, uniqueCanonicalMakes } from "@/lib/leasing/makes";
 import {
   SORT_OPTIONS,
   inventorySearchParams,
   type InventorySearch,
   type SortId,
 } from "@/lib/leasing/inventory-search";
-/** Cards per page. Full catalog stays in memory so filters still run over every car. */
+import type { InventoryChipFlags, InventoryFacets } from "@/lib/leasing/shopper-inventory";
+/** Cards per page. The server returns only this page of the catalog. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
+const EMPTY_FACETS: InventoryFacets = { dealers: [], years: [], makes: [], models: [] };
+const EMPTY_CHIPS: InventoryChipFlags = {
+  ferrari: false,
+  porscheGt: false,
+  lamborghini: false,
+  collector: false,
+  under5000: false,
+};
 const WELCOME_KEY = "palmetto_shopper_welcome_dismissed";
 const FILTERS_OPEN_KEY = "palmetto_shopper_filters_open";
 
@@ -41,6 +47,13 @@ export function InventoryPage() {
   const params = useParams({ strict: false }) as { slug?: string };
   const openSlug = params.slug || null;
   const [vehicles, setVehicles] = useState<VehicleCardType[]>([]);
+  const [catalogCount, setCatalogCount] = useState(0);
+  const [filteredCount, setFilteredCount] = useState(0);
+  const [facets, setFacets] = useState<InventoryFacets>(EMPTY_FACETS);
+  const [chipFlags, setChipFlags] = useState<InventoryChipFlags>(EMPTY_CHIPS);
+  const [slugPage, setSlugPage] = useState<number | null>(null);
+  const [slugInCatalog, setSlugInCatalog] = useState(false);
+  const [slugInFiltered, setSlugInFiltered] = useState(false);
   const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(DEFAULT_QUOTE_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -53,6 +66,8 @@ export function InventoryPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const revealSlug = useRef<string | null>(openSlug);
   const skipPageSizeClose = useRef(true);
+  const loadedOnce = useRef(false);
+  const bootstrapped = useRef(false);
 
   const dealer = search.dealer || "";
   const year = search.year || "";
@@ -138,16 +153,41 @@ export function InventoryPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (!loadedOnce.current) setLoading(true);
       try {
-        const [list, qs] = await Promise.all([
-          listVehicles({ data: { sort: "price_desc" } }),
+        const [result, qs] = await Promise.all([
+          listVehicles({
+            data: {
+              dealer: dealer || undefined,
+              make: make || undefined,
+              model: model || undefined,
+              year: year || undefined,
+              monthly: (monthly || undefined) as MonthlyRangeId | undefined,
+              q: q || undefined,
+              sort,
+              page,
+              pageSize,
+              tier: tier === "A" ? "A" : undefined,
+              slug: openSlug || undefined,
+            },
+          }),
           getQuoteSettings().catch(() => DEFAULT_QUOTE_SETTINGS),
         ]);
         if (cancelled) return;
-        setVehicles(list);
+        setVehicles(result.vehicles);
+        setCatalogCount(result.catalogCount);
+        setFilteredCount(result.total);
+        setFacets(result.facets);
+        setChipFlags(result.chips);
+        setSlugPage(result.slugPage);
+        setSlugInCatalog(result.slugInCatalog);
+        setSlugInFiltered(result.slugInFiltered);
         setQuoteSettings(qs);
-        void bootstrapInventory();
+        loadedOnce.current = true;
+        if (!bootstrapped.current) {
+          bootstrapped.current = true;
+          void bootstrapInventory();
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -155,86 +195,24 @@ export function InventoryPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dealer, year, make, model, monthly, q, sort, page, pageSize, tier, openSlug]);
 
-  const dealers = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const v of vehicles) {
-      if (!v.dealership_id || map.has(v.dealership_id)) continue;
-      map.set(v.dealership_id, v.dealer_name || v.dealership_id);
-    }
-    return [...map.entries()]
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
-  }, [vehicles]);
-
-  const dealerPool = useMemo(() => {
-    if (!dealer) return vehicles;
-    return vehicles.filter((v) => v.dealership_id === dealer);
-  }, [vehicles, dealer]);
-
-  const years = useMemo(
-    () => [...new Set(dealerPool.map((v) => v.year))].sort((a, b) => b - a),
-    [dealerPool],
-  );
-  const makes = useMemo(
-    () => uniqueCanonicalMakes(dealerPool.map((v) => v.make)),
-    [dealerPool],
-  );
-  const models = useMemo(() => {
-    const pool = make
-      ? dealerPool.filter((v) => canonicalMake(v.make) === make)
-      : dealerPool;
-    return [...new Set(pool.map((v) => v.model))].sort();
-  }, [dealerPool, make]);
-
-  const filtered = useMemo(() => {
-    let list = dealerPool;
-    if (year) list = list.filter((v) => String(v.year) === year);
-    if (make) list = list.filter((v) => canonicalMake(v.make) === make);
-    if (model) list = list.filter((v) => v.model === model);
-    if (monthly) list = list.filter((v) => inMonthlyRange(v.monthly_payment_cents, monthly));
-    if (tier === "A") list = list.filter((v) => screeningFromVehicle(v).tier === "A");
-    if (q) {
-      const needle = q.toLowerCase();
-      list = list.filter((v) =>
-        `${v.year} ${v.make} ${v.model} ${v.trim} ${v.exterior_color} ${v.dealer_name}`
-          .toLowerCase()
-          .includes(needle),
-      );
-    }
-    const sorted = list.slice();
-    switch (sort) {
-      case "price_asc":
-        sorted.sort((a, b) => a.price_cents - b.price_cents);
-        break;
-      case "newest":
-        sorted.sort((a, b) => b.year - a.year || b.price_cents - a.price_cents);
-        break;
-      case "monthly":
-        sorted.sort((a, b) => a.monthly_payment_cents - b.monthly_payment_cents);
-        break;
-      default:
-        sorted.sort((a, b) => b.price_cents - a.price_cents);
-    }
-    return sorted;
-  }, [dealerPool, year, make, model, monthly, q, sort, tier]);
+  const dealers = facets.dealers;
+  const years = facets.years;
+  const makes = facets.makes;
+  const models = facets.models;
 
   const expandedId = useMemo(() => {
     if (!openSlug) return null;
     return vehicles.find((v) => v.slug === openSlug)?.id ?? null;
   }, [openSlug, vehicles]);
 
-  const catalogCount = vehicles.length;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageStart = (currentPage - 1) * pageSize;
-  const paged = useMemo(
-    () => filtered.slice(pageStart, pageStart + pageSize),
-    [filtered, pageStart, pageSize],
-  );
-  const rangeFrom = filtered.length === 0 ? 0 : pageStart + 1;
-  const rangeTo = Math.min(pageStart + pageSize, filtered.length);
+  const paged = vehicles;
+  const rangeFrom = filteredCount === 0 ? 0 : pageStart + 1;
+  const rangeTo = Math.min(pageStart + pageSize, filteredCount);
   const columns = useGridColumns();
   const ordered = useMemo(() => {
     if (!expandedId) return paged;
@@ -289,10 +267,8 @@ export function InventoryPage() {
 
   useEffect(() => {
     if (loading || !openSlug) return;
-    const inFiltered = filtered.findIndex((v) => v.slug === openSlug);
-    if (inFiltered < 0) {
-      const inCatalog = vehicles.some((v) => v.slug === openSlug);
-      if (inCatalog && (dealer || year || make || model || monthly || q || tier)) {
+    if (!slugInFiltered) {
+      if (slugInCatalog && (dealer || year || make || model || monthly || q || tier)) {
         revealSlug.current = openSlug;
         void navigate({
           to: "/vehicle/$slug",
@@ -304,7 +280,7 @@ export function InventoryPage() {
       }
       return;
     }
-    const pageNeeded = Math.floor(inFiltered / pageSize) + 1;
+    const pageNeeded = slugPage || 1;
     if (pageNeeded !== currentPage) {
       revealSlug.current = openSlug;
       void navigate({
@@ -320,8 +296,9 @@ export function InventoryPage() {
   }, [
     loading,
     openSlug,
-    filtered,
-    vehicles,
+    slugInFiltered,
+    slugInCatalog,
+    slugPage,
     pageSize,
     currentPage,
     dealer,
@@ -374,7 +351,7 @@ export function InventoryPage() {
   const activeFilterCount = [dealer, year, make, model, monthly, sort !== "price_desc" ? sort : "", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""].filter(Boolean).length;
   const chips = (() => {
     const next: QuickChip[] = [];
-    if (vehicles.some((v) => canonicalMake(v.make) === "Ferrari")) {
+    if (chipFlags.ferrari) {
       next.push({
         id: "ferrari",
         label: "Ferrari",
@@ -388,7 +365,7 @@ export function InventoryPage() {
           }),
       });
     }
-    if (vehicles.some((v) => canonicalMake(v.make) === "Porsche" && /gt/i.test(`${v.model} ${v.trim}`))) {
+    if (chipFlags.porscheGt) {
       next.push({
         id: "porsche-gt",
         label: "Porsche GT",
@@ -401,7 +378,7 @@ export function InventoryPage() {
           ),
       });
     }
-    if (vehicles.some((v) => canonicalMake(v.make) === "Lamborghini")) {
+    if (chipFlags.lamborghini) {
       next.push({
         id: "lamborghini",
         label: "Lamborghini",
@@ -415,7 +392,7 @@ export function InventoryPage() {
           }),
       });
     }
-    if (vehicles.some((v) => screeningFromVehicle(v).tier === "A")) {
+    if (chipFlags.collector) {
       next.push({
         id: "collector",
         label: "Collector cars",
@@ -423,7 +400,7 @@ export function InventoryPage() {
         apply: () => patchSearch({ tier: tier === "A" ? undefined : "A", make: undefined, model: undefined, q: undefined }),
       });
     }
-    if (vehicles.some((v) => inMonthlyRange(v.monthly_payment_cents, "under-5000"))) {
+    if (chipFlags.under5000) {
       next.push({
         id: "under-5000",
         label: "Under $5,000/mo",
@@ -573,11 +550,11 @@ export function InventoryPage() {
           <p className="text-[13px] text-fg-muted">
             {loading
               ? "Loading…"
-              : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
-            {hasFilters && catalogCount > 0 && filtered.length !== catalogCount ? (
+              : `${filteredCount} Available Vehicle${filteredCount === 1 ? "" : "s"}`}
+            {hasFilters && catalogCount > 0 && filteredCount !== catalogCount ? (
               <span className="text-fg-subtle"> · of {catalogCount}</span>
             ) : null}
-            {!loading && filtered.length > pageSize ? (
+            {!loading && filteredCount > pageSize ? (
               <span className="text-fg-subtle">
                 {" "}
                 · {rangeFrom}–{rangeTo}
@@ -718,7 +695,7 @@ export function InventoryPage() {
           <div className="flex min-h-[40vh] items-center justify-center text-fg-muted">
             <Loader2 className="size-6 animate-spin" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filteredCount === 0 ? (
           <div className="rounded-[var(--radius-xl)] border border-border bg-surface px-6 py-16 text-center">
             <p className="text-sm text-fg-muted">No vehicles match these filters.</p>
             {hasFilters && (
@@ -756,7 +733,7 @@ export function InventoryPage() {
               pageCount={pageCount}
               from={rangeFrom}
               to={rangeTo}
-              total={filtered.length}
+              total={filteredCount}
               onPage={goToPage}
             />
           </div>

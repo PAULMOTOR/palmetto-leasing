@@ -10,7 +10,7 @@ import {
   listCatalogDealerSummaries,
   listCatalogVehicles,
 } from "./catalog";
-import { loadQuoteSettings, loadQuoteSettingsAsync } from "./quote-config";
+import { loadQuoteSettingsAsync } from "./quote-config";
 import { handoffLeaseToCrm } from "@/lib/crm/handoff";
 import { inventoryTileHandoffUrl, publicTileUrl, slimPhotoUrls } from "@/lib/leasing/thumb-url";
 import { ensureSeededInventory, runInventoryCrawl } from "@/lib/crawler/run";
@@ -22,47 +22,17 @@ import { buildVehicleGalleryPool, listingPhotosInDealerOrder } from "./gallery";
 import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
-import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
-import { tileQcBlocksShopper } from "@/lib/imagine/tile-qc-policy";
+import { isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
 import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 import {
-  isShopperEligible,
-  reportUnknownScreening,
-  screeningFromVehicle,
-} from "./screening";
-
-function rowHasDealerPhotos(
-  row: { photo_urls?: string; specs_json?: string },
-): boolean {
-  return listingHasActualDealerPhotos(parsePhotos(row.photo_urls || ""), {
-    placeholder: isPlaceholderListing(row.specs_json),
-    source: parseSpecs(row.specs_json || "{}").source,
-  });
-}
-
-function rowOnShopperGrid(
-  row: {
-    id?: string;
-    slug?: string;
-    year?: number;
-    make?: string;
-    model?: string;
-    trim?: string;
-    description?: string;
-    dealer_listing_url?: string;
-    price_cents?: number;
-    photo_urls?: string;
-    specs_json?: string;
-    thumbnail_url?: string;
-    thumbnail_source?: string;
-  },
-): boolean {
-  if (!isPhotographedStudioTile(row) || !rowHasDealerPhotos(row)) return false;
-  if (tileQcBlocksShopper(parseSpecs(row.specs_json || "{}"))) return false;
-  const screening = screeningFromVehicle(row);
-  if (screening.tier === "unknown") reportUnknownScreening(row, screening);
-  return isShopperEligible(row);
-}
+  loadInventoryPage,
+  pageCatalogFallback,
+  rowOnShopperGrid,
+  type InventoryPageInput,
+  type InventoryPageResult,
+} from "./shopper-inventory";
+import type { MonthlyRangeId } from "./calc";
+import type { SortId } from "./inventory-search";
 
 async function toCard(
   row: Vehicle & {
@@ -79,7 +49,10 @@ async function toCard(
   const photos = galleryAllowed && parsePhotos(row.photo_urls).length
     ? parsePhotos(row.photo_urls)
     : [];
-  const thumb = isPhotographedStudioTile(row) ? row.thumbnail_url || "" : "";
+  const photographed =
+    isPhotographedStudioTile(row) ||
+    ((row.thumbnail_source || "") === "photographed" && !row.thumbnail_url);
+  const thumb = photographed ? row.thumbnail_url || "data:image/jpeg;base64," : "";
   const httpPhotos = slimPhotoUrls(photos);
   return {
     ...row,
@@ -97,30 +70,6 @@ async function toCard(
   };
 }
 
-function dedupeCards(list: VehicleCard[]): VehicleCard[] {
-  const seen = new Set<string>();
-  const out: VehicleCard[] = [];
-  for (const v of list) {
-    const key = [
-      v.dealership_id,
-      v.year,
-      v.make,
-      v.model,
-      v.trim,
-      v.price_cents,
-      v.mileage,
-      v.vin || "",
-    ]
-      .join("|")
-      .toUpperCase()
-      .replace(/\s+/g, "");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(v);
-  }
-  return out;
-}
-
 export const bootstrapInventory = createServerFn({ method: "POST" }).handler(async () => {
   try {
     return { ...(await ensureSeededInventory()), mode: dbSource };
@@ -133,101 +82,60 @@ export const bootstrapInventory = createServerFn({ method: "POST" }).handler(asy
   }
 });
 
-export const listVehicles = createServerFn({ method: "GET" })
-  .validator(
-    (input: unknown) =>
-      z
-        .object({
-          q: z.string().optional(),
-          make: z.string().optional(),
-          dealerId: z.string().optional(),
-          minPrice: z.number().optional(),
-          maxPrice: z.number().optional(),
-          bodyStyle: z.string().optional(),
-          premiumOnly: z.boolean().optional(),
-          sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
-        })
-        .optional()
-        .parse(input ?? {}),
-  )
-  .handler(async ({ data }) => {
-    const filters = data ?? {};
-    let list: VehicleCard[] = [];
+const inventoryPageInput = z
+  .object({
+    q: z.string().optional(),
+    make: z.string().optional(),
+    model: z.string().optional(),
+    year: z.string().optional(),
+    monthly: z
+      .enum(["under-5000", "1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"])
+      .optional(),
+    dealer: z.string().optional(),
+    dealerId: z.string().optional(),
+    minPrice: z.number().optional(),
+    maxPrice: z.number().optional(),
+    bodyStyle: z.string().optional(),
+    premiumOnly: z.boolean().optional(),
+    sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
+    page: z.number().optional(),
+    pageSize: z.number().optional(),
+    tier: z.literal("A").optional(),
+    slug: z.string().optional(),
+  })
+  .optional();
 
+function toPageInput(data: z.infer<typeof inventoryPageInput>): InventoryPageInput {
+  const filters = data ?? {};
+  return {
+    q: filters.q,
+    make: filters.make,
+    model: filters.model,
+    year: filters.year,
+    monthly: filters.monthly as MonthlyRangeId | undefined,
+    dealer: filters.dealer || filters.dealerId,
+    sort: (filters.sort as SortId | undefined) || "price_desc",
+    page: filters.page,
+    pageSize: filters.pageSize,
+    tier: filters.tier,
+    slug: filters.slug,
+  };
+}
+
+export const listVehicles = createServerFn({ method: "GET" })
+  .validator((input: unknown) => inventoryPageInput.parse(input ?? {}))
+  .handler(async ({ data }): Promise<InventoryPageResult> => {
+    const input = toPageInput(data);
     const quoteSettings = await loadQuoteSettingsAsync();
     try {
       await ensureSeededInventory();
+      await ensurePortalSchema();
       const sql = await getSql();
-      const rows = await sql<
-        Vehicle & {
-          dealer_name: string;
-          dealer_city: string;
-          dealer_province: string;
-          gallery_allowed: boolean;
-        }
-      >`
-        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province,
-               coalesce(d.gallery_allowed, true) as gallery_allowed
-        from vehicles v
-        join dealerships d on d.id = v.dealership_id
-        where v.status = 'active' and d.active = true and v.price_cents > 15000000
-          and v.thumbnail_url like 'data:image/%'
-          and coalesce(v.thumbnail_source, '') = 'photographed'
-        order by v.price_cents desc
-      `;
-      list = await Promise.all(
-        rows.filter(rowOnShopperGrid).map((r) => toCard(r, quoteSettings)),
-      );
+      return await loadInventoryPage(sql, input, quoteSettings, (row) => toCard(row, quoteSettings));
     } catch (err) {
       console.warn("[listVehicles] DB unavailable, static catalog:", err);
-      list = listCatalogVehicles(quoteSettings);
+      return pageCatalogFallback(listCatalogVehicles(quoteSettings), input);
     }
-
-    list = dedupeCards(list);
-
-    if (filters.q) {
-      const q = filters.q.toLowerCase();
-      list = list.filter((v) =>
-        `${v.year} ${v.make} ${v.model} ${v.trim} ${v.exterior_color} ${v.dealer_name}`
-          .toLowerCase()
-          .includes(q),
-      );
-    }
-    if (filters.make) {
-      list = list.filter((v) => v.make.toLowerCase() === filters.make!.toLowerCase());
-    }
-    if (filters.dealerId) {
-      list = list.filter((v) => v.dealership_id === filters.dealerId);
-    }
-    if (filters.bodyStyle) {
-      list = list.filter((v) => v.body_style.toLowerCase() === filters.bodyStyle!.toLowerCase());
-    }
-    if (filters.premiumOnly) {
-      list = list.filter((v) => v.is_premium);
-    }
-    if (typeof filters.minPrice === "number") {
-      list = list.filter((v) => v.price_cents >= filters.minPrice!);
-    }
-    if (typeof filters.maxPrice === "number") {
-      list = list.filter((v) => v.price_cents <= filters.maxPrice!);
-    }
-
-    switch (filters.sort) {
-      case "price_asc":
-        list.sort((a, b) => a.price_cents - b.price_cents);
-        break;
-      case "newest":
-        list.sort((a, b) => b.year - a.year || b.price_cents - a.price_cents);
-        break;
-      case "monthly":
-        list.sort((a, b) => a.monthly_payment_cents - b.monthly_payment_cents);
-        break;
-      case "price_desc":
-      default:
-        list.sort((a, b) => b.price_cents - a.price_cents);
-    }
-
-    return list;
   });
 
 export const getVehicleBySlug = createServerFn({ method: "GET" })
