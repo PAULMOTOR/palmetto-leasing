@@ -2,13 +2,13 @@
  * Hero-shot studio tile: front 3/4, rear 3/4, and seats when accepted.
  * No camera plate. Front and rear are required.
  */
-import { buildThumbEditPrompt, STUDIO_PROMPT_REV, type ThumbSubject } from "./thumb-prompt";
+import { buildThumbEditPrompt, buildThreeQuarterPrompt, STUDIO_PROMPT_REV, THREE_QUARTER_PROMPT_REV, type ThumbSubject } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
 import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { slotReadyForRender, type TilePicks } from "./photo-pick";
-import { studioTemplateDataUri } from "./studio-template";
+import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
 export { STUDIO_PROMPT_REV };
 
@@ -108,6 +108,109 @@ export async function generateVehicleThumbnail(opts: {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, mode: "error", error: /aborted|load failed/i.test(msg) ? "Imagine timed out" : msg };
   }
+}
+
+/** Admin preview only. Does not write the live tile. */
+export async function generateThreeQuarterPreview(opts: {
+  car: ThumbSubject;
+  referencePhotoUrls: string[];
+  storedPicks?: string;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+}): Promise<ImagineThumbResult> {
+  const key = process.env.XAI_API_KEY?.trim();
+  if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
+  const photos = opts.referencePhotoUrls || [];
+  if (!photos.length) return { ok: false, mode: "error", error: "No listing photos to render from" };
+  const ensured = await ensureTilePicks({
+    photos,
+    stored: opts.storedPicks,
+    apiKey: key,
+    vehicle: opts.vehicle,
+  });
+  const picks = ensured.picks;
+  if (!slotReadyForRender(picks.front, "front") || !slotReadyForRender(picks.rear, "rear")) {
+    const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
+    return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: THREE_QUARTER_PROMPT_REV };
+  }
+  const front = await fetchListingImageDataUri(picks.front!.url);
+  const rear = await fetchListingImageDataUri(picks.rear!.url);
+  if (!front || !rear) {
+    return { ok: false, mode: "error", error: "Could not download the picked photos", picks, rev: THREE_QUARTER_PROMPT_REV };
+  }
+  const seats =
+    slotReadyForRender(picks.seats, "seats") && picks.seats
+      ? (await fetchListingImageDataUri(picks.seats.url)) || undefined
+      : undefined;
+  const studioIndex = seats ? 3 : 2;
+  const prompt = buildThreeQuarterPrompt(opts.car, {
+    hasSeats: Boolean(seats),
+    studioIndex,
+    spoiler: picks.spoiler || "unclear",
+  });
+  const images = [asImg(front), asImg(rear)];
+  if (seats) images.push(asImg(seats));
+  images.push(asImg(studioTemplate34DataUri()));
+  let lastError = "Imagine failed";
+  let lastPreview: ImagineThumbResult | null = null;
+  for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
+    const dual = await callXai(
+      { model: MODEL, prompt, aspect_ratio: "1:1", response_format: "b64_json", images },
+      key,
+    );
+    if (!dual.ok) {
+      lastError = dual.error || "Imagine failed";
+      continue;
+    }
+    const persisted = await persistImagineResult({ b64: dual.b64, url: dual.url });
+    if (!("durableUrl" in persisted)) {
+      lastError = persisted.error;
+      continue;
+    }
+    const qc = await qcNewStudioTile({
+      dataUri: persisted.durableUrl,
+      car: opts.car,
+      apiKey: key,
+      rearDataUri: rear,
+      rearSpoiler: picks.spoiler || "unclear",
+      pose: "three-quarter-v1",
+    });
+    console.info("[tile-qc]", {
+      vehicleId: opts.vehicle?.id || "",
+      slug: opts.vehicle?.slug || "",
+      dealer: opts.vehicle?.dealer || "",
+      pose: "three-quarter-v1",
+      status: qc.status,
+      ok: qc.ok,
+      reason: qc.reason,
+      fill: qc.pixel?.fill ?? null,
+    });
+    lastPreview = {
+      ok: qc.ok,
+      url: qc.dataUri,
+      mode: qc.ok ? "edit" : "rejected",
+      source: "photographed",
+      qa: qc.reason,
+      rev: THREE_QUARTER_PROMPT_REV,
+      tileQc: qc.status,
+      tileQcReason: qc.reason,
+      tileQcAction: qc.action,
+      picks,
+    };
+    if (!qc.ok) {
+      lastError = `QA: ${qc.reason}`;
+      continue;
+    }
+    return lastPreview;
+  }
+  return {
+    ...(lastPreview || {}),
+    ok: false,
+    mode: /QA:/i.test(lastError) ? "rejected" : "error",
+    error: lastError,
+    qa: lastError.replace(/^QA:\s*/i, ""),
+    rev: THREE_QUARTER_PROMPT_REV,
+    picks,
+  };
 }
 
 const asImg = (url: string) => ({ url, type: "image_url" as const, detail: "high" as const });

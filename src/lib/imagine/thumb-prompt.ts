@@ -5,7 +5,10 @@
  * The F430 Scuderia lighting photo is documentation only — it is never sent to Imagine.
  */
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
-import { STUDIO_TEMPLATE_VERSION } from "./studio-template";
+import { STUDIO_TEMPLATE_34_VERSION, STUDIO_TEMPLATE_VERSION } from "./studio-template";
+
+/** Candidate recipe. Not the live shopper-grid recipe. */
+export const THREE_QUARTER_PROMPT_REV = "34-v1";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
 export const STUDIO_PROMPT_REV = "21";
@@ -94,6 +97,48 @@ export function buildThumbEditPrompt(
 
 export function buildThumbTextPrompt(car: ThumbSubject): string {
   return buildThumbEditPrompt(car);
+}
+
+/**
+ * Locked bird's-eye three-quarter pose. Candidate only.
+ * Image order matches the live recipe: front, rear, optional seats, empty studio.
+ */
+export function buildThreeQuarterPrompt(
+  car: ThumbSubject,
+  opts?: {
+    hasSeats?: boolean;
+    studioIndex?: number;
+    spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  },
+): string {
+  const label = vehicleDisplayTitle(car);
+  const raw = car.exteriorColor?.trim() || "";
+  const named = raw && !/^(grey|gray|silver|n\/a|na|-)$/i.test(raw) ? raw : "";
+  const hint = named ? ` Listing text says ${named}, but Image 0 wins if they disagree.` : "";
+  const seats = opts?.hasSeats
+    ? ` Image 2 is the INTERIOR SEATS of THIS listed car. Copy exact seat color, interior color, stitching, and cabin materials.`
+    : ` No seats photo was provided. Dark greenhouse glass — never invent yellow, cream, or tan seats.`;
+  const spoiler =
+    opts?.spoiler === "raised" || opts?.spoiler === "yes"
+      ? ` SPOILER RULE: Image 1 clearly shows a raised rear wing. Copy that wing at the same size. Do not enlarge it.`
+      : opts?.spoiler === "lip"
+        ? ` SPOILER RULE: Image 1 shows a small integrated lip or ducktail, not a raised wing. Copy that lip only. Do NOT add a raised wing, stalks, or a spoiler standing above the deck.`
+        : ` SPOILER RULE (Image 1 is the only authority): a raised wing is ALLOWED only if it is unmistakably visible as a physical part standing above the deck on Image 1. A small lip or ducktail is not a raised wing. If Image 1 is ambiguous or shows no wing, render a clean factory rear with NO raised wing. NEVER invent a spoiler.`;
+  const studioIndex = opts?.studioIndex ?? (opts?.hasSeats ? 3 : 2);
+  return (
+    `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed ${label}. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, stripes, and mirrors from Image 0.${hint} ` +
+    `Image 0 is the authority for livery: every stripe, racing band, and two-tone panel keeps one consistent colour and finish end to end, exactly as in the photos, with no fading or recolouring along its length. ` +
+    `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, and wheels from Image 1.${spoiler}${seats} ` +
+    `Image ${studioIndex} is the empty studio template ${STUDIO_TEMPLATE_34_VERSION}: copy its floor and light only; it contains no car. Do not invent a vehicle from Image ${studioIndex}. ` +
+    `The dealer photographs are for car identity only. Ignore their floor, walls, sky, buildings, lighting colour, and logos. Re-stage this same car. Do not invent a roof, deck, wing, or stripe that the photos do not show. ` +
+    `${eraInstruction(car)}${bodyInstruction(car)} ` +
+    `LOCKED POSE three-quarter v1: elevated front three-quarter of this exact ${label}. Camera elevation 30 to 35 degrees above the floor. Yaw about 35 to 40 degrees so the full near-side profile and both near-side wheels are visible, and the front fascia, both headlights, and the front bumper are readable. ` +
+    `Nose points toward the LOWER-LEFT of the square, not straight down and not toward the bottom edge. Rear points toward the upper-right. ` +
+    `ONE car, right-side up, wheels straight, whole car in frame with an even floor buffer on every side. Not a pure top-down, not a roof-only view, not a side profile with no fascia, not a low hero. ` +
+    `Studio light is directional: a large softbox key camera-left, with crisp softbox reflections on the left flank, bonnet, and glass. Soft shadow falls to the right of the car and slightly toward the bottom, with gentle contact darkening under the body. No symmetric halo shadow. ` +
+    `Clear high-gloss automotive glass and glossy clearcoat, unless the photos show matte or satin paint. Headlights off. Square, no text. ` +
+    `Long-axis fill about 86% of the square. Copy the empty studio floor: seamless light grey, far edge a little darker, camera-left slightly brighter, no frame lines or grey bands.`
+  );
 }
 
 export function buildStyleLockAddendum(): string {

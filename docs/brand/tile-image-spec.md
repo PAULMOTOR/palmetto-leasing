@@ -67,3 +67,22 @@ Dealer photos supply car identity only. Their floor, walls, sky, buildings, ligh
 3. One small vision check per **new** tile only: which end is the nose, whether the camera is the slight-front standard, and whether a raised rear wing is visible. A small lip or ducktail is not a raised wing. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render. If the tile shows a raised wing and the rear photo shows none, or only a lip, the tile fails. A non-F430 tile that copies the lighting-reference car or its twin silver stripes fails.
 4. A tile that fails QC stays off the shopper grid, the same way non-studio cars stay hidden today.
 5. Existing production tiles are not bulk re-rendered. Dry-run scoring is read-only.
+
+## Candidate: three-quarter v1
+
+This pose is a candidate only. It is not the shopper-grid standard. Admin Renders can preview it. The preview is stored in `specs_json.preview34` and never replaces `thumbnail_url`.
+
+Locked pose:
+
+- Elevated front three-quarter, not a pure top-down and not a low hero.
+- Camera elevation 30–35° above the floor.
+- Yaw about 35–40°, so the full near-side profile and both near-side wheels are visible.
+- Front fascia, both headlights, and the front bumper are readable.
+- Nose points toward the lower-left of the square. Rear points toward the upper-right.
+- Whole car in frame, wheels straight, even negative-space buffer, long-axis fill about 0.86.
+- Inputs: identified front 3/4, rear 3/4, optional seats, and the empty studio template. No reference car. The F430 lighting photo is lighting documentation only and is never sent to Imagine.
+- Studio look: seamless light floor, camera-left softbox, high-gloss paint, clear glass, grounded soft shadow to the right and slightly down.
+
+Empty floor for this camera: `public/vehicles/palmetto-studio-v3-34.jpg`. The overhead v2 floor stays the live template.
+
+Pose-lock QC rejects a preview unless vision confirms nose toward the lower-left, elevated three-quarter, side and wheels visible, fascia readable, and nothing cut off. Pixel checks and the soft-matte composite still run. A failed pose is re-rendered up to the existing retry limit.

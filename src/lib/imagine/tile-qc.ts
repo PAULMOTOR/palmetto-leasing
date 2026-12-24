@@ -18,7 +18,8 @@ import {
 import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
 import { raisedWing } from "./photo-pick";
-import { lightingReferencePath } from "./studio-template";
+import { lightingReferencePath, loadStudioTemplate34 } from "./studio-template";
+import type { TilePose } from "./tile-qa";
 import { stampTileQc, tileQcBlocksShopper, visionUnavailableKeepsTile } from "./tile-qc-policy";
 
 export { stampTileQc, tileQcBlocksShopper };
@@ -38,6 +39,7 @@ async function visionOrSkip(opts: {
   car: ThumbSubject;
   apiKey?: string;
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
+  pose?: TilePose;
 }): Promise<TileQa> {
   if (opts.review) {
     return opts.review({ dataUri: opts.dataUri, car: opts.car, apiKey: opts.apiKey || "" });
@@ -59,6 +61,7 @@ async function visionOrSkip(opts: {
     tileDataUri: opts.dataUri,
     car: opts.car,
     apiKey: opts.apiKey,
+    pose: opts.pose,
   });
 }
 
@@ -79,6 +82,7 @@ export async function qcNewStudioTile(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   rearDataUri?: string;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  pose?: TilePose;
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
   let pixel = scoreTileDataUri(dataUri);
@@ -106,7 +110,12 @@ export async function qcNewStudioTile(opts: {
 
   // Place the matted car on the canonical studio. Background pixels come from the template.
   let action: TileQcVerdict["action"] = "composite";
-  const placed = compositeStudioTileDataUri(dataUri);
+  const threeQuarter = opts.pose === "three-quarter-v1";
+  const placed = compositeStudioTileDataUri(
+    dataUri,
+    threeQuarter ? "three-quarter" : "directional",
+    threeQuarter ? loadStudioTemplate34() : undefined,
+  );
   if (!placed) {
     return {
       ok: false,
@@ -159,8 +168,9 @@ export async function qcNewStudioTile(opts: {
     car: opts.car,
     apiKey: opts.apiKey,
     review: opts.review,
+    pose: opts.pose,
   });
-  if (!vision.ok && vision.inverted) {
+  if (!vision.ok && vision.inverted && opts.pose !== "three-quarter-v1") {
     const rotated = rotate180DataUri(dataUri);
     if (rotated) {
       dataUri = rotated;
@@ -173,6 +183,7 @@ export async function qcNewStudioTile(opts: {
         car: opts.car,
         apiKey: opts.apiKey,
         review: opts.review,
+        pose: opts.pose,
       });
     }
   }

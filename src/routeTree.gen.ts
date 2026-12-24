@@ -24,6 +24,7 @@ import { Route as PortalDealerRouteImport } from './routes/portal/dealer'
 import { Route as ShopperVehicleSlugRouteImport } from './routes/_shopper.vehicle.$slug'
 import { Route as ApiAdminCrawlRouteImport } from './routes/api/admin/crawl'
 import { Route as ApiAdminMailRouteImport } from './routes/api/admin/mail'
+import { Route as ApiAdminPreview34RouteImport } from './routes/api/admin/preview-34'
 import { Route as ApiAdminRerenderRouteImport } from './routes/api/admin/rerender'
 import { Route as ApiAdminThumbsRouteImport } from './routes/api/admin/thumbs'
 import { Route as ApiAdminTilePicksRouteImport } from './routes/api/admin/tile-picks'
@@ -112,6 +113,11 @@ const ApiAdminMailRoute = ApiAdminMailRouteImport.update({
   path: '/api/admin/mail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminPreview34Route = ApiAdminPreview34RouteImport.update({
+  id: '/api/admin/preview-34',
+  path: '/api/admin/preview-34',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminRerenderRoute = ApiAdminRerenderRouteImport.update({
   id: '/api/admin/rerender',
   path: '/api/admin/rerender',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
+  '/api/admin/preview-34': typeof ApiAdminPreview34Route
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
+  '/api/admin/preview-34': typeof ApiAdminPreview34Route
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   '/_shopper/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
+  '/api/admin/preview-34': typeof ApiAdminPreview34Route
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
@@ -283,6 +292,7 @@ export interface FileRouteTypes {
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
+    | '/api/admin/preview-34'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
     | '/api/admin/tile-picks'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
+    | '/api/admin/preview-34'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
     | '/api/admin/tile-picks'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/_shopper/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
+    | '/api/admin/preview-34'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
     | '/api/admin/tile-picks'
@@ -370,6 +382,7 @@ export interface RootRouteChildren {
   PortalDealerRoute: typeof PortalDealerRoute
   ApiAdminCrawlRoute: typeof ApiAdminCrawlRoute
   ApiAdminMailRoute: typeof ApiAdminMailRoute
+  ApiAdminPreview34Route: typeof ApiAdminPreview34Route
   ApiAdminRerenderRoute: typeof ApiAdminRerenderRoute
   ApiAdminThumbsRoute: typeof ApiAdminThumbsRoute
   ApiAdminTilePicksRoute: typeof ApiAdminTilePicksRoute
@@ -485,6 +498,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/mail'
       fullPath: '/api/admin/mail'
       preLoaderRoute: typeof ApiAdminMailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/preview-34': {
+      id: '/api/admin/preview-34'
+      path: '/api/admin/preview-34'
+      fullPath: '/api/admin/preview-34'
+      preLoaderRoute: typeof ApiAdminPreview34RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/rerender': {
@@ -628,6 +648,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalDealerRoute: PortalDealerRoute,
   ApiAdminCrawlRoute: ApiAdminCrawlRoute,
   ApiAdminMailRoute: ApiAdminMailRoute,
+  ApiAdminPreview34Route: ApiAdminPreview34Route,
   ApiAdminRerenderRoute: ApiAdminRerenderRoute,
   ApiAdminThumbsRoute: ApiAdminThumbsRoute,
   ApiAdminTilePicksRoute: ApiAdminTilePicksRoute,

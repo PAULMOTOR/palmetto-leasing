@@ -215,6 +215,24 @@ test("QC pass label cannot sit beside a pixel failure reason", () => {
   assert.match(panel, /Last render failed/);
 });
 
+test("three-quarter preview stays off the live tile and the shopper grid", () => {
+  const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../src/routes/api/admin/preview-34.ts", import.meta.url), "utf8");
+  const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
+  const thumb = readFileSync(new URL("../src/routes/api/thumb.$id.ts", import.meta.url), "utf8");
+  const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
+  assert.match(panel, /Try 3\/4 view/);
+  assert.match(panel, /Clear preview/);
+  assert.match(api, /preview34/);
+  assert.match(api, /liveTileUnchanged/);
+  assert.doesNotMatch(api, /thumbnail_url = /);
+  assert.doesNotMatch(queries, /preview34/);
+  assert.doesNotMatch(thumb, /preview34/);
+  assert.match(qa, /noseLowerLeft/);
+  assert.match(qa, /elevatedThreeQuarter/);
+  assert.match(qa, /fasciaReadable/);
+});
+
 test("identify logs name the vehicle and a cached hit restores scores", () => {
   const src = readFileSync(new URL("../src/lib/imagine/ensure-picks.ts", import.meta.url), "utf8");
   const fetchSrc = readFileSync(new URL("../src/lib/imagine/listing-photo-fetch.ts", import.meta.url), "utf8");

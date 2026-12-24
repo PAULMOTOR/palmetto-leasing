@@ -29,6 +29,10 @@ test("prompt rev is 21 with hero-shot roles and studio light", () => {
   assert.match(promptSrc, /REAR 3\/4/);
   assert.match(promptSrc, /NEVER invent a spoiler/);
   assert.match(promptSrc, /authority for livery/);
+  assert.match(promptSrc, /THREE_QUARTER_PROMPT_REV = "34-v1"/);
+  assert.match(promptSrc, /Nose points toward the LOWER-LEFT/);
+  assert.match(promptSrc, /30 to 35 degrees/);
+  assert.match(promptSrc, /35 to 40 degrees/);
   assert.match(promptSrc, /no fading or recolouring/);
   assert.match(promptSrc, /softbox key camera-left/);
   assert.match(promptSrc, /Clear high-gloss automotive glass/);
