@@ -99,7 +99,8 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  if (pixel.cutoff || pixel.fill >= 0.98) {
+  const segmentationUncertain = Boolean(pixel.segmentationUncertain || pixel.fill >= 0.98);
+  if ((pixel.cutoff || pixel.fill >= 0.98) && !segmentationUncertain) {
     return {
       ok: false,
       status: "fail",
@@ -252,7 +253,30 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  if (!pixel?.ok) {
+  const threeQuarterFrameOk = Boolean(
+    opts.pose === "three-quarter-v2" &&
+      pixel &&
+      !pixel.cutoff &&
+      !pixel.segmentationUncertain &&
+      pixel.backgroundUniform &&
+      pixel.minMargin >= 0.03 &&
+      pixel.fill >= 0.72 &&
+      pixel.fill <= 0.98 &&
+      Math.abs(pixel.centroidOffset.x) <= 0.06 &&
+      Math.abs(pixel.centroidOffset.y) <= 0.06,
+  );
+  if (!pixel?.ok && !pixel?.segmentationUncertain && !threeQuarterFrameOk) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: pixel ? formatPixelFailure(pixel) : "pixel-fail",
+      dataUri,
+      pixel,
+      vision,
+    };
+  }
+  if (pixel?.segmentationUncertain && !vision.ok) {
     return {
       ok: false,
       status: "fail",

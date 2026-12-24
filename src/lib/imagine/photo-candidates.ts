@@ -1,8 +1,9 @@
 /**
  * Candidate gallery for photo identification: de-duped, junk filtered, up to 24.
  * Interior and seats frames stay in the set. Vision decides the role.
+ * Identify sends medium public URLs to xAI. Downloads are a fallback only.
  */
-import { isLikelyJunk, normalizeGalleryUrls } from "../leasing/gallery.ts";
+import { bareAutoscoutUrl, isLikelyJunk, normalizeGalleryUrls } from "../leasing/gallery.ts";
 import { decodeJpegBuffer, encodeJpegDataUri, type Raster } from "./tile-pixels.ts";
 import { fetchListingImage } from "./listing-photo-fetch.ts";
 
@@ -35,12 +36,25 @@ export function candidateUrls(photos: string[], limit = 24): string[] {
     .slice(0, limit);
 }
 
-/** AutoScout full files are often 5760px and fail a small JPEG decode budget. */
-export function classifyFetchUrl(url: string): string {
-  if (/pictures\.autoscout24\.net\/listing-images\/[^/?#]+\.jpe?g$/i.test(url)) {
-    return `${url}/1280x960.jpg`;
+/** AutoScout medium files. Identify uses 800x600; the render uses 1280x960. */
+export function galleryImageUrl(url: string, size: "identify" | "render"): string {
+  if (!url || url.startsWith("data:")) return url;
+  const bare = bareAutoscoutUrl(url);
+  if (/pictures\.autoscout24\.net\/listing-images\/[^/?#]+\.jpe?g$/i.test(bare)) {
+    return size === "identify" ? `${bare}/800x600.jpg` : `${bare}/1280x960.jpg`;
   }
   return url;
+}
+
+/** AutoScout full files are often 5760px and fail a small JPEG decode budget. */
+export function classifyFetchUrl(url: string): string {
+  return galleryImageUrl(url, "render");
+}
+
+export function xaiImageFetchFailed(error: string): boolean {
+  return /download|fetch|image url|could not|unable to|failed to (load|retrieve|get)|timed? ?out|invalid.?image|unsupported image|^HTTP 400\b/i.test(
+    error,
+  );
 }
 
 export async function loadPhotoCandidates(photos: string[]): Promise<PhotoCandidate[]> {

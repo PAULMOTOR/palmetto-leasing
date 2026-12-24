@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import jpeg from "jpeg-js";
-import { candidateUrls, classifyFetchUrl, shrinkThumb } from "../src/lib/imagine/photo-candidates.ts";
+import { candidateUrls, classifyFetchUrl, galleryImageUrl, shrinkThumb } from "../src/lib/imagine/photo-candidates.ts";
 import { hardReject, pickSlots, spoilerLabel, storedPicksReusable, TILE_PICK_REV } from "../src/lib/imagine/photo-pick.ts";
 import { keepAdminSlots } from "../src/lib/imagine/ensure-picks.ts";
 import { readScores, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
@@ -94,6 +94,7 @@ test("Alberta full-size listing photos shrink instead of being sent raw", () => 
   const url =
     "https://prod.pictures.autoscout24.net/listing-images/44e25bd3-cf20-4c0f-a3dd-d6582d208086_26669513-af50-455e-be64-0aae57229b87.jpg";
   assert.equal(classifyFetchUrl(url), `${url}/1280x960.jpg`);
+  assert.equal(galleryImageUrl(url, "identify"), `${url}/800x600.jpg`);
   const src = readFileSync(new URL("../src/lib/imagine/photo-candidates.ts", import.meta.url), "utf8");
   assert.match(src, /if \(!raster\) return null/);
   assert.doesNotMatch(src, /return dataUri\.startsWith\("data:image\/"\)/);

@@ -9,6 +9,7 @@ import {
   makeTestTile,
   rearWingLikely,
   rotate180Raster,
+  decodeJpegBuffer,
   scoreTileDataUri,
   scoreTileRaster,
 } from "../src/lib/imagine/tile-pixels.ts";
@@ -195,6 +196,20 @@ test("a dark slab at the tail reads as a rear wing", () => {
     }
   }
   assert.equal(rearWingLikely(winged), true);
+});
+
+test("raw three-quarter previews segment the car instead of the studio floor", () => {
+  for (const name of ["preview-250.jpg", "preview-812.jpg", "preview-battista.jpg"]) {
+    const raster = decodeJpegBuffer(readFileSync(new URL(`./fixtures/tile-qc/${name}`, import.meta.url)));
+    assert.ok(raster, name);
+    const score = scoreTileRaster(raster);
+    assert.equal(score.cutoff, false, name);
+    assert.equal(score.segmentationUncertain, false, name);
+    assert.ok(score.fill < 0.98, `${name} fill ${score.fill}`);
+    assert.ok(score.minMargin > 0.03, `${name} margin ${score.minMargin}`);
+    assert.equal(score.backgroundUniform, true, name);
+    assert.ok(score.box && score.box.minX > 20 && score.box.maxX < raster.width - 20, name);
+  }
 });
 
 test("three-quarter v2 composites only when the background check fails", () => {

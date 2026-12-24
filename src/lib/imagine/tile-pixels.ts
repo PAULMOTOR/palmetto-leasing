@@ -28,6 +28,8 @@ export type TilePixelScore = {
   edgeLumStd: number;
   reasons: string[];
   action: "pass" | "autofix" | "regenerate";
+  /** True when the body could not be separated from the studio floor. */
+  segmentationUncertain: boolean;
 };
 
 export function decodeJpegDataUri(dataUri: string): Raster | null {
@@ -124,62 +126,101 @@ function isCarPixel(
   return chromaAt(data, i) > 14 || dist > 110 || lum < floor.lum - 95;
 }
 
+/**
+ * Separate the car from a raw studio render.
+ * The floor is a smooth vignette, and the soft shadow is treated as floor.
+ * A single corner colour cannot do that, so the background is grown from the
+ * border across small grey steps. The car is the largest region left behind.
+ */
 export function findCarBox(src: Raster): CarBox | null {
-  const floor = sampleFloor(src);
-  const { width: w, height: h, data } = src;
-  const seen = new Uint8Array(w * h);
-  let bestMask: Uint8Array | null = null;
-  let bestCount = 0;
+  const body = segmentStudioBody(src);
+  if (!body) return null;
+  return body.box;
+}
 
+function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncertain: boolean } | null {
+  const { width: w, height: h, data } = src;
+  const bg = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const step = 8;
+  const push = (x: number, y: number, from: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (bg[p]) return;
+    const i = p * 4;
+    if (chromaAt(data, i) > 20) return;
+    if (from < 0) {
+      if (lumAt(data, i) < 70) return;
+    } else {
+      const j = from * 4;
+      if (chromaAt(data, j) > 20) return;
+      const dist = Math.hypot(data[i]! - data[j]!, data[i + 1]! - data[j + 1]!, data[i + 2]! - data[j + 2]!);
+      if (dist > step) return;
+    }
+    bg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0, -1);
+    push(x, h - 1, -1);
+  }
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const start = y * w + x;
-      if (seen[start] || !isCarPixel(data, start * 4, floor)) continue;
-      let count = 0;
-      const stack = [start];
-      const blob: number[] = [];
-      seen[start] = 1;
-      while (stack.length) {
-        const p = stack.pop()!;
-        blob.push(p);
-        const cx = p % w;
-        const cy = (p - cx) / w;
-        count += 1;
-        const next = [p + 1, p - 1, p + w, p - w];
-        for (const q of next) {
-          if (q < 0 || q >= w * h || seen[q]) continue;
-          const qx = q % w;
-          const qy = (q - qx) / w;
-          if (Math.abs(qx - cx) + Math.abs(qy - cy) !== 1) continue;
-          if (!isCarPixel(data, q * 4, floor)) continue;
-          seen[q] = 1;
-          stack.push(q);
-        }
-      }
-      // Ignore specks and a detached edge band. The car is the large blob.
-      if (count > bestCount && count > w * h * 0.01) {
-        bestCount = count;
-        bestMask = new Uint8Array(w * h);
-        for (const p of blob) bestMask[p] = 1;
+    push(0, y, -1);
+    push(w - 1, y, -1);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y, p);
+    push(x - 1, y, p);
+    push(x, y + 1, p);
+    push(x, y - 1, p);
+  }
+
+  const seen = new Uint8Array(w * h);
+  let best: number[] | null = null;
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || bg[start]) continue;
+    const blob: number[] = [];
+    const walk = [start];
+    seen[start] = 1;
+    while (walk.length) {
+      const p = walk.pop()!;
+      blob.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      const next = [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ] as const;
+      for (const [xx, yy] of next) {
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const q = yy * w + xx;
+        if (seen[q] || bg[q]) continue;
+        seen[q] = 1;
+        walk.push(q);
       }
     }
+    if (blob.length > (best?.length || 0) && blob.length > w * h * 0.01) best = blob;
   }
-  if (!bestMask) return null;
-  // White and silver panels sit close to the studio floor. Close the outline
-  // so those panels are measured, and leave the grey contact shadow out.
-  const grown = measureBody(src, floor);
+  if (!best) return null;
+
+  const mask = new Uint8Array(w * h);
+  for (const p of best) mask[p] = 1;
   let minX = w;
   let minY = h;
   let maxX = -1;
   let maxY = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      if (!grown[y * w + x]) continue;
-      // Ignore a one-pixel speck so JPEG noise does not set the margin.
+      if (!mask[y * w + x]) continue;
       let support = 0;
       for (let dx = -2; dx <= 2; dx++) {
         const xx = x + dx;
-        if (xx >= 0 && xx < w && grown[y * w + xx]) support += 1;
+        if (xx >= 0 && xx < w && mask[y * w + xx]) support += 1;
       }
       if (support < 3) continue;
       if (x < minX) minX = x;
@@ -188,31 +229,62 @@ export function findCarBox(src: Raster): CarBox | null {
       if (y > maxY) maxY = y;
     }
   }
-  if (maxX < minX || maxY < minY) return null;
-  // Drop isolated JPEG noise on the border so a clean tile is not called cut off.
-  const inset = TILE_QC.cutoffPx + 1;
-  if (minX <= TILE_QC.cutoffPx || minY <= TILE_QC.cutoffPx || maxX >= w - 1 - TILE_QC.cutoffPx || maxY >= h - 1 - TILE_QC.cutoffPx) {
-    let edgeHits = 0;
-    const hit = (x: number, y: number) => {
-      if (isCarPixel(data, (y * w + x) * 4, floor)) edgeHits += 1;
-    };
-    for (let x = 0; x < w; x += 2) {
-      hit(x, 0);
-      hit(x, h - 1);
-    }
-    for (let y = 0; y < h; y += 2) {
-      hit(0, y);
-      hit(w - 1, y);
-    }
-    if (edgeHits < 8) {
-      minX = Math.max(minX, inset);
-      minY = Math.max(minY, inset);
-      maxX = Math.min(maxX, w - 1 - inset);
-      maxY = Math.min(maxY, h - 1 - inset);
+  if (maxX <= minX || maxY <= minY) return null;
+  const side = Math.min(w, h);
+  const fill = Math.max(maxX - minX + 1, maxY - minY + 1) / side;
+  return {
+    box: { minX, minY, maxX, maxY },
+    mask,
+    uncertain: fill >= 0.98,
+  };
+}
+
+/** Long-axis length of the body mask, as a fraction of the square. */
+function longAxisFill(mask: Uint8Array, w: number, h: number, box: CarBox): number {
+  let n = 0;
+  let sx = 0;
+  let sy = 0;
+  for (let y = box.minY; y <= box.maxY; y++) {
+    for (let x = box.minX; x <= box.maxX; x++) {
+      if (!mask[y * w + x]) continue;
+      n += 1;
+      sx += x;
+      sy += y;
     }
   }
-  if (maxX <= minX || maxY <= minY) return null;
-  return { minX, minY, maxX, maxY };
+  if (n < 20) return Math.max(box.maxX - box.minX + 1, box.maxY - box.minY + 1) / Math.min(w, h);
+  const cx = sx / n;
+  const cy = sy / n;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (let y = box.minY; y <= box.maxY; y++) {
+    for (let x = box.minX; x <= box.maxX; x++) {
+      if (!mask[y * w + x]) continue;
+      const dx = x - cx;
+      const dy = y - cy;
+      xx += dx * dx;
+      yy += dy * dy;
+      xy += dx * dy;
+    }
+  }
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
+  const deg = Math.abs((angle * 180) / Math.PI) % 90;
+  const axisAligned = deg < 18 || deg > 72;
+  if (axisAligned) return Math.max(box.maxX - box.minX + 1, box.maxY - box.minY + 1) / Math.min(w, h);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let minP = Infinity;
+  let maxP = -Infinity;
+  for (let y = box.minY; y <= box.maxY; y++) {
+    for (let x = box.minX; x <= box.maxX; x++) {
+      if (!mask[y * w + x]) continue;
+      const p = (x - cx) * ux + (y - cy) * uy;
+      if (p < minP) minP = p;
+      if (p > maxP) maxP = p;
+    }
+  }
+  return (maxP - minP) / Math.min(w, h);
 }
 
 function measureBody(
@@ -316,39 +388,48 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
   const variance = samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length;
   const std = Math.sqrt(variance);
-  const edgeMean = (pick: (x: number, y: number) => boolean) => {
-    let sum = 0;
-    let n = 0;
+  const edgeStats = (pick: (x: number, y: number) => boolean) => {
+    const vals: number[] = [];
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
         if (!pick(x, y)) continue;
-        sum += lumAt(data, (y * w + x) * 4);
-        n += 1;
+        vals.push(lumAt(data, (y * w + x) * 4));
       }
     }
-    return n ? sum / n : floorLum;
+    if (!vals.length) return { mean: floorLum, std: 0 };
+    const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const v = vals.reduce((a, b) => a + (b - m) ** 2, 0) / vals.length;
+    return { mean: m, std: Math.sqrt(v) };
   };
-  const top = edgeMean((_x, y) => y < band);
-  const bottom = edgeMean((_x, y) => y >= h - band);
-  const left = edgeMean((x, _y) => x < band);
-  const right = edgeMean((x, _y) => x >= w - band);
+  const top = edgeStats((_x, y) => y < band);
+  const bottom = edgeStats((_x, y) => y >= h - band);
+  const left = edgeStats((x, _y) => x < band);
+  const right = edgeStats((x, _y) => x >= w - band);
+  const edges = [top, bottom, left, right];
+  const edgeMedian = edges.map((e) => e.mean).sort((a, b) => a - b)[1]!;
+  // A grey letterbox is a flat strip. The studio vignette is a smooth falloff.
+  const hardBand = edges.some((edge) => Math.abs(edge.mean - edgeMedian) > 28 && edge.std < 6);
   const pair =
-    Math.abs(top - bottom) > TILE_QC.maxEdgePairDelta ||
-    Math.abs(left - right) > TILE_QC.maxEdgePairDelta;
-  const uniform =
+    Math.abs(top.mean - bottom.mean) > TILE_QC.maxEdgePairDelta ||
+    Math.abs(left.mean - right.mean) > TILE_QC.maxEdgePairDelta;
+  const classic =
     !pair &&
     std <= TILE_QC.maxEdgeLumStd &&
     Math.abs(mean - floorLum) <= TILE_QC.maxEdgeLumDelta;
-  return { uniform, std };
+  // Raw Imagine floors vignette hard enough that edge std lands around 28–41.
+  // That falloff is the intended studio floor, not a frame.
+  const smoothVignette = !hardBand && std <= 48;
+  return { uniform: classic || smoothVignette, std };
 }
 
 export function scoreTileRaster(src: Raster): TilePixelScore {
   const side = Math.min(src.width, src.height);
   const floor = sampleFloor(src);
-  const box = findCarBox(src);
+  const body = segmentStudioBody(src);
+  const box = body?.box ?? null;
   const edge = edgeUniformity(src, floor.lum);
   const reasons: string[] = [];
-  if (!box) {
+  if (!box || !body) {
     return {
       ok: false,
       width: src.width,
@@ -363,6 +444,7 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
       edgeLumStd: edge.std,
       reasons: ["no-car"],
       action: "regenerate",
+      segmentationUncertain: true,
     };
   }
 
@@ -374,11 +456,20 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
   };
   const minMarginPx = Math.min(margins.left, margins.top, margins.right, margins.bottom);
   const minMargin = minMarginPx / side;
-  const bw = box.maxX - box.minX + 1;
-  const bh = box.maxY - box.minY + 1;
-  const fill = Math.max(bw, bh) / side;
-  const cx = (box.minX + box.maxX) / 2;
-  const cy = (box.minY + box.maxY) / 2;
+  const fill = longAxisFill(body.mask, src.width, src.height, box);
+  let sx = 0;
+  let sy = 0;
+  let bodyN = 0;
+  for (let y = box.minY; y <= box.maxY; y++) {
+    for (let x = box.minX; x <= box.maxX; x++) {
+      if (!body.mask[y * src.width + x]) continue;
+      sx += x;
+      sy += y;
+      bodyN += 1;
+    }
+  }
+  const cx = bodyN ? sx / bodyN : (box.minX + box.maxX) / 2;
+  const cy = bodyN ? sy / bodyN : (box.minY + box.maxY) / 2;
   const centroidOffset = {
     x: (cx - src.width / 2) / src.width,
     y: (cy - src.height / 2) / src.height,
@@ -430,6 +521,7 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
     edgeLumStd: edge.std,
     reasons,
     action,
+    segmentationUncertain: body.uncertain,
   };
 }
 
