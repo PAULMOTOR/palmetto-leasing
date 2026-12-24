@@ -43,7 +43,7 @@ export function isUsdPricedListing(listing: AdSafeListing): boolean {
 }
 
 export function isAdSafeExcluded(listing: AdSafeListing): boolean {
-  return isUnspecifiedListing(listing) || isUsdPricedListing(listing);
+  return isUnspecifiedListing(listing);
 }
 
 export function filterAdSafeListings<T extends AdSafeListing>(listings: T[], adSafe: boolean): T[] {

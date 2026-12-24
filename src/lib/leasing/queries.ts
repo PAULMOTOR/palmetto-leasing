@@ -16,6 +16,7 @@ import { inventoryTileHandoffUrl, publicTileUrl, slimPhotoUrls } from "@/lib/lea
 import { ensureSeededInventory, runInventoryCrawl } from "@/lib/crawler/run";
 import { getSql, dbSource } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
+import { applyUsdCadPrices, isoDate } from "@/lib/leasing/usd-cad";
 import type { Vehicle, VehicleCard } from "./types";
 import { parsePhotos, parseSpecs } from "./types";
 import { buildVehicleGalleryPool, listingPhotosInDealerOrder } from "./gallery";
@@ -59,6 +60,9 @@ async function toCard(
     gallery_allowed: galleryAllowed,
     thumbnail_url: publicTileUrl(row.id, thumb, row.tile_rev),
     price_cents: Number(row.price_cents),
+    price_usd_cents: row.price_usd_cents == null ? null : Number(row.price_usd_cents),
+    fx_rate: row.fx_rate == null ? null : Number(row.fx_rate),
+    fx_date: isoDate(row.fx_date as string | Date | null | undefined) || null,
     mileage: Number(row.mileage),
     year: Number(row.year),
     is_premium: Boolean(row.is_premium),
@@ -151,6 +155,7 @@ export const listVehicles = createServerFn({ method: "GET" })
       await ensureSeededInventory();
       await ensurePortalSchema();
       const sql = await getSql();
+      await applyUsdCadPrices(sql);
       return await loadInventoryPage(sql, input, quoteSettings, (row) => toCard(row, quoteSettings));
     } catch (err) {
       console.warn("[listVehicles] DB unavailable, static catalog:", err);
@@ -163,7 +168,9 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       await ensureSeededInventory();
+      await ensurePortalSchema();
       const sql = await getSql();
+      await applyUsdCadPrices(sql);
       const rows = await sql<
         Vehicle & {
           dealer_name: string;
@@ -205,6 +212,7 @@ export const getAdSafeVehicleGate = createServerFn({ method: "GET" })
 export async function loadShopperVehicleSlugs(): Promise<string[]> {
   try {
     const sql = await getSql();
+    await applyUsdCadPrices(sql);
     const rows = await sql<
       Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
     >`
@@ -276,6 +284,7 @@ export const getInventoryStats = createServerFn({ method: "GET" }).handler(async
   try {
     await ensureSeededInventory();
     const sql = await getSql();
+    await applyUsdCadPrices(sql);
     const shopperRows = await sql<
       Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
     >`
@@ -529,6 +538,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
     try {
       await ensurePortalSchema();
       const sql = await getSql();
+      await applyUsdCadPrices(sql);
       const rows = await sql<
         Vehicle & {
           dealer_name: string;

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSql } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { sweepDeadListings } from "@/lib/crawler/dead-listings";
+import { applyUsdCadPrices } from "@/lib/leasing/usd-cad";
 import { sweepNewTileQc } from "@/lib/imagine/tile-qc-sweep";
 import { processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
 
@@ -22,10 +23,11 @@ async function handle(request: Request) {
   try {
     await ensurePortalSchema();
     const sql = await getSql();
+    const fx = await applyUsdCadPrices(sql);
     const result = await sweepDeadListings(sql, { limit: 200, concurrency: 8 });
     const tileQc = await sweepNewTileQc({ limit: 4 });
     const liveRerender = await processLiveRerenderBatch();
-    return Response.json({ ok: true, ...result, tileQc, liveRerender });
+    return Response.json({ ok: true, ...result, tileQc, liveRerender, fx });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ ok: false, error: message }, { status: 500 });

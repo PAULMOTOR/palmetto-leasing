@@ -21,6 +21,8 @@ import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
 import { bareAutoscoutUrl, selectImagineRefs, imageIdentityKey } from "@/lib/leasing/gallery";
 import { mergeLiveGallery } from "@/lib/leasing/fetch-listing-gallery";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
+import { applyUsdCadPrices } from "@/lib/leasing/usd-cad";
+import { isUsdPricedListing } from "@/lib/leasing/ad-safe";
 import { sweepDeadListings } from "./dead-listings";
 import { mergeListingSpecs, pickImagineBatch } from "@/lib/imagine/queue";
 import { imagineMaxPerCrawl } from "@/lib/imagine/tile-queue-rank";
@@ -527,6 +529,13 @@ async function runInventoryCrawlInner(opts?: {
       notes.push(`Dead listing URLs (404/sold): removed ${dead.removed}/${dead.checked}`);
     }
 
+    const fx = await applyUsdCadPrices(sql);
+    if (fx.converted) {
+      notes.push(
+        `Converted ${fx.converted} USD listing(s) at Bank of Canada ${fx.rate?.rate ?? "n/a"} (${fx.rate?.date ?? "n/a"})`,
+      );
+    }
+
     // Second pass purge in case anything remains
     await purgeRetiredDealers(sql, notes);
 
@@ -592,6 +601,16 @@ async function upsertVehicle(
   const listingUrl = item.listing_path.startsWith("http")
     ? item.listing_path
     : dealerListingUrl(item.dealership_id, item.listing_path);
+  const usdPriced = isUsdPricedListing({
+    year: item.year,
+    make: item.make,
+    model: item.model,
+    trim: item.trim,
+    slug,
+    description: item.description,
+    dealer_listing_url: listingUrl,
+  });
+  const priceUsdCents = usdPriced ? item.price_cents : null;
   const photos = (item.photos.length ? item.photos : [item.thumbnail].filter(Boolean)).map(
     (u) => bareAutoscoutUrl(u),
   );
@@ -659,14 +678,14 @@ async function upsertVehicle(
     insert into vehicles (
       id, dealership_id, external_id, slug, year, make, model, trim,
       body_style, exterior_color, interior_color, mileage, price_cents,
-      currency, vin, stock_number, description, specs_json, thumbnail_url,
+      currency, price_usd_cents, vin, stock_number, description, specs_json, thumbnail_url,
       photo_urls, dealer_listing_url, status, is_premium, thumbnail_source,
       first_seen_at, last_seen_at, updated_at
     ) values (
       ${id}, ${item.dealership_id}, ${item.external_id}, ${slug},
       ${item.year}, ${item.make}, ${item.model}, ${item.trim},
       ${item.body_style}, ${item.exterior_color}, ${item.interior_color},
-      ${item.mileage}, ${item.price_cents}, 'CAD', ${item.vin},
+      ${item.mileage}, ${item.price_cents}, 'CAD', ${priceUsdCents}, ${item.vin},
       ${item.stock_number}, ${item.description}, ${specsJson}, ${keepThumb},
       ${photosJson}, ${listingUrl}, 'active', ${isPremium}, ${thumbSource},
       now(), now(), now()
@@ -681,6 +700,7 @@ async function upsertVehicle(
       interior_color = case when excluded.interior_color <> '' then excluded.interior_color else vehicles.interior_color end,
       mileage = excluded.mileage,
       price_cents = excluded.price_cents,
+      price_usd_cents = excluded.price_usd_cents,
       vin = excluded.vin,
       stock_number = excluded.stock_number,
       description = excluded.description,

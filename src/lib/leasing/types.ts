@@ -37,6 +37,9 @@ export type Vehicle = {
   mileage: number;
   price_cents: number;
   currency: string;
+  price_usd_cents?: number | null;
+  fx_rate?: number | null;
+  fx_date?: string | null;
   vin: string | null;
   stock_number: string | null;
   description: string;
