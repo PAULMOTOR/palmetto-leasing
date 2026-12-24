@@ -94,5 +94,8 @@ test("QA failures are logged without secrets and pending tiles stay on the grid"
   assert.doesNotMatch(qa, /console\.(error|log)\([^\)]*apiKey/);
   assert.match(qc, /status: decision.status === "pending"/);
   assert.match(qc, /qa-pending/);
+  assert.match(qc, /visionFailureReason/);
+  assert.match(qc, /A vision pass cannot skip this/);
+  assert.doesNotMatch(qc, /reason: vision.reason \|\| "vision-fail"/);
   assert.match(sweep, /tileQc === "pending"/);
 });

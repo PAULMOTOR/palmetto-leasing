@@ -25,8 +25,8 @@ Live F430 tile measurements used for calibration (1024×1024):
 ## Scale and centre
 
 - Every car uses the same footprint. Tiles do not show true relative size.
-- Long-axis bounding-box fill targets `0.91`, matching the F430.
-- An even negative-space buffer on every edge. Minimum margin `0.035` of the side.
+- Long-axis bounding-box fill targets `0.86`, so the long-axis buffer stays even. The raw F430 tile measured `0.913`, which left tall cars too close to the top and bottom.
+- An even negative-space buffer on every edge. Minimum margin `0.06` of the side.
 - Centred horizontally and vertically. Centroid offset at most `0.025` of the side.
 - A car that touches or crosses an edge is cut off and must be regenerated. Cropping cannot restore missing bodywork.
 
@@ -39,7 +39,7 @@ Live F430 tile measurements used for calibration (1024×1024):
 ## Quality control
 
 1. Deterministic pixel checks measure bounding box, centroid, fill, margins, and edge uniformity. No model call.
-2. If the full car is in frame, auto-fix re-centres, re-scales to the target footprint, and normalizes the floor.
-3. One small vision check per **new** tile only: which end is the nose, and whether the camera is the slight-front standard. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render.
+2. Every new tile is re-centred, re-scaled to the target footprint, and edge-cleaned. A vision pass cannot skip that step. Pixel checks run again after the fix.
+3. One small vision check per **new** tile only: which end is the nose, whether the camera is the slight-front standard, and whether a rear wing is visible. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render. If the tile shows a wing and a scorable rear source photo shows none, the tile fails with `invented rear wing`. A rear photo that is not a studio overhead is inconclusive and does not fail the tile by itself.
 4. A tile that fails QC stays off the shopper grid, the same way non-studio cars stay hidden today.
 5. Existing production tiles are not bulk re-rendered. Dry-run scoring is read-only.

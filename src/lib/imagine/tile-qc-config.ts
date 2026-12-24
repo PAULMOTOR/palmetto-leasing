@@ -6,20 +6,25 @@
  * One config file — spec prose lives in docs/brand/tile-image-spec.md.
  */
 export const TILE_QC = {
-  /** Long-axis bbox fill. F430 measured 0.913. */
-  targetFill: 0.91,
+  /**
+   * Long-axis bbox fill. F430 measured 0.913, but that left the 812 wing
+   * about 4% from the top. 0.86 keeps an even buffer on the long axis.
+   */
+  targetFill: 0.86,
   /** Pass band around targetFill. */
-  fillTolerance: 0.06,
+  fillTolerance: 0.04,
   /** Minimum margin on every edge, as a fraction of the short side. */
-  minMargin: 0.035,
+  minMargin: 0.06,
   /** Car pixels this close to an edge count as cut off. */
   cutoffPx: 2,
   /** Max centroid offset from geometric centre, fraction of the side. */
   maxCentroidOffset: 0.025,
   /** Edge-band luminance std-dev above this is a visible frame or grey band. */
-  maxEdgeLumStd: 10,
+  maxEdgeLumStd: 9,
   /** Edge-band mean luminance delta vs corner floor that counts as a band. */
-  maxEdgeLumDelta: 16,
+  maxEdgeLumDelta: 10,
+  /** One edge darker or lighter than the opposite edge by this much is a band. */
+  maxEdgePairDelta: 8,
   /** Output square after auto-fix. */
   outputSide: 1024,
   /** Sweep processes at most this many new/changed tiles per cron tick. */

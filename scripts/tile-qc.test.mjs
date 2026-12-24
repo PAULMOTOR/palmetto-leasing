@@ -7,6 +7,7 @@ import {
   autoFixRaster,
   encodeJpegDataUri,
   makeTestTile,
+  rearWingLikely,
   rotate180Raster,
   scoreTileDataUri,
   scoreTileRaster,
@@ -39,7 +40,7 @@ test("car touching an edge is cut off and must regenerate", () => {
   const score = scoreTileRaster(tile);
   assert.equal(score.cutoff, true);
   assert.equal(score.action, "regenerate");
-  assert.ok(score.reasons.includes("cutoff"));
+  assert.ok(score.reasons.some((r) => r.startsWith("cut off")));
   assert.equal(autoFixRaster(tile), null);
 });
 
@@ -73,7 +74,7 @@ test("grey band at the edge fails background uniformity", () => {
   });
   const score = scoreTileRaster(tile);
   assert.equal(score.backgroundUniform, false);
-  assert.ok(score.reasons.includes("background"));
+  assert.ok(score.reasons.some((r) => r.startsWith("background")));
 });
 
 test("180 rotation swaps nose and tail without changing fill", () => {
@@ -114,6 +115,86 @@ test("jpeg round-trip keeps a passing score", () => {
   const score = scoreTileDataUri(uri);
   assert.ok(score);
   assert.equal(score.cutoff, false);
+});
+
+test("off-centre grey car with a right and bottom band is recentred and cleaned", () => {
+  const side = 200;
+  const tile = makeTestTile({
+    side,
+    floor: [210, 210, 210],
+    car: [120, 120, 120],
+    box: { minX: 28, minY: 24, maxX: 118, maxY: 168 },
+  });
+  for (let y = 0; y < side; y++) {
+    for (let x = side - 10; x < side; x++) {
+      const i = (y * side + x) * 4;
+      tile.data[i] = 188;
+      tile.data[i + 1] = 188;
+      tile.data[i + 2] = 188;
+    }
+  }
+  for (let y = side - 10; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      tile.data[i] = 188;
+      tile.data[i + 1] = 188;
+      tile.data[i + 2] = 188;
+    }
+  }
+  const before = scoreTileRaster(tile);
+  assert.notEqual(before.action, "pass");
+  const fixed = autoFixRaster(tile);
+  assert.ok(fixed);
+  const after = scoreTileRaster(fixed);
+  assert.equal(after.ok, true);
+  assert.ok(Math.abs(after.centroidOffset.x) <= TILE_QC.maxCentroidOffset);
+  assert.ok(after.minMargin >= TILE_QC.minMargin);
+  assert.equal(after.backgroundUniform, true);
+});
+
+test("a tight top margin is scaled back to the even buffer", () => {
+  const side = 200;
+  const tile = makeTestTile({
+    side,
+    box: { minX: 60, minY: 4, maxX: 140, maxY: 188 },
+  });
+  const before = scoreTileRaster(tile);
+  assert.ok(before.minMargin < TILE_QC.minMargin);
+  const fixed = autoFixRaster(tile);
+  assert.ok(fixed);
+  const after = scoreTileRaster(fixed);
+  assert.ok(after.minMargin >= TILE_QC.minMargin);
+  assert.ok(after.margins.top / side >= TILE_QC.minMargin);
+  assert.ok(after.margins.bottom / side >= TILE_QC.minMargin);
+});
+
+test("a dark slab at the tail reads as a rear wing", () => {
+  const side = 200;
+  const long = Math.round(TILE_QC.targetFill * side);
+  const short = Math.round(long * 0.62);
+  const minX = Math.round((side - short) / 2);
+  const minY = Math.round((side - long) / 2);
+  const plain = makeTestTile({
+    side,
+    car: [220, 180, 40],
+    box: { minX, minY, maxX: minX + short - 1, maxY: minY + long - 1 },
+  });
+  assert.equal(rearWingLikely(plain), false);
+  const winged = makeTestTile({
+    side,
+    car: [220, 180, 40],
+    box: { minX, minY, maxX: minX + short - 1, maxY: minY + long - 1 },
+  });
+  const wingBottom = minY + Math.round(long * 0.08);
+  for (let y = minY; y <= wingBottom; y++) {
+    for (let x = minX; x <= minX + short - 1; x++) {
+      const i = (y * side + x) * 4;
+      winged.data[i] = 28;
+      winged.data[i + 1] = 28;
+      winged.data[i + 2] = 28;
+    }
+  }
+  assert.equal(rearWingLikely(winged), true);
 });
 
 test("failed QC hides a tile from the shopper grid", () => {
