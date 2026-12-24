@@ -3,8 +3,8 @@
  * inferred (text-to-image / AutoTrader stock placeholder). Only inferred
  * tiles may be replaced automatically when real dealer photography appears.
  */
-import { imageIdentityKey, listingPhotosInDealerOrder, isInteriorPhoto } from "@/lib/leasing/gallery";
-import { parseSpecs, type VehicleSpecs } from "@/lib/leasing/types";
+import { imageIdentityKey, listingPhotosInDealerOrder, isInteriorPhoto } from "../leasing/gallery.ts";
+import { parseSpecs, type VehicleSpecs } from "../leasing/types.ts";
 
 export type ThumbSource = "photographed" | "inferred" | "dealer";
 

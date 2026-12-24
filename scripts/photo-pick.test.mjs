@@ -45,6 +45,22 @@ test("two good shots of the same angle auto-accept the better one", () => {
   assert.equal(bandFor(0.5, 90, 0.2), "missing");
 });
 
+test("the highest rear three-quarter is preferred as the rear reference", () => {
+  const picks = pickSlots(
+    [
+      { url: "https://cdn.example/front.jpg", bytes: 80_000, index: 0 },
+      { url: "https://cdn.example/rear-low.jpg", bytes: 120_000, index: 1 },
+      { url: "https://cdn.example/rear-high.jpg", bytes: 70_000, index: 2 },
+    ],
+    [
+      photo(0, "front_3_4", 0.98),
+      photo(1, "rear_3_4", 0.99, { roofView: "low" }),
+      photo(2, "rear_3_4", 0.9, { roofView: "high" }),
+    ],
+  );
+  assert.equal(picks.rear?.url, "https://cdn.example/rear-high.jpg");
+});
+
 test("near-identical rear shots do not block rendering", () => {
   const picks = pickSlots(
     [

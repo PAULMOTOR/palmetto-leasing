@@ -8,7 +8,7 @@ import jpeg from "jpeg-js";
 import { candidateUrls, classifyFetchUrl, galleryImageUrl, shrinkThumb } from "../src/lib/imagine/photo-candidates.ts";
 import { hardReject, pickSlots, spoilerLabel, storedPicksReusable, TILE_PICK_REV } from "../src/lib/imagine/photo-pick.ts";
 import { keepAdminSlots } from "../src/lib/imagine/ensure-picks.ts";
-import { readScores, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
+import { readScores, readTopSurface, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
 import { compositeStudioTile, matteCar } from "../src/lib/imagine/tile-matte.ts";
 import { lightingReferencePath, renderStudioTemplate, STUDIO_FLOOR } from "../src/lib/imagine/studio-template.ts";
 import { decodeJpegBuffer, findCarBox, scoreTileRaster } from "../src/lib/imagine/tile-pixels.ts";
@@ -66,6 +66,72 @@ test("a weak or missing front still occupies the slot", () => {
   assert.equal(picks.front?.band, "missing");
   assert.equal(picks.rear?.band, "missing");
   assert.match(picks.needs || "", /Needs Front 3\/4 and Rear 3\/4/);
+});
+
+test("identify stores top-surface facts from the same vision JSON", () => {
+  const facts = readTopSurface({
+    topSurface: {
+      facts: "solid Giallo, black hood blade only, no roof or rear stripes, louvred rear deck, no rear window",
+      stripes: "none",
+      stripeColour: "",
+      rearDeck: "louvres",
+      variant: "812 Competizione",
+    },
+  });
+  assert.equal(facts.stripes, "none");
+  assert.equal(facts.rearDeck, "louvres");
+  assert.match(facts.facts, /louvred rear deck/);
+  assert.equal(facts.variant, "812 Competizione");
+});
+
+test("an unexplained vision ok:false passes when every structured flag passes", async () => {
+  const { reasonNamesConcreteDefect, threeQuarterVerdictFromFlags } = await import("../src/lib/imagine/tile-qa-parse.ts");
+  assert.equal(reasonNamesConcreteDefect("Elevated three-quarter, fascia and wheels visible, stripes match the photos."), false);
+  assert.equal(reasonNamesConcreteDefect("photo mismatch: roof stripes missing"), true);
+  const passing = {
+    ok: false,
+    noseLowerLeft: true,
+    elevatedThreeQuarter: true,
+    sideVisible: true,
+    wheelsVisible: true,
+    fasciaReadable: true,
+    wrongBody: false,
+    inverted: false,
+    horizonLine: false,
+    jaggedHalo: false,
+    photoMismatch: false,
+    reason: "Elevated three-quarter with the left flank, fascia, and wheels visible. Stripes match the dealer photos.",
+  };
+  assert.equal(threeQuarterVerdictFromFlags(passing), true);
+  assert.equal(threeQuarterVerdictFromFlags({ ...passing, photoMismatch: true, reason: "photo mismatch" }), false);
+  const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
+  assert.match(qa, /unexplained ok:false/);
+  assert.match(qa, /threeQuarterVerdictFromFlags/);
+  assert.doesNotMatch(qa, /parsed\.ok !== false &&\s*noseLowerLeft/);
+});
+
+test("vision QA treats Ford GT stripe facts as agreement, not a mismatch", () => {
+  const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
+  assert.match(qa, /Stored facts say stripes: yes/);
+  assert.match(qa, /Do not set photoMismatch because the stripes exist/);
+  assert.match(qa, /black and white|stripeColour/);
+  const facts = {
+    facts: "black and white stripes with an orange centre line over the roof, hood and rear deck",
+    stripes: "yes",
+    stripeColour: "black, white, orange centre",
+    rearDeck: "unclear",
+    variant: "Ford GT",
+  };
+  assert.equal(facts.stripes, "yes");
+  assert.match(facts.facts, /orange centre line/);
+});
+
+test("the Imagine prompt treats photo facts as hard constraints", () => {
+  const prompt = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
+  assert.match(prompt, /no stripes on roof or rear deck/);
+  assert.match(prompt, /no rear window, body-colour louvred rear deck/);
+  assert.match(prompt, /override the listing title/);
+  assert.match(prompt, /photos override the listing title/);
 });
 
 test("a lip reading is not a raised wing", () => {
@@ -174,7 +240,7 @@ test("Renders cards use one Render action and keep Re-pick photos inside Photos"
   assert.doesNotMatch(panel, /Re-identify photos/);
   assert.doesNotMatch(panel, /Identify page/);
   assert.doesNotMatch(panel, />\s*Re-render\s*</);
-  assert.match(panel, /Re-render all live tiles/);
+  assert.match(panel, /Render studio and dealer-photo cars/);
   assert.match(gen, /ensureTilePicks/);
   assert.match(api, /force: true/);
 });
@@ -294,7 +360,11 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.doesNotMatch(panel, /Use this tile/);
   assert.doesNotMatch(panel, /3\/4 preview/);
   assert.match(panel, /Revert to previous tile/);
-  assert.match(panel, /Re-render all live tiles/);
+  assert.match(panel, /Render studio and dealer-photo cars/);
+  assert.match(panel, /dealer photo/);
+  assert.match(panel, /every 5 minutes/);
+  assert.match(panel, /useState<number \| null>\(null\)/);
+  assert.doesNotMatch(panel, /useState\(40\)/);
   assert.match(panel, /Pause/);
   assert.match(panel, /Resume/);
   assert.match(api, /previousTileJson/);
@@ -304,15 +374,47 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /elevatedThreeQuarter/);
   assert.match(qa, /fasciaReadable/);
   assert.match(qa, /three-quarter v2/);
+  assert.match(qa, /horizonLine/);
+  assert.match(qa, /jaggedHalo/);
+  assert.match(qa, /infinity cove/);
   assert.match(qa, /38 degrees toward the car's left side/);
+  assert.match(qa, /35 to 45 degrees/);
+  assert.match(qa, /not a pure top-down and not an overhead/);
   assert.match(qa, /Competizione-style aero lip/);
+  assert.match(qa, /photoMismatch/);
+  assert.match(qa, /stored top-surface facts are authoritative/);
+  assert.match(qa, /contradicts BOTH the stored facts AND the dealer photos/);
+  assert.match(qa, /highest camera angle/);
+  assert.match(qa, /stripes: yes/);
+  assert.match(qa, /photoMismatch must stay false/);
+  assert.match(qa, /contradicts BOTH the stored facts AND the dealer photos/);
+  assert.match(qa, /Dealer front photo/);
   assert.match(gen, /pose: "three-quarter-v2"/);
   assert.match(gen, /generateOverheadThumbnail/);
   assert.match(gen, /paintThreeQuarter/);
   assert.match(live, /DEFAULT_RERENDER_BATCH = 5/);
   assert.match(live, /dailyCap/);
   assert.match(liveJob, /processLiveRerenderBatch/);
+  const renderTest = readFileSync(new URL("../scripts/tile-render-test.mjs", import.meta.url), "utf8");
+  assert.match(renderTest, /XAI_API_KEY/);
+  assert.match(renderTest, /generateVehicleThumbnail/);
+  assert.match(renderTest, /palmettoleasing.com\/vehicle/);
+  assert.match(renderTest, /ferrari-of-alberta-2022-ferrari-812-delivery-mileage-full-ppf-giallo-triplo-strato-at-44e25bd3-cf20/);
+  assert.match(renderTest, /node scripts\/tile-render-test\.mjs/);
+  assert.doesNotMatch(renderTest, /DATABASE_URL/);
+  assert.doesNotMatch(renderTest, /from "jiti"|createJiti/);
+  assert.doesNotMatch(renderTest, /writeStudioTile|update vehicles/);
+  assert.match(renderTest, /keptLiveTile/);
+  assert.doesNotMatch(renderTest, /last\.finalDataUri/);
+  assert.match(liveJob, /liveRerenderInScope/);
+  assert.match(liveJob, /acquireLiveRerenderLock/);
+  assert.match(liveJob, /batch already in flight/);
   assert.match(sweep, /processLiveRerenderBatch/);
+  const vercel = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+  const tick = readFileSync(new URL("../src/routes/api/cron/live-rerender.ts", import.meta.url), "utf8");
+  assert.match(vercel, /\/api\/cron\/live-rerender/);
+  assert.match(vercel, /\*\/5 \* \* \* \*/);
+  assert.match(tick, /processLiveRerenderBatch/);
 });
 
 test("identify logs name the vehicle and a cached hit restores scores", () => {
@@ -359,7 +461,8 @@ test("re-identify keeps an admin slot and refreshes the auto slots", () => {
 test("QC composites onto the studio and reports measured fill", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   const wing = readFileSync(new URL("../src/lib/imagine/tile-wing.ts", import.meta.url), "utf8");
-  assert.match(qc, /compositeStudioTileDataUri/);
+  assert.match(qc, /qcThreeQuarterCompositeFallback/);
+  assert.match(qc, /THREE_QUARTER_PIXEL_EDITS/);
   assert.doesNotMatch(qc, /autoFixDataUri/);
   assert.match(qc, /pixel\.fill\.toFixed\(3\)/);
   assert.match(wing, /lip, not a raised wing/);
@@ -486,6 +589,20 @@ test("a factory lip is not an invented wing when vision is fooled and pixels see
     inventedRearWing(dataUri, undefined, true, "none"),
     "invented rear wing; rear photo shows none",
   );
+});
+
+test("live re-render includes dealer-photo cars and skips a finished studio tile", () => {
+  const scope = readFileSync(new URL("../src/lib/imagine/live-rerender-scope.ts", import.meta.url), "utf8");
+  const job = readFileSync(new URL("../src/lib/imagine/live-rerender.ts", import.meta.url), "utf8");
+  assert.match(scope, /isPhotographedStudioTile\(row\)/);
+  assert.match(scope, /listingHasActualDealerPhotos/);
+  assert.match(scope, /isShopperEligible/);
+  assert.match(scope, /tileRerender === "fail"/);
+  assert.match(scope, /Needs photos|needs front/);
+  assert.match(job, /pickImagineBatch/);
+  assert.match(job, /liveRerenderNeedsPhotos/);
+  assert.match(job, /markRerenderFailed/);
+  assert.doesNotMatch(job, /isPhotographedStudioTile\(row\)\) return false/);
 });
 
 test("live re-render defaults stay small and count known calls only", () => {

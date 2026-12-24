@@ -416,6 +416,7 @@ async function runInventoryCrawlInner(opts?: {
           referencePhotoUrls: photos,
           listingPhotosArePlaceholder: false,
           storedPicks: parseSpecs(item.specs_json).tilePickJson,
+          liveTileUrl: item.thumbnail_url || undefined,
         });
         if (imag.ok && imag.url && isStudioThumbUrl(imag.url)) {
           const source = imag.source || (actual && imag.mode === "edit" ? "photographed" : "inferred");

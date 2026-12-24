@@ -9,6 +9,8 @@ export type SpoilerReading = "raised" | "lip" | "none" | "unclear" | "yes" | "no
 export type PickBand = "accept" | "weak" | "missing";
 export type PickSource = "auto" | "admin" | "confirmed";
 
+export type RoofView = "high" | "low" | "none";
+
 export type PhotoScore = {
   i: number;
   role: PhotoRole;
@@ -20,6 +22,17 @@ export type PhotoScore = {
   sharp: boolean;
   spoilerVisible: SpoilerReading;
   reject: string;
+  /** How much of the roof and rear deck the camera sees. */
+  roofView?: RoofView;
+};
+
+/** Facts read from the dealer photos. These override the listing title. */
+export type TopSurfaceFacts = {
+  facts: string;
+  stripes: "yes" | "none" | "unclear";
+  stripeColour: string;
+  rearDeck: "glass" | "louvres" | "unclear";
+  variant: string;
 };
 
 export type SlotPick = {
@@ -35,7 +48,7 @@ export type SlotPick = {
 };
 
 /** Bump when the picker or gallery fetch changes, so a Re-identify ignores older saved results. */
-export const TILE_PICK_REV = "13";
+export const TILE_PICK_REV = "14";
 
 export type TilePicks = {
   fingerprint: string;
@@ -47,6 +60,8 @@ export type TilePicks = {
   needs?: string;
   /** Per-photo vision scores. A cache hit restores these with the picks. */
   scores?: PhotoScore[];
+  /** Roof, rear-deck, and variant facts from the same identify call. */
+  topSurface?: TopSurfaceFacts;
 };
 
 export const PICK_ACCEPT_CONF = 0.8;
@@ -168,6 +183,21 @@ export function pickSlots(
   };
 }
 
+/** Gallery photo whose camera looks down the most on the roof or hood. */
+export function highestRoofPhotoIndex(scores: PhotoScore[]): number | null {
+  let best: PhotoScore | null = null;
+  for (const score of scores) {
+    if (score.reject || score.role === "junk" || score.role === "seats") continue;
+    if (!best) {
+      best = score;
+      continue;
+    }
+    const angle = roofViewRank(score.roofView) - roofViewRank(best.roofView);
+    if (angle > 0 || (angle === 0 && score.roleConfidence > best.roleConfidence)) best = score;
+  }
+  return best ? best.i : null;
+}
+
 export function bestRoleScores(scores: PhotoScore[]): {
   front: number;
   rear: number;
@@ -241,6 +271,10 @@ function choose(
     }))
     .sort((a, b) => {
       if (Boolean(a.rejected) !== Boolean(b.rejected)) return a.rejected ? 1 : -1;
+      if (role === "rear_3_4") {
+        const angle = roofViewRank(b.row.score.roofView) - roofViewRank(a.row.score.roofView);
+        if (angle) return angle;
+      }
       if (b.quality !== a.quality) return b.quality - a.quality;
       if (b.confidence !== a.confidence) return b.confidence - a.confidence;
       if (b.row.bytes !== a.row.bytes) return b.row.bytes - a.row.bytes;
@@ -311,6 +345,12 @@ function emptyScore(i: number): PhotoScore {
     spoilerVisible: "unclear",
     reject: "unscored",
   };
+}
+
+function roofViewRank(view: RoofView | undefined): number {
+  if (view === "high") return 2;
+  if (view === "low") return 1;
+  return 0;
 }
 
 function clamp01(n: number): number {

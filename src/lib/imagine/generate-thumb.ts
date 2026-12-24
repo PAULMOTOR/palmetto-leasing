@@ -11,11 +11,12 @@ import {
   type ThumbSubject,
 } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
-import { qcNewStudioTile } from "./tile-qc";
+import { qcNewStudioTile, qcThreeQuarterCompositeFallback, type TileQcVerdict } from "./tile-qc";
+import { measureCoveTone } from "./tile-pixels";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
-import { slotReadyForRender, type TilePicks } from "./photo-pick";
+import { highestRoofPhotoIndex, slotReadyForRender, type TilePicks, type TopSurfaceFacts } from "./photo-pick";
 import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
 export { OVERHEAD_PROMPT_REV, THREE_QUARTER_PROMPT_REV };
@@ -57,6 +58,10 @@ export async function generateVehicleThumbnail(opts: {
   spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   forcePicks?: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  /** Current live tile. A dark or slightly tight raw replaces it only when the raw cove is lighter or equal. */
+  liveTileUrl?: string;
+  /** Test hook. Production callers leave this unset. Does not write tiles. */
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   const key = process.env.XAI_API_KEY?.trim();
   if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
@@ -72,6 +77,7 @@ export async function generateVehicleThumbnail(opts: {
         spoiler: opts.spoiler || "unclear",
         fromUploads: true,
         vehicle: opts.vehicle,
+        onAttempt: opts.onAttempt,
       });
     }
 
@@ -103,8 +109,12 @@ export async function generateVehicleThumbnail(opts: {
           ? galleryImageUrl(picks.seats.url, "render")
           : undefined,
       spoiler: picks.spoiler || "unclear",
+      topSurface: picks.topSurface,
+      roofPhoto: roofPhotoUrl(photos, picks),
+      liveTileUrl: opts.liveTileUrl,
       fromUploads: false,
       vehicle: opts.vehicle,
+      onAttempt: opts.onAttempt,
     });
     return { ...painted, picks, tileNeeds: picks.needs || "" };
   } catch (err) {
@@ -158,10 +168,21 @@ async function paintHero(opts: {
   rear: string;
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  topSurface?: TopSurfaceFacts;
+  roofPhoto?: string;
+  liveTileUrl?: string;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   return paintThreeQuarter(opts);
+}
+
+function roofPhotoUrl(photos: string[], picks: TilePicks): string | undefined {
+  const index = highestRoofPhotoIndex(picks.scores || []);
+  if (index == null) return undefined;
+  const url = photos[index];
+  return url ? galleryImageUrl(url, "render") : undefined;
 }
 
 async function paintThreeQuarter(opts: {
@@ -171,14 +192,19 @@ async function paintThreeQuarter(opts: {
   rear: string;
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  topSurface?: TopSurfaceFacts;
+  roofPhoto?: string;
+  liveTileUrl?: string;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   const studioIndex = opts.seats ? 3 : 2;
   const prompt = buildThreeQuarterPrompt(opts.car, {
     hasSeats: Boolean(opts.seats),
     studioIndex,
     spoiler: opts.spoiler,
+    topSurface: opts.topSurface,
   });
   let images = [asImg(opts.front), asImg(opts.rear)];
   if (opts.seats) images.push(asImg(opts.seats));
@@ -186,6 +212,17 @@ async function paintThreeQuarter(opts: {
   let imagePath = opts.front.startsWith("data:image/") ? "upload" : "remote-url";
   let rearForQc = opts.rear;
   let lastError = "Imagine failed";
+  const attempts: { rawDataUri: string; qc: TileQcVerdict }[] = [];
+  const qcOpts = () => ({
+    car: opts.car,
+    apiKey: opts.key,
+    rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
+    rearSpoiler: opts.spoiler,
+    pose: "three-quarter-v2" as const,
+    sourcePhotos: { front: opts.front, rear: rearForQc, roof: opts.roofPhoto },
+    topSurfaceFacts: opts.topSurface?.facts,
+    topSurface: opts.topSurface,
+  });
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
     const dual = await callXai(
       { model: MODEL, prompt, aspect_ratio: "1:1", response_format: "b64_json", images },
@@ -218,12 +255,10 @@ async function paintThreeQuarter(opts: {
     }
     const qc = await qcNewStudioTile({
       dataUri: persisted.durableUrl,
-      car: opts.car,
-      apiKey: opts.key,
-      rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
-      rearSpoiler: opts.spoiler,
-      pose: "three-quarter-v2",
+      ...qcOpts(),
     });
+    attempts.push({ rawDataUri: persisted.durableUrl, qc });
+    opts.onAttempt?.({ attempt: attempt + 1, rawDataUri: persisted.durableUrl, qc });
     console.info("[tile-render]", {
       vehicleId: opts.vehicle?.id || "",
       pose: "three-quarter-v2",
@@ -244,17 +279,32 @@ async function paintThreeQuarter(opts: {
       lastError = `QA: ${qc.reason}`;
       continue;
     }
-    return {
-      ok: true,
-      url: qc.dataUri,
-      mode: "edit",
-      source: "photographed",
-      qa: qc.reason,
-      rev: THREE_QUARTER_PROMPT_REV,
-      tileQc: qc.status,
-      tileQcReason: qc.reason,
-      tileQcAction: qc.action,
-    };
+    return acceptedTile(qc);
+  }
+  const salvage = attempts.filter((attempt) => salvageableRaw(attempt.qc));
+  if (attempts.length === RENDER_ATTEMPTS && salvage.length === attempts.length) {
+    const better = salvage.slice().sort((a, b) => coveLightness(b.qc) - coveLightness(a.qc))[0]!;
+    const live = await liveCoveLightness(opts.liveTileUrl);
+    if (live == null || coveLightness(better.qc) >= live) {
+      return acceptedTile({
+        ...better.qc,
+        ok: true,
+        status: "pass",
+        dataUri: better.rawDataUri,
+        reason: `accepted better raw; ${better.qc.reason}`,
+      });
+    }
+  }
+  const bothBackground =
+    attempts.length === RENDER_ATTEMPTS && attempts.every((attempt) => attempt.qc.backgroundArtefact);
+  if (bothBackground) {
+    for (const attempt of attempts) {
+      const fallback = await qcThreeQuarterCompositeFallback({
+        dataUri: attempt.rawDataUri,
+        ...qcOpts(),
+      });
+      if (fallback?.ok) return acceptedTile(fallback);
+    }
   }
   return {
     ok: false,
@@ -262,6 +312,45 @@ async function paintThreeQuarter(opts: {
     error: lastError,
     qa: lastError.replace(/^QA:\s*/i, ""),
     rev: THREE_QUARTER_PROMPT_REV,
+  };
+}
+
+/** Cove darkness, or a margin short by under 0.5%, with every other check passing. */
+function salvageableRaw(qc: TileQcVerdict): boolean {
+  if (!qc.vision?.ok || !qc.pixel || !qc.cove) return false;
+  if (qc.pixel.cutoff || qc.pixel.hardHorizon || qc.pixel.jaggedHalo) return false;
+  if (qc.pixel.fill >= 0.97) return false;
+  if (Math.abs(qc.pixel.centroidOffset.x) > 0.06 || Math.abs(qc.pixel.centroidOffset.y) > 0.06) return false;
+  const marginShort = 0.06 - qc.pixel.minMargin;
+  if (marginShort >= 0.005) return false;
+  if (qc.pixel.minMargin >= 0.06 && !qc.cove.dark) return false;
+  return qc.cove.dark || marginShort > 0;
+}
+
+async function liveCoveLightness(liveTileUrl?: string): Promise<number | null> {
+  if (!liveTileUrl) return null;
+  const dataUri = liveTileUrl.startsWith("data:image/") ? liveTileUrl : await fetchListingImageDataUri(liveTileUrl);
+  if (!dataUri) return null;
+  const cove = measureCoveTone(dataUri);
+  if (!cove.far && !cove.near) return null;
+  return cove.far + cove.near;
+}
+
+function coveLightness(qc: TileQcVerdict): number {
+  return (qc.cove?.far || 0) + (qc.cove?.near || 0);
+}
+
+function acceptedTile(qc: TileQcVerdict): ImagineThumbResult {
+  return {
+    ok: true,
+    url: qc.dataUri,
+    mode: "edit",
+    source: "photographed",
+    qa: qc.reason,
+    rev: THREE_QUARTER_PROMPT_REV,
+    tileQc: qc.status,
+    tileQcReason: qc.reason,
+    tileQcAction: qc.action,
   };
 }
 

@@ -6,7 +6,7 @@
 import type { ThumbSubject } from "./thumb-prompt";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import jpeg from "jpeg-js";
-import { clipQaLog, parseQaJson, qaMessageText, type QaContent } from "./tile-qa-parse";
+import { clipQaLog, parseQaJson, qaMessageText, reasonNamesConcreteDefect, threeQuarterVerdictFromFlags, type QaContent } from "./tile-qa-parse";
 
 export type TileQa = {
   ok: boolean;
@@ -23,6 +23,9 @@ export type TileQa = {
   sideVisible?: boolean;
   wheelsVisible?: boolean;
   fasciaReadable?: boolean;
+  horizonLine?: boolean;
+  jaggedHalo?: boolean;
+  photoMismatch?: boolean;
 };
 
 export type TilePose = "overhead" | "three-quarter-v2";
@@ -50,6 +53,16 @@ export async function reviewStudioTile(opts: {
   apiKey: string;
   pose?: TilePose;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  /** Dealer photos. The QA call compares the render with these, not with the listing title. */
+  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  topSurfaceFacts?: string;
+  topSurface?: {
+    facts?: string;
+    stripes?: "yes" | "none" | "unclear";
+    stripeColour?: string;
+    rearDeck?: "glass" | "louvres" | "unclear";
+    variant?: string;
+  };
 }): Promise<TileQa> {
   const preview = shrinkForQa(opts.tileDataUri);
   if (!preview) {
@@ -80,7 +93,7 @@ export async function reviewStudioTile(opts: {
             model,
             temperature: 0,
             reasoning_effort: "low",
-            max_completion_tokens: 300,
+            max_completion_tokens: 420,
             messages: [
               {
                 role: "user",
@@ -88,7 +101,7 @@ export async function reviewStudioTile(opts: {
                   {
                     type: "text",
                     text: opts.pose === "three-quarter-v2"
-                      ? threeQuarterQaPrompt(label, cabinQa, opts.rearSpoiler)
+                      ? threeQuarterQaPrompt(label, cabinQa, opts.rearSpoiler, opts.sourcePhotos, opts.topSurfaceFacts, opts.topSurface)
                       : `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
                       `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
                       `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
@@ -100,7 +113,9 @@ export async function reviewStudioTile(opts: {
                       raisedWingQaRule(opts.rearSpoiler) +
                       `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"rearWing":boolean,"reason":string}`,
                   },
+                  { type: "text", text: "Studio render" },
                   { type: "image_url", image_url: { url: preview, detail: "low" } },
+                  ...sourcePhotoParts(opts.sourcePhotos),
                 ],
               },
             ],
@@ -154,21 +169,37 @@ export async function reviewStudioTile(opts: {
         }
         if (opts.pose === "three-quarter-v2") {
           const noseLowerLeft = parsed.noseLowerLeft === true;
-          const elevatedThreeQuarter = parsed.elevatedThreeQuarter === true;
+          // A 35–45 degree elevated three-quarter still shows the fascia, flank, and wheels.
+          // Do not reject that view just because the model called it overhead.
+          const elevatedThreeQuarter =
+            parsed.elevatedThreeQuarter === true ||
+            (parsed.fasciaReadable === true && parsed.sideVisible === true && parsed.wheelsVisible === true && parsed.noseLowerLeft === true);
           const sideVisible = parsed.sideVisible === true;
           const wheelsVisible = parsed.wheelsVisible === true;
           const fasciaReadable = parsed.fasciaReadable === true;
           const wrongBody = parsed.wrongBody === true;
           const inverted = parsed.inverted === true;
-          const ok =
-            parsed.ok !== false &&
-            noseLowerLeft &&
-            elevatedThreeQuarter &&
-            sideVisible &&
-            wheelsVisible &&
-            fasciaReadable &&
-            !wrongBody &&
-            !inverted;
+          const horizonLine = parsed.horizonLine === true;
+          const jaggedHalo = parsed.jaggedHalo === true;
+          const photoMismatch = parsed.photoMismatch === true;
+          const reason = String(parsed.reason || "");
+          const ok = threeQuarterVerdictFromFlags({
+            ...parsed,
+            noseLowerLeft,
+            elevatedThreeQuarter,
+            sideVisible,
+            wheelsVisible,
+            fasciaReadable,
+            wrongBody,
+            inverted,
+            horizonLine,
+            jaggedHalo,
+            photoMismatch,
+            reason,
+          });
+          if (ok && parsed.ok === false) {
+            console.info("[tile-qa] unexplained ok:false", { reason: clipQaLog(reason) });
+          }
           return {
             ok,
             inverted,
@@ -183,7 +214,13 @@ export async function reviewStudioTile(opts: {
             sideVisible,
             wheelsVisible,
             fasciaReadable,
-            reason: String(parsed.reason || (ok ? "pass" : "pose mismatch")).slice(0, 180),
+            horizonLine,
+            jaggedHalo,
+            photoMismatch,
+            reason: String(
+              parsed.reason ||
+                (ok ? "pass" : photoMismatch ? "photo mismatch" : horizonLine ? "hard horizon" : jaggedHalo ? "jagged halo" : "pose mismatch"),
+            ).slice(0, 180),
           };
         }
         const inverted = parsed.inverted === true || parsed.noseDown === false;
@@ -242,20 +279,76 @@ function raisedWingQaRule(
   );
 }
 
+function sourcePhotoParts(photos?: { front?: string; rear?: string; roof?: string }): Record<string, unknown>[] {
+  const parts: Record<string, unknown>[] = [];
+  if (photos?.front) {
+    parts.push({ type: "text", text: "Dealer front photo. This photo is the source of truth." });
+    parts.push({ type: "image_url", image_url: { url: photos.front, detail: "low" } });
+  }
+  if (photos?.rear) {
+    parts.push({ type: "text", text: "Dealer rear photo. This photo is the source of truth." });
+    parts.push({ type: "image_url", image_url: { url: photos.rear, detail: "low" } });
+  }
+  if (photos?.roof && photos.roof !== photos.front && photos.roof !== photos.rear) {
+    parts.push({ type: "text", text: "Dealer photo with the highest camera angle. Use it for the roof, hood, and stripes." });
+    parts.push({ type: "image_url", image_url: { url: photos.roof, detail: "low" } });
+  }
+  return parts;
+}
+
 function threeQuarterQaPrompt(
   label: string,
   cabinQa: string,
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
+  sourcePhotos?: { front?: string; rear?: string; roof?: string },
+  topSurfaceFacts?: string,
+  topSurface?: {
+    facts?: string;
+    stripes?: "yes" | "none" | "unclear";
+    stripeColour?: string;
+    rearDeck?: "glass" | "louvres" | "unclear";
+    variant?: string;
+  },
 ): string {
+  const factsLine = topSurfaceFacts || topSurface?.facts || "";
+  const stripeRule =
+    topSurface?.stripes === "yes"
+      ? `Stored facts say stripes: yes${topSurface.stripeColour ? `, colour ${topSurface.stripeColour}` : ""}. If the render shows those stripes, that feature agrees. Do not set photoMismatch because the stripes exist. `
+      : topSurface?.stripes === "none"
+        ? `Stored facts say stripes: none. Set photoMismatch true only if the render adds stripes and both the facts and the photos show no stripes. `
+        : "";
+  const deckRule =
+    topSurface?.rearDeck === "louvres"
+      ? `Stored facts say the rear deck is louvres, not glass. `
+      : topSurface?.rearDeck === "glass"
+        ? `Stored facts say the rear deck has glass. `
+        : "";
+  const photoRule = sourcePhotos?.front || sourcePhotos?.rear || sourcePhotos?.roof
+    ? `The images after the studio render are the dealer photos of this listed car. The stored top-surface facts are authoritative. They override the listing title "${label}", a partial photo angle, and any idea of what this model usually looks like. ` +
+      `Set photoMismatch true only when the render contradicts BOTH the stored facts AND the dealer photos. Name the feature and say what the facts and the photos show versus the render. ` +
+      `Features to compare: roof or rear-deck stripes or livery, rear glass versus a louvred rear deck, a hood blade, a wing or lip, wheels, or paint colour. ` +
+      `If the stored facts and the render agree on a feature, photoMismatch must stay false for that feature. ` +
+      `A photo angle that hides the roof is not a contradiction of the facts. ` +
+      `Do not replace the stored stripe description with a thinner stripe seen in one photo. ` +
+      `A regular version of the listed model may usually have rear glass or no stripes. Ignore that. ` +
+      stripeRule +
+      deckRule +
+      (factsLine ? `Stored top-surface facts, authoritative: ${factsLine}. ` : "")
+    : `No dealer photos were attached. Do not invent a mismatch from the listing title. Set photoMismatch false unless the render is obviously not this car. `;
   return (
-    `QA a Palmetto studio tile of this exact ${label}. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
-    `Camera 32 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
+    `QA a Palmetto studio tile. The listing title is ${label}, but the dealer photos decide identity. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
+    `Camera about 32 to 45 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
     `The long axis runs on a diagonal of about 40 degrees from vertical. The nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. ` +
     `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
+    `elevatedThreeQuarter is true when the camera is about 35 to 45 degrees above the floor and the roof, hood, and front fascia are all visible. That view is not a pure top-down and not an overhead. ` +
+    `Set elevatedThreeQuarter false only for a straight-down roof view with no readable fascia, or an eye-level view. ` +
     `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
+    `The background MUST be a seamless infinity cove: wall and floor blend in one smooth gradient. Set horizonLine true if you see a hard wall/floor line, horizon, or wall corner. ` +
+    `Set jaggedHalo true if the car has a stair-stepped cut-out edge, a hard grey halo band, or a pasted-on shadow. The car must sit on the floor with a soft contact shadow. ` +
     cabinQa +
     raisedWingQaRule(rearSpoiler) +
-    `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"reason":string}`
+    photoRule +
+    `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"horizonLine":boolean,"jaggedHalo":boolean,"photoMismatch":boolean,"reason":string}`
   );
 }
 

@@ -13,9 +13,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeJpegBuffer, decodeJpegDataUri, encodeJpegDataUri, type Raster } from "./tile-pixels.ts";
 
-export const STUDIO_TEMPLATE_VERSION = "v2";
+export const STUDIO_TEMPLATE_VERSION = "v2-cove";
 export const STUDIO_TEMPLATE_FILE = "palmetto-studio-v2.jpg";
-export const STUDIO_TEMPLATE_34_VERSION = "v3-34";
+export const STUDIO_TEMPLATE_34_VERSION = "v4-34-cove";
 export const STUDIO_TEMPLATE_34_FILE = "palmetto-studio-v3-34.jpg";
 export const LIGHTING_REFERENCE_FILE = "palmetto-lighting-f430-scuderia.jpg";
 /** Empty template plus text. The car photo is not an Imagine input. */
@@ -33,10 +33,10 @@ let cachedUri: string | null = null;
 let cached34: Raster | null = null;
 let cached34Uri: string | null = null;
 
-/** Floor for the three-quarter camera. Far edge falls off faster than the overhead v2 floor. */
+/** Infinity-cove floor for the three-quarter camera. Wall and floor blend with no seam. */
 export const STUDIO_FLOOR_34 = {
-  farLeft: { r: 214, g: 214, b: 213 },
-  farRight: { r: 204, g: 204, b: 203 },
+  farLeft: { r: 206, g: 206, b: 205 },
+  farRight: { r: 196, g: 196, b: 195 },
   nearLeft: { r: 238, g: 238, b: 237 },
   nearRight: { r: 228, g: 228, b: 227 },
 } as const;
@@ -119,28 +119,30 @@ export function studioTemplate34DataUri(): string {
 
 /** Build the same floor in memory so tests do not depend on JPEG noise. */
 export function renderStudioTemplate(side = 1024): Raster {
-  const data = new Uint8Array(side * side * 4);
-  const { farLeft, farRight, nearLeft, nearRight } = STUDIO_FLOOR;
-  for (let y = 0; y < side; y++) {
-    const ty = side === 1 ? 0 : y / (side - 1);
-    for (let x = 0; x < side; x++) {
-      const tx = side === 1 ? 0 : x / (side - 1);
-      const i = (y * side + x) * 4;
-      data[i] = mix(farLeft.r, farRight.r, nearLeft.r, nearRight.r, tx, ty);
-      data[i + 1] = mix(farLeft.g, farRight.g, nearLeft.g, nearRight.g, tx, ty);
-      data[i + 2] = mix(farLeft.b, farRight.b, nearLeft.b, nearRight.b, tx, ty);
-      data[i + 3] = 255;
-    }
-  }
-  return { width: side, height: side, data };
+  return renderCove(side, STUDIO_FLOOR, 0.16, 0.52);
 }
 
 export function renderStudioTemplate34(side = 1024): Raster {
+  return renderCove(side, STUDIO_FLOOR_34, 0.12, 0.58);
+}
+
+/** Seamless cyclorama: the far wall eases into the floor with no hard line. */
+function renderCove(
+  side: number,
+  floor: {
+    farLeft: { r: number; g: number; b: number };
+    farRight: { r: number; g: number; b: number };
+    nearLeft: { r: number; g: number; b: number };
+    nearRight: { r: number; g: number; b: number };
+  },
+  coveStart: number,
+  coveEnd: number,
+): Raster {
   const data = new Uint8Array(side * side * 4);
-  const { farLeft, farRight, nearLeft, nearRight } = STUDIO_FLOOR_34;
+  const { farLeft, farRight, nearLeft, nearRight } = floor;
   for (let y = 0; y < side; y++) {
     const ty = side === 1 ? 0 : y / (side - 1);
-    const depth = ty * ty * (3 - 2 * ty);
+    const depth = smoothstep(coveStart, coveEnd, ty);
     for (let x = 0; x < side; x++) {
       const tx = side === 1 ? 0 : x / (side - 1);
       const i = (y * side + x) * 4;
@@ -151,6 +153,11 @@ export function renderStudioTemplate34(side = 1024): Raster {
     }
   }
   return { width: side, height: side, data };
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 function mix(fl: number, fr: number, nl: number, nr: number, tx: number, ty: number): number {

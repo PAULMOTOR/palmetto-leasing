@@ -3,7 +3,8 @@
  * No model calls. JPEG in, metrics / corrected JPEG out.
  */
 import jpeg from "jpeg-js";
-import { TILE_QC } from "./tile-qc-config.ts";
+import { COVE_FAR_MIN, COVE_NEAR_MIN, TILE_QC } from "./tile-qc-config.ts";
+import { hardHorizonLikely, jaggedHaloLikely } from "./tile-defects.ts";
 
 export type Raster = { width: number; height: number; data: Uint8Array };
 
@@ -30,6 +31,10 @@ export type TilePixelScore = {
   action: "pass" | "autofix" | "regenerate";
   /** True when the body could not be separated from the studio floor. */
   segmentationUncertain: boolean;
+  /** Straight hard wall/floor line in the background. */
+  hardHorizon: boolean;
+  /** Stair-stepped cut-out edge or a uniform grey halo around the car. */
+  jaggedHalo: boolean;
 };
 
 export function decodeJpegDataUri(dataUri: string): Raster | null {
@@ -138,7 +143,12 @@ export function findCarBox(src: Raster): CarBox | null {
   return body.box;
 }
 
-function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncertain: boolean } | null {
+/** Car silhouette with the cast shadow removed, plus the shadow pixels themselves. */
+export function segmentCarAndShadow(src: Raster): { box: CarBox; mask: Uint8Array; shadow: Uint8Array; uncertain: boolean } | null {
+  return segmentStudioBody(src);
+}
+
+function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; shadow: Uint8Array; uncertain: boolean } | null {
   const { width: w, height: h, data } = src;
   const bg = new Uint8Array(w * h);
   const stack: number[] = [];
@@ -208,8 +218,26 @@ function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncert
   }
   if (!best) return null;
 
+  const blob = new Uint8Array(w * h);
+  for (const p of best) blob[p] = 1;
+  const exterior = floodExterior(src);
   const mask = new Uint8Array(w * h);
-  for (const p of best) mask[p] = 1;
+  const shadow = new Uint8Array(w * h);
+  let kept = 0;
+  for (let p = 0; p < blob.length; p++) {
+    if (!blob[p]) continue;
+    // A cast shadow is reachable from the border through low-chroma floor. It is not the car.
+    if (exterior[p] && chromaAt(data, p * 4) <= 18) {
+      shadow[p] = 1;
+      continue;
+    }
+    mask[p] = 1;
+    kept += 1;
+  }
+  if (kept < w * h * 0.01) {
+    mask.set(blob);
+    shadow.fill(0);
+  }
   let minX = w;
   let minY = h;
   let maxX = -1;
@@ -235,8 +263,47 @@ function segmentStudioBody(src: Raster): { box: CarBox; mask: Uint8Array; uncert
   return {
     box: { minX, minY, maxX, maxY },
     mask,
+    shadow,
     uncertain: fill >= 0.98,
   };
+}
+
+/** Pixels reachable from the border without crossing paint or a hard body edge. */
+function floodExterior(src: Raster): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const exterior = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const open = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (exterior[p]) return;
+    const i = p * 4;
+    if (chromaAt(data, i) > 18) return;
+    if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+      const grad = Math.hypot(lumAt(data, i + 4) - lumAt(data, i - 4), lumAt(data, i + w * 4) - lumAt(data, i - w * 4));
+      if (grad > 14 && lumAt(data, i) < 90) return;
+    }
+    exterior[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    open(x, 0);
+    open(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    open(0, y);
+    open(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    open(x + 1, y);
+    open(x - 1, y);
+    open(x, y + 1);
+    open(x, y - 1);
+  }
+  return exterior;
 }
 
 /** Long-axis length of the body mask, as a fraction of the square. */
@@ -365,11 +432,12 @@ function measureBody(
   return body;
 }
 
-function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std: number } {
+function edgeUniformity(src: Raster, floorLum: number, shadow?: Uint8Array): { uniform: boolean; std: number } {
   const { width: w, height: h, data } = src;
   const band = Math.max(3, Math.round(Math.min(w, h) * 0.025));
   const samples: number[] = [];
   const take = (x: number, y: number) => {
+    if (shadow?.[y * w + x]) return;
     samples.push(lumAt(data, (y * w + x) * 4));
   };
   for (let y = 0; y < band; y++) {
@@ -384,6 +452,11 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
   for (let x = w - band; x < w; x++) {
     for (let y = band; y < h - band; y += 3) take(x, y);
   }
+  if (samples.length < 12) {
+    for (let y = 0; y < band; y++) {
+      for (let x = 0; x < w; x += 3) samples.push(lumAt(data, (y * w + x) * 4));
+    }
+  }
   if (!samples.length) return { uniform: false, std: 99 };
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
   const variance = samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length;
@@ -392,7 +465,7 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
     const vals: number[] = [];
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
-        if (!pick(x, y)) continue;
+        if (!pick(x, y) || shadow?.[y * w + x]) continue;
         vals.push(lumAt(data, (y * w + x) * 4));
       }
     }
@@ -418,18 +491,20 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
     Math.abs(mean - floorLum) <= TILE_QC.maxEdgeLumDelta;
   // Raw Imagine floors vignette hard enough that edge std lands around 28–41.
   // That falloff is the intended studio floor, not a frame.
-  const smoothVignette = !hardBand && std <= 48;
+  // A darker seamless cove can push edge std above the old cap. A smooth falloff is still the studio floor.
+  const smoothVignette = !hardBand && std <= 64;
   return { uniform: classic || smoothVignette, std };
 }
 
-export function scoreTileRaster(src: Raster): TilePixelScore {
+export function scoreTileRaster(src: Raster, opts?: { framing?: "three-quarter" }): TilePixelScore {
   const side = Math.min(src.width, src.height);
   const floor = sampleFloor(src);
   const body = segmentStudioBody(src);
   const box = body?.box ?? null;
-  const edge = edgeUniformity(src, floor.lum);
+  const edge = edgeUniformity(src, floor.lum, body?.shadow);
   const reasons: string[] = [];
   if (!box || !body) {
+    const hardHorizon = hardHorizonLikely(src, null);
     return {
       ok: false,
       width: src.width,
@@ -442,9 +517,11 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
       cutoff: true,
       backgroundUniform: edge.uniform,
       edgeLumStd: edge.std,
-      reasons: ["no-car"],
+      reasons: hardHorizon ? ["no-car", "hard horizon"] : ["no-car"],
       action: "regenerate",
       segmentationUncertain: true,
+      hardHorizon,
+      jaggedHalo: false,
     };
   }
 
@@ -486,22 +563,31 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
   if (!cutoff && minMargin < TILE_QC.minMargin) {
     reasons.push(`margin ${minMargin.toFixed(3)} < ${TILE_QC.minMargin}`);
   }
-  if (Math.abs(fill - TILE_QC.targetFill) > TILE_QC.fillTolerance) {
+  const threeQuarter = opts?.framing === "three-quarter";
+  // Three-quarter framing is judged on margin and centre. Fill only guards a failed segmentation.
+  if (threeQuarter) {
+    if (fill >= 0.97) reasons.push(`fill ${fill.toFixed(3)} >= 0.970`);
+  } else if (Math.abs(fill - TILE_QC.targetFill) > TILE_QC.fillTolerance) {
     const maxFill = TILE_QC.targetFill + TILE_QC.fillTolerance;
     const minFill = TILE_QC.targetFill - TILE_QC.fillTolerance;
     reasons.push(fill > maxFill ? `fill ${fill.toFixed(3)} > ${maxFill.toFixed(3)}` : `fill ${fill.toFixed(3)} < ${minFill.toFixed(3)}`);
   }
+  const centreLimit = threeQuarter ? 0.06 : TILE_QC.maxCentroidOffset;
   if (
-    Math.abs(centroidOffset.x) > TILE_QC.maxCentroidOffset ||
-    Math.abs(centroidOffset.y) > TILE_QC.maxCentroidOffset
+    Math.abs(centroidOffset.x) > centreLimit ||
+    Math.abs(centroidOffset.y) > centreLimit
   ) {
     reasons.push(
       `centre offset x ${centroidOffset.x.toFixed(3)} y ${centroidOffset.y.toFixed(3)}`,
     );
   }
   if (!edge.uniform) reasons.push(`background edge band std ${edge.std.toFixed(1)}`);
+  const hardHorizon = hardHorizonLikely(src, box, body.mask);
+  const jaggedHalo = jaggedHaloLikely(src, box, body.mask);
+  if (hardHorizon) reasons.push("hard horizon");
+  if (jaggedHalo) reasons.push("jagged halo");
 
-  const action: TilePixelScore["action"] = cutoff
+  const action: TilePixelScore["action"] = cutoff || hardHorizon || jaggedHalo
     ? "regenerate"
     : reasons.length
       ? "autofix"
@@ -517,18 +603,52 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
     minMargin,
     centroidOffset,
     cutoff,
-    backgroundUniform: edge.uniform,
+    backgroundUniform: edge.uniform && !hardHorizon,
     edgeLumStd: edge.std,
     reasons,
     action,
     segmentationUncertain: body.uncertain,
+    hardHorizon,
+    jaggedHalo,
   };
 }
 
-export function scoreTileDataUri(dataUri: string): TilePixelScore | null {
+/** Far-cove and near-floor medians, ignoring the car and its shadow. */
+export function measureCoveTone(dataUri: string): { far: number; near: number; dark: boolean } {
+  const src = decodeJpegDataUri(dataUri);
+  if (!src) return { far: 0, near: 0, dark: true };
+  const body = segmentCarAndShadow(src);
+  const far = coveBandMedian(src, 0.02, 0.08, body);
+  const near = coveBandMedian(src, 0.9, 0.98, body);
+  return { far, near, dark: far < COVE_FAR_MIN || near < COVE_NEAR_MIN };
+}
+
+function coveBandMedian(
+  src: Raster,
+  y0f: number,
+  y1f: number,
+  body: { mask: Uint8Array; shadow: Uint8Array } | null,
+): number {
+  const vals: number[] = [];
+  const y0 = Math.max(0, Math.round(src.height * y0f));
+  const y1 = Math.min(src.height - 1, Math.round(src.height * y1f));
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = 4; x < src.width - 4; x += 4) {
+      const p = y * src.width + x;
+      if (body && (body.mask[p] || body.shadow[p])) continue;
+      const i = p * 4;
+      vals.push((src.data[i]! * 299 + src.data[i + 1]! * 587 + src.data[i + 2]! * 114) / 1000);
+    }
+  }
+  if (!vals.length) return 0;
+  vals.sort((a, b) => a - b);
+  return vals[Math.floor(vals.length / 2)] || 0;
+}
+
+export function scoreTileDataUri(dataUri: string, opts?: { framing?: "three-quarter" }): TilePixelScore | null {
   const raster = decodeJpegDataUri(dataUri);
   if (!raster) return null;
-  return scoreTileRaster(raster);
+  return scoreTileRaster(raster, opts);
 }
 
 function blankFloor(side: number, floor: { r: number; g: number; b: number }): Raster {

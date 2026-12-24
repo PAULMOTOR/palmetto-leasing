@@ -157,7 +157,7 @@ export function RendersPanel({
   const [liveJob, setLiveJob] = useState<LiveRerenderUi | null>(null);
   const [liveBusy, setLiveBusy] = useState(false);
   const [batchSize, setBatchSize] = useState(5);
-  const [dailyCap, setDailyCap] = useState(40);
+  const [dailyCap, setDailyCap] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -179,7 +179,9 @@ export function RendersPanel({
         if (liveRes.ok && live.ok !== false) {
           setLiveJob(live);
           setBatchSize(Number(live.batchSize) || 5);
-          setDailyCap(Number(live.dailyCap) || 40);
+          if (Number.isFinite(Number(live.dailyCap)) && Number(live.dailyCap) > 0) {
+            setDailyCap(Number(live.dailyCap));
+          }
         }
       } catch {
         /* progress is optional on a failed status read */
@@ -488,11 +490,13 @@ export function RendersPanel({
       </div>
 
       <div className="mb-4 rounded-[var(--radius-xl)] border border-border bg-surface px-4 py-3">
-        <p className="text-sm font-medium">Re-render all live tiles</p>
+        <p className="text-sm font-medium">Render all shopper cars</p>
         <p className="mt-0.5 text-[12px] text-fg-subtle">
-          Shopper-visible cars move to three-quarter v2 in small batches, Tier A first, then highest
-          price. The current tile stays live until the new tile passes QC. The shopper grid can mix
-          overhead and three-quarter tiles while this runs.
+          Shopper-visible cars move to three-quarter v2 in small batches, including cars that still
+          show a dealer photo. Tier A first, then highest price. Photo picks are identified when
+          missing. A car that still needs photos is recorded and skipped so the queue continues.
+          While the job is running, the next batch starts about every 5 minutes, up to the daily cap.
+          The current tile or dealer photo stays live until the new tile passes QC.
         </p>
         <p className="mt-2 text-[12px] tabular-nums text-fg-muted">
           {liveJob
@@ -527,8 +531,8 @@ export function RendersPanel({
               type="number"
               min={1}
               max={200}
-              value={dailyCap}
-              onChange={(e) => setDailyCap(Number(e.target.value) || 40)}
+              value={dailyCap ?? ""}
+              onChange={(e) => setDailyCap(e.target.value === "" ? null : Number(e.target.value))}
               className="mt-1 block h-9 w-24 rounded-full border border-border bg-canvas px-3 text-sm outline-none focus:border-accent"
             />
           </label>
@@ -538,7 +542,7 @@ export function RendersPanel({
             onClick={() => void postLiveJob("start")}
           >
             {liveBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            Re-render all live tiles
+            Render studio and dealer-photo cars
           </Button>
           {liveJob?.status === "running" ? (
             <Button size="sm" variant="secondary" disabled={liveBusy} onClick={() => void postLiveJob("pause")}>
@@ -666,6 +670,9 @@ export function RendersPanel({
                                 : ` · ${pick.source}`
                               : ""}
                           </p>
+                          {slot === "rear" && r.picks?.topSurface?.facts ? (
+                            <p className="text-[9px] leading-tight text-fg-subtle">{r.picks.topSurface.facts}</p>
+                          ) : null}
                           {slot === "rear" && r.picks ? (
                             <p className="text-[9px] text-fg-subtle">
                               {r.picks.spoiler === "raised" || r.picks.spoiler === "yes"
