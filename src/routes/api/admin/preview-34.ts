@@ -17,6 +17,30 @@ type Preview34 = {
   updatedAt: string;
 };
 
+type PreviousTile = {
+  thumbnail: string;
+  source: string;
+  tileRev: number;
+  imagineRev: string;
+  imagineQa: string;
+  tileQc: string;
+  tileQcReason: string;
+  tileQcAction: string;
+  tileQcRev: string;
+  tileQcPending: string;
+};
+
+function parsePreviousTile(raw: string | undefined): PreviousTile | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as PreviousTile;
+    if (!parsed || typeof parsed.thumbnail !== "string") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function parsePreview(raw: string | undefined): Preview34 | null {
   if (!raw) return null;
   try {
@@ -81,9 +105,13 @@ async function handle(request: Request) {
     specs_json: string;
     dealer_name: string;
     thumbnail_url: string;
+    thumbnail_source: string;
+    tile_rev: number | null;
   }>`
     select v.id, v.slug, v.year, v.make, v.model, v.trim, v.exterior_color, v.interior_color, v.body_style,
-           v.photo_urls, v.dealer_listing_url, v.specs_json, v.thumbnail_url, d.name as dealer_name
+           v.photo_urls, v.dealer_listing_url, v.specs_json, v.thumbnail_url,
+           coalesce(v.thumbnail_source, '') as thumbnail_source, coalesce(v.tile_rev, 1) as tile_rev,
+           d.name as dealer_name
     from vehicles v
     join dealerships d on d.id = v.dealership_id
     where v.id = ${vehicleId} and v.status = 'active'
@@ -97,6 +125,74 @@ async function handle(request: Request) {
     delete specs.preview34;
     await sql`update vehicles set specs_json = ${JSON.stringify(specs)}, updated_at = now() where id = ${vehicleId}`;
     return Response.json({ ok: true, cleared: true });
+  }
+
+  if (body.action === "promote") {
+    const preview = parsePreview(specs.preview34);
+    if (!preview) return Response.json({ ok: false, error: "No three-quarter preview" }, { status: 400 });
+    if (preview.qc !== "pass") {
+      return Response.json({ ok: false, error: "Preview has not passed QC" }, { status: 400 });
+    }
+    specs.previousTileJson = JSON.stringify({
+      thumbnail: row.thumbnail_url || "",
+      source: row.thumbnail_source || "",
+      tileRev: Math.max(1, Number(row.tile_rev) || 1),
+      imagineRev: specs.imagineRev || "",
+      imagineQa: specs.imagineQa || "",
+      tileQc: specs.tileQc || "",
+      tileQcReason: specs.tileQcReason || "",
+      tileQcAction: specs.tileQcAction || "",
+      tileQcRev: specs.tileQcRev || "",
+      tileQcPending: specs.tileQcPending || "",
+    });
+    specs.imagineRev = THREE_QUARTER_PROMPT_REV;
+    specs.imagineQa = "pass";
+    specs.tileQc = "pass";
+    specs.tileQcReason = preview.reason || "pass";
+    specs.tileQcAction = "pass";
+    specs.tileQcPending = "";
+    delete specs.tileQcAttempt;
+    delete specs.tileNeeds;
+    const bumped = await sql<{ tile_rev: number }>`
+      update vehicles
+      set thumbnail_url = ${preview.image},
+          thumbnail_source = 'photographed',
+          specs_json = ${JSON.stringify(specs)},
+          tile_rev = coalesce(tile_rev, 0) + 1,
+          updated_at = now()
+      where id = ${vehicleId}
+      returning tile_rev
+    `;
+    const tileRev = Number(bumped[0]?.tile_rev || 1);
+    specs.tileQcRev = String(tileRev);
+    await sql`update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${vehicleId}`;
+    return Response.json({ ok: true, promoted: true, tileRev, tileQc: "pass", tileQcReason: specs.tileQcReason });
+  }
+
+  if (body.action === "revert") {
+    const previous = parsePreviousTile(specs.previousTileJson);
+    if (!previous) return Response.json({ ok: false, error: "No previous tile to restore" }, { status: 400 });
+    specs.imagineRev = previous.imagineRev;
+    specs.imagineQa = previous.imagineQa;
+    specs.tileQc = previous.tileQc;
+    specs.tileQcReason = previous.tileQcReason;
+    specs.tileQcAction = previous.tileQcAction;
+    specs.tileQcPending = previous.tileQcPending;
+    delete specs.previousTileJson;
+    const bumped = await sql<{ tile_rev: number }>`
+      update vehicles
+      set thumbnail_url = ${previous.thumbnail},
+          thumbnail_source = ${previous.source},
+          specs_json = ${JSON.stringify(specs)},
+          tile_rev = coalesce(tile_rev, 0) + 1,
+          updated_at = now()
+      where id = ${vehicleId}
+      returning tile_rev
+    `;
+    const tileRev = Number(bumped[0]?.tile_rev || 1);
+    specs.tileQcRev = String(tileRev);
+    await sql`update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${vehicleId}`;
+    return Response.json({ ok: true, reverted: true, tileRev });
   }
 
   const photos = listingPhotosInDealerOrder(

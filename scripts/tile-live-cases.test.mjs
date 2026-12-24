@@ -226,7 +226,12 @@ test("three-quarter preview stays off the live tile and the shopper grid", () =>
   assert.match(panel, /Clear preview/);
   assert.match(api, /preview34/);
   assert.match(api, /liveTileUnchanged/);
-  assert.doesNotMatch(api, /thumbnail_url = /);
+  assert.match(api, /action === "promote"/);
+  assert.match(api, /Preview has not passed QC/);
+  assert.match(api, /previousTileJson/);
+  assert.match(panel, /Use this tile/);
+  assert.match(panel, /Revert to previous tile/);
+  assert.match(panel, /preview34Qc !== "pass"/);
   assert.doesNotMatch(queries, /preview34/);
   assert.doesNotMatch(thumb, /preview34/);
   assert.match(qa, /noseLowerLeft/);

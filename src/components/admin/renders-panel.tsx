@@ -251,7 +251,7 @@ export function RendersPanel({
     }
   }
 
-  async function postPreview34(row: AdminRenderRow, action: "render" | "clear") {
+  async function postPreview34(row: AdminRenderRow, action: "render" | "clear" | "promote" | "revert") {
     setBusyId(row.id);
     try {
       const res = await fetch("/api/admin/preview-34", {
@@ -260,10 +260,14 @@ export function RendersPanel({
         body: JSON.stringify({ token, vehicleId: row.id, action }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; previewReason?: string };
-      if (!res.ok || (action === "render" && data.ok === false && !data.previewReason)) {
-        toast.error(data.error || "3/4 preview failed");
+      if (!res.ok || data.ok === false) {
+        toast.error(data.error || data.previewReason || "3/4 preview failed");
       } else if (action === "clear") {
         toast.success("Preview cleared", { description: row.title });
+      } else if (action === "promote") {
+        toast.success("Live tile replaced", { description: row.title });
+      } else if (action === "revert") {
+        toast.success("Previous tile restored", { description: row.title });
       } else if (data.ok) {
         toast.success("3/4 preview ready", { description: row.title });
       } else {
@@ -513,6 +517,14 @@ export function RendersPanel({
                       </p>
                       <Button
                         size="sm"
+                        className="w-full"
+                        disabled={busy || identifying || batching || r.preview34Qc !== "pass"}
+                        onClick={() => void postPreview34(r, "promote")}
+                      >
+                        Use this tile
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="secondary"
                         className="w-full"
                         disabled={busy || identifying || batching}
@@ -521,6 +533,17 @@ export function RendersPanel({
                         Clear preview
                       </Button>
                     </>
+                  ) : null}
+                  {r.canRevertTile ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="w-full"
+                      disabled={busy || identifying || batching}
+                      onClick={() => void postPreview34(r, "revert")}
+                    >
+                      Revert to previous tile
+                    </Button>
                   ) : null}
                   <Button
                     size="sm"
