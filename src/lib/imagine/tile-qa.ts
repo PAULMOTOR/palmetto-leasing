@@ -87,7 +87,7 @@ export async function reviewStudioTile(opts: {
                       cabinQa +
                       `Reject if bumpers or mirrors are clipped off the square. ` +
                       `Also say whether the camera is a slight front angle with the front fascia readable, not a pure top-down. ` +
-                      `Say whether a rear wing or spoiler is visible at the tail. ` +
+                      `Say whether a RAISED rear wing is visible at the tail. A small integrated lip or ducktail is not a raised wing. ` +
                       `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"rearWing":boolean,"reason":string}`,
                   },
                   { type: "image_url", image_url: { url: preview, detail: "low" } },

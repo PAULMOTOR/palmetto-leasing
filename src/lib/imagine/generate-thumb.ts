@@ -8,6 +8,7 @@ import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { slotAccepted, type TilePicks } from "./photo-pick";
+import { studioTemplateDataUri } from "./studio-template";
 
 export { STUDIO_PROMPT_REV };
 
@@ -44,7 +45,7 @@ export async function generateVehicleThumbnail(opts: {
   listingPhotosArePlaceholder?: boolean;
   identityDataUris?: { front: string; rear: string; interior?: string };
   storedPicks?: string;
-  spoiler?: "yes" | "no" | "unclear";
+  spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
 }): Promise<ImagineThumbResult> {
   const key = process.env.XAI_API_KEY?.trim();
   if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
@@ -109,17 +110,20 @@ async function paintHero(opts: {
   front: string;
   rear: string;
   seats?: string;
-  spoiler: "yes" | "no" | "unclear";
+  spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   fromUploads: boolean;
 }): Promise<ImagineThumbResult> {
+  const studioIndex = opts.seats ? 3 : 2;
   const prompt = buildThumbEditPrompt(opts.car, {
     fromUploads: opts.fromUploads,
     hasRear: true,
     hasSeats: Boolean(opts.seats),
+    studioIndex,
     spoiler: opts.spoiler,
   });
   const images = [asImg(opts.front), asImg(opts.rear)];
   if (opts.seats) images.push(asImg(opts.seats));
+  images.push(asImg(studioTemplateDataUri()));
   let lastError = "Imagine failed";
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
     const dual = await callXai(

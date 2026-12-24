@@ -1,11 +1,10 @@
 /**
- * New-tile QC: pixel checks, deterministic auto-fix, one vision check.
- * Existing catalog tiles are not rewritten here.
+ * New-tile QC: composite onto the empty studio template, then measure.
+ * Pixel checks reject and re-render. They do not refill a dealer floor.
  */
 import type { ThumbSubject } from "./thumb-prompt";
 import { reviewStudioTile, type TileQa } from "./tile-qa";
 import {
-  autoFixDataUri,
   rotate180DataUri,
   decodeJpegDataUri,
   findCarBox,
@@ -14,12 +13,14 @@ import {
   scoreTileDataUri,
   type TilePixelScore,
 } from "./tile-pixels";
+import { compositeStudioTileDataUri } from "./tile-matte";
+import { raisedWing } from "./photo-pick";
 import { visionUnavailableKeepsTile } from "./tile-qc-policy";
 
 export type TileQcVerdict = {
   ok: boolean;
   status: "pass" | "fail" | "pending";
-  action: "pass" | "autofix" | "rotate" | "regenerate";
+  action: "pass" | "composite" | "rotate" | "regenerate";
   reason: string;
   dataUri: string;
   pixel: TilePixelScore | null;
@@ -74,8 +75,13 @@ async function visionOrSkip(opts: {
   });
 }
 
+function measuredReason(pixel: TilePixelScore | null, prefix: string): string {
+  if (!pixel) return prefix;
+  return `${prefix}; fill ${pixel.fill.toFixed(3)}; margin ${pixel.minMargin.toFixed(3)}`;
+}
+
 /**
- * QC one newly generated tile. May return a corrected data URI.
+ * QC one newly generated tile. Places the car on the studio template, then measures.
  * Does not call Imagine. Vision runs at most twice (original, then after a 180° rotate).
  */
 export async function qcNewStudioTile(opts: {
@@ -84,10 +90,8 @@ export async function qcNewStudioTile(opts: {
   apiKey?: string;
   skipVision?: boolean;
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
-  /** Rear listing photo, used only to see whether the real car has a wing. */
   rearDataUri?: string;
-  /** Rear-pick spoiler reading. "no" fails a tile that shows a wing. */
-  rearSpoiler?: "yes" | "no" | "unclear";
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
   let pixel = scoreTileDataUri(dataUri);
@@ -113,39 +117,39 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  // Every new tile is centred, scaled, and edge-cleaned. A vision pass cannot skip this.
-  let action: TileQcVerdict["action"] = "autofix";
-  const fixed = autoFixDataUri(dataUri);
-  if (!fixed) {
+  // Place the matted car on the canonical studio. Background pixels come from the template.
+  let action: TileQcVerdict["action"] = "composite";
+  const placed = compositeStudioTileDataUri(dataUri);
+  if (!placed) {
     return {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: formatPixelFailure(pixel),
+      reason: "studio-composite-failed",
       dataUri,
       pixel,
     };
   }
-  dataUri = fixed;
+  dataUri = placed;
   pixel = scoreTileDataUri(dataUri);
-  if (!pixel || !pixel.ok) {
+  if (!pixel) {
     return {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: pixel ? formatPixelFailure(pixel) : "autofix-unreadable",
+      reason: "composite-unreadable",
       dataUri,
       pixel,
     };
   }
 
   if (opts.skipVision) {
-    const pixelOk = Boolean(pixel?.ok || pixel?.action === "pass" || (pixel && pixel.reasons.length === 0));
+    const pixelOk = Boolean(pixel?.ok);
     return {
       ok: pixelOk,
       status: pixelOk ? "pass" : "fail",
       action: pixelOk ? action : "regenerate",
-      reason: pixelOk ? action : pixel ? formatPixelFailure(pixel) : "pixel-fail",
+      reason: pixelOk ? measuredReason(pixel, "pixel pass") : pixel ? formatPixelFailure(pixel) : "pixel-fail",
       dataUri,
       pixel,
     };
@@ -162,8 +166,8 @@ export async function qcNewStudioTile(opts: {
     if (rotated) {
       dataUri = rotated;
       action = "rotate";
-      const fixed = autoFixDataUri(dataUri);
-      if (fixed) dataUri = fixed;
+      const replaced = compositeStudioTileDataUri(dataUri);
+      if (replaced) dataUri = replaced;
       pixel = scoreTileDataUri(dataUri);
       vision = await visionOrSkip({
         dataUri,
@@ -175,10 +179,10 @@ export async function qcNewStudioTile(opts: {
   }
 
   if (vision.unavailable || vision.reason === "qa-unavailable") {
-    const pixelPass = Boolean(pixel && (pixel.ok || pixel.action === "pass" || pixel.reasons.length === 0));
+    const pixelPass = Boolean(pixel?.ok);
     const decision = visionUnavailableKeepsTile({
       unavailable: true,
-      pixelCutoff: Boolean(pixel?.cutoff),
+      pixelCutoff: false,
       pixelPass,
     });
     const pixelOk = decision.keep;
@@ -234,7 +238,7 @@ export async function qcNewStudioTile(opts: {
     ok: true,
     status: "pass",
     action,
-    reason: pixel ? `pixel pass; fill ${pixel.fill.toFixed(3)}; margin ${pixel.minMargin.toFixed(3)}` : action,
+    reason: measuredReason(pixel, "pixel pass"),
     dataUri,
     pixel,
     vision,
@@ -245,13 +249,14 @@ function inventedRearWing(
   tileDataUri: string,
   rearDataUri: string | undefined,
   visionWing: boolean,
-  rearSpoiler?: "yes" | "no" | "unclear",
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
 ): string | null {
   const tile = decodeJpegDataUri(tileDataUri);
   const tileWing = Boolean(tile && rearWingLikely(tile)) || visionWing;
   if (!tileWing) return null;
-  if (rearSpoiler === "no") return "invented rear wing; rear photo shows none";
-  if (rearSpoiler === "yes") return null;
+  if (rearSpoiler === "lip") return "invented rear wing; rear photo shows a lip, not a raised wing";
+  if (rearSpoiler === "none" || rearSpoiler === "no") return "invented rear wing; rear photo shows none";
+  if (raisedWing(rearSpoiler)) return null;
   if (!rearDataUri) return null;
   const rear = decodeJpegDataUri(rearDataUri);
   if (!rear || !findCarBox(rear)) return null;

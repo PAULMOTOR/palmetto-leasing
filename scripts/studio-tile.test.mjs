@@ -9,10 +9,14 @@ import jpeg from "jpeg-js";
 const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
-test("prompt rev is 18 with hero-shot roles and even floor", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "18"/);
+test("prompt rev is 19 with hero-shot roles and even floor", () => {
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = "19"/);
+  assert.match(promptSrc, /empty Palmetto studio/);
+  assert.match(promptSrc, /identity only/);
   assert.match(promptSrc, /Never invert/);
-  assert.match(promptSrc, /two-thirds of the square/);
+  assert.match(promptSrc, /Long-axis fill about 86%/);
+  assert.match(promptSrc, /copy its floor, light and camera only/);
+  assert.match(promptSrc, /contains no car/);
   assert.match(promptSrc, /BOTTOM edge/);
   assert.match(promptSrc, /Not a tiny toy/);
   assert.match(promptSrc, /never invent yellow/);

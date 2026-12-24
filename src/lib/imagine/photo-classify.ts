@@ -2,8 +2,8 @@
  * One batched low-detail vision call that labels gallery thumbs.
  * grok-4.5 first, grok-4.7 if that model is rejected.
  */
-import { clipQaLog, parseQaJson, qaMessageText, type QaContent } from "./tile-qa-parse";
-import type { PhotoRole, PhotoScore, SpoilerReading } from "./photo-pick";
+import { clipQaLog, parseQaJson, qaMessageText, type QaContent } from "./tile-qa-parse.ts";
+import type { PhotoRole, PhotoScore, SpoilerReading } from "./photo-pick.ts";
 
 const MODELS = ["grok-4.5", "grok-4.7"] as const;
 const ROLES = new Set<PhotoRole>(["front_3_4", "rear_3_4", "seats", "other", "junk"]);
@@ -35,15 +35,17 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
         {
           type: "text",
           text:
-            `Label each dealer photo of ONE car. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"no","reject":""}]}. ` +
+            `Label each dealer photo of ONE car. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"none","reject":""}]}. ` +
             `role is front_3_4, rear_3_4, seats, other, or junk. ` +
             `front_3_4: nose and one front corner, both headlights readable, whole car in frame, camera outside the car. ` +
             `rear_3_4: tail and one rear corner, whole car in frame. A straight rear or straight front is other. ` +
-            `seats: front seats visible, enough cabin to read seat colour and material. A dash, wheel, or door-card close-up is other. ` +
+            `seats: front seats visible enough to read seat colour and material. A cabin shot still counts as seats when the seats are visible, even if the wheel or dash is also in frame. A wheel-only, dash-only, or door-card close-up with no readable seat is other. ` +
             `junk: logo, banner, building, another car, collage, document, plate close-up. ` +
-            `fullCar is false if a bumper, roof, or mirror is cropped. doorsClosed is false if a door, hood, trunk, or engine cover is open. ` +
+            `fullCar is false if a bumper, roof, or mirror is cropped. For seats, fullCar is true when the seat cushions and backrests are readable. ` +
+            `doorsClosed is false if a door, hood, trunk, or engine cover is open. ` +
             `overlay is none, light, or heavy. heavy means a logo, price, phone, sold mark, or watermark covering the car. ` +
-            `light is good, dim, harsh, or night. spoilerVisible is yes, no, or unclear. ` +
+            `light is good, dim, harsh, or night. ` +
+            `spoilerVisible is raised, lip, none, or unclear. raised means a wing standing above the deck on stalks or with a visible gap. lip means a small integrated ducktail or lip that follows the body and does not stand up. A lip is not a raised wing. ` +
             `Score every index from 0 to ${opts.thumbs.length - 1}.`,
         },
       ];
@@ -61,7 +63,7 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
           model,
           temperature: 0,
           reasoning_effort: "low",
-          max_completion_tokens: 2500,
+          max_completion_tokens: 4000,
           messages: [{ role: "user", content }],
         }),
         signal: AbortSignal.timeout(45_000),
@@ -99,17 +101,25 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
   return { ok: false, error: lastError };
 }
 
-function readScores(parsed: Record<string, unknown> | null, count: number): PhotoScore[] | null {
+export function readScores(parsed: Record<string, unknown> | null, count: number): PhotoScore[] | null {
   const photos = parsed?.photos;
-  if (!Array.isArray(photos) || photos.length < count) return null;
+  if (!Array.isArray(photos) || !photos.length) return null;
   const out: PhotoScore[] = [];
+  let found = 0;
   for (let i = 0; i < count; i++) {
     const row = photos.find((p) => p && typeof p === "object" && Number((p as { i?: unknown }).i) === i) as
       | Record<string, unknown>
       | undefined;
-    if (!row) return null;
+    if (!row) {
+      out.push(unscored(i));
+      continue;
+    }
     const role = String(row.role || "");
-    if (!ROLES.has(role as PhotoRole)) return null;
+    if (!ROLES.has(role as PhotoRole)) {
+      out.push(unscored(i));
+      continue;
+    }
+    found += 1;
     out.push({
       i,
       role: role as PhotoRole,
@@ -123,9 +133,27 @@ function readScores(parsed: Record<string, unknown> | null, count: number): Phot
       reject: String(row.reject || ""),
     });
   }
-  return out;
+  return found ? out : null;
 }
 
-function spoilerOf(value: unknown): SpoilerReading {
-  return value === "yes" || value === "no" ? value : "unclear";
+function unscored(i: number): PhotoScore {
+  return {
+    i,
+    role: "other",
+    roleConfidence: 0,
+    fullCar: false,
+    doorsClosed: false,
+    overlay: "heavy",
+    light: "night",
+    sharp: false,
+    spoilerVisible: "unclear",
+    reject: "unscored",
+  };
+}
+
+export function spoilerOf(value: unknown): SpoilerReading {
+  if (value === "raised" || value === "yes") return "raised";
+  if (value === "lip") return "lip";
+  if (value === "none" || value === "no") return "none";
+  return "unclear";
 }

@@ -209,15 +209,16 @@ export async function mergeLiveGallery(
   listingUrl: string,
   opts?: { limit?: number; timeoutMs?: number },
 ): Promise<string[]> {
+  const cap = opts?.limit ?? 24;
   const have = listingPhotosInDealerOrder(photos || [], 8);
-  if (have.length >= 3) return listingPhotosInDealerOrder(photos || [], 16);
-  if (!listingUrl?.startsWith("http")) return listingPhotosInDealerOrder(photos || [], 16);
+  if (have.length >= 3) return listingPhotosInDealerOrder(photos || [], cap);
+  if (!listingUrl?.startsWith("http")) return listingPhotosInDealerOrder(photos || [], cap);
   const live = await Promise.race([
     fetchListingGallery(listingUrl, { limit: opts?.limit ?? 12 }),
     new Promise<{ photos: string[] }>((resolve) =>
       setTimeout(() => resolve({ photos: [] }), opts?.timeoutMs ?? 7_000),
     ),
   ]);
-  if (!live.photos.length) return listingPhotosInDealerOrder(photos || [], 16);
-  return listingPhotosInDealerOrder([...live.photos, ...(photos || [])], 16);
+  if (!live.photos.length) return listingPhotosInDealerOrder(photos || [], cap);
+  return listingPhotosInDealerOrder([...live.photos, ...(photos || [])], cap);
 }
