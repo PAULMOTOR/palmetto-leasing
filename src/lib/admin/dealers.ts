@@ -23,6 +23,11 @@ export type AdminDealer = {
   crm_onboard_url: string;
   portal_pin: string;
   show_handling: boolean;
+  autotrader_dealer_id: string;
+  crawl_enabled: boolean;
+  gallery_allowed: boolean;
+  source_status: string;
+  import_rank: number | null;
 };
 
 export const verifyAdminPin = createServerFn({ method: "POST" })
@@ -58,6 +63,11 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         crm_onboard_url: string | null;
         portal_pin: string | null;
         show_handling: boolean | null;
+        autotrader_dealer_id: string | null;
+        crawl_enabled: boolean | null;
+        gallery_allowed: boolean | null;
+        source_status: string | null;
+        import_rank: number | null;
       }>`
         select d.id, d.name, d.city, d.province, d.brands, d.website_url, d.inventory_url, d.active,
           (select count(*)::int from vehicles v where v.dealership_id = d.id and v.status = 'active') as vehicle_count,
@@ -65,7 +75,12 @@ export const listAdminDealers = createServerFn({ method: "GET" })
           coalesce(d.commission_pct, 1) as commission_pct,
           coalesce(d.crm_onboard_url, '') as crm_onboard_url,
           coalesce(d.portal_pin, '') as portal_pin,
-          coalesce(d.show_handling, true) as show_handling
+          coalesce(d.show_handling, true) as show_handling,
+          coalesce(d.autotrader_dealer_id, '') as autotrader_dealer_id,
+          coalesce(d.crawl_enabled, false) as crawl_enabled,
+          coalesce(d.gallery_allowed, true) as gallery_allowed,
+          coalesce(d.source_status, '') as source_status,
+          d.import_rank
         from dealerships d
         order by d.name
       `;
@@ -78,6 +93,11 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         crm_onboard_url: r.crm_onboard_url || "",
         portal_pin: (r.portal_pin || "").trim(),
         show_handling: r.show_handling !== false,
+        autotrader_dealer_id: r.autotrader_dealer_id || "",
+        crawl_enabled: Boolean(r.crawl_enabled),
+        gallery_allowed: r.gallery_allowed !== false,
+        source_status: r.source_status || "",
+        import_rank: r.import_rank == null ? null : Number(r.import_rank),
       }));
     } catch {
       return DEALERS.map((d) => ({
@@ -95,6 +115,11 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         crm_onboard_url: "",
         portal_pin: "",
         show_handling: !/ferrari/i.test(d.name) || !/alberta/i.test(d.name),
+        autotrader_dealer_id: "",
+        crawl_enabled: d.active,
+        gallery_allowed: d.active,
+        source_status: "",
+        import_rank: null,
       }));
     }
   });
@@ -106,8 +131,10 @@ export const updateDealer = createServerFn({ method: "POST" })
         token: z.string().min(1),
         id: z.string().min(1),
         name: z.string().min(1).max(120).optional(),
-        website_url: z.string().url().optional(),
+        website_url: z.union([z.string().url(), z.literal("")]).optional(),
         inventory_url: z.string().url().optional(),
+        crawl_enabled: z.boolean().optional(),
+        gallery_allowed: z.boolean().optional(),
         brands: z.string().max(200).optional(),
         city: z.string().max(80).optional(),
         province: z.string().max(8).optional(),
@@ -139,10 +166,12 @@ export const updateDealer = createServerFn({ method: "POST" })
         commission_pct = coalesce(${data.commission_pct ?? null}, commission_pct),
         crm_onboard_url = coalesce(${data.crm_onboard_url ?? null}, crm_onboard_url),
         portal_pin = coalesce(${data.portal_pin ?? null}, portal_pin),
-        show_handling = coalesce(${data.show_handling ?? null}, show_handling)
+        show_handling = coalesce(${data.show_handling ?? null}, show_handling),
+        crawl_enabled = coalesce(${data.crawl_enabled ?? null}, crawl_enabled),
+        gallery_allowed = coalesce(${data.gallery_allowed ?? null}, gallery_allowed)
       where id = ${data.id}
     `;
-    if (data.inventory_url || data.active === true) {
+    if (data.inventory_url || data.active === true || data.crawl_enabled === true) {
       try {
         await runInventoryCrawl({
           dealerIds: [data.id],
@@ -192,7 +221,7 @@ export const addDealer = createServerFn({ method: "POST" })
         city: z.string().min(1).max(80),
         province: z.string().min(1).max(8),
         brands: z.string().max(200).default(""),
-        website_url: z.string().url(),
+        website_url: z.union([z.string().url(), z.literal("")]).default(""),
         inventory_url: z.string().url(),
         active: z.boolean().default(true),
       })
@@ -207,11 +236,12 @@ export const addDealer = createServerFn({ method: "POST" })
       .slice(0, 48);
     const sql = await getSql();
     const inventoryUrl = normalizeInventoryUrl(data.inventory_url);
+    const websiteUrl = data.website_url.trim() || inventoryUrl;
     await sql`
       insert into dealerships (id, name, city, province, brands, website_url, inventory_url, active)
       values (
         ${id}, ${data.name}, ${data.city}, ${data.province}, ${data.brands},
-        ${data.website_url}, ${inventoryUrl}, ${data.active}
+        ${websiteUrl}, ${inventoryUrl}, ${data.active}
       )
       on conflict (id) do update set
         name = excluded.name,

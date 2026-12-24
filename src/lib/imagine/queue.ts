@@ -1,5 +1,7 @@
+import { compareTileQueueRows } from "./tile-queue-rank";
+
 /**
- * Paint one rooftop per pass (3 tiles). Never round-robin across dealers —
+ * Paint one rooftop per pass. Never round-robin across dealers —
  * that leaves every store half-finished and burns the budget on unreadable
  * AutoTrader crops.
  */
@@ -28,6 +30,22 @@ export function pickOneDealerImagineBatch<T extends { dealership_id: string }>(
     dealer = keys.find((k) => k > prefer) || keys[0]!;
   }
   return (queues.get(dealer) || []).slice(0, cap);
+}
+
+/** Budget-aware crawl batch: Tier A first, then highest price, across rooftops. */
+export function pickImagineBatch<
+  T extends {
+    dealership_id: string;
+    year?: number | string | null;
+    make?: string | null;
+    model?: string | null;
+    trim?: string | null;
+    price_cents?: number | string | null;
+  },
+>(rows: T[], limit: number): T[] {
+  const cap = Math.max(0, limit);
+  if (!rows.length || cap === 0) return [];
+  return rows.slice().sort(compareTileQueueRows).slice(0, cap);
 }
 
 export const IMAGINE_SPEC_KEYS = [

@@ -60,6 +60,7 @@ function toVehicleCard(item: SeedVehicle, dealer: SeedDealer, settings: QuoteSet
     dealer_name: dealer.name,
     dealer_city: dealer.city,
     dealer_province: dealer.province,
+    gallery_allowed: true,
     monthly_payment_cents: quote.monthlyPaymentCents,
     specs: item.specs,
     photos,

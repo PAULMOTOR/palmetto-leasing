@@ -149,19 +149,20 @@ test("D2C dealer thumbs upgrade mb/s8 to the full cb photograph", () => {
   );
 });
 
-test("crawl paints one rooftop per pass and keeps Imagine skip flags", () => {
+test("crawl paints a budgeted Tier A then price batch and keeps Imagine skip flags", () => {
   const run = readFileSync(new URL("../src/lib/crawler/run.ts", import.meta.url), "utf8");
   const queue = readFileSync(new URL("../src/lib/imagine/queue.ts", import.meta.url), "utf8");
   const batch = readFileSync(new URL("../src/lib/imagine/batch-thumbs.ts", import.meta.url), "utf8");
   assert.match(queue, /export function pickOneDealerImagineBatch/);
+  assert.match(queue, /export function pickImagineBatch/);
   assert.match(queue, /export function mergeListingSpecs/);
-  assert.match(run, /pickOneDealerImagineBatch/);
+  assert.match(run, /pickImagineBatch/);
   assert.match(run, /mergeListingSpecs/);
   assert.match(run, /imagineSkip/);
   assert.match(run, /resetSkip: photosChanged/);
   assert.match(run, /mergeLiveGallery/);
   assert.doesNotMatch(run, /roundRobinByDealer/);
-  assert.match(batch, /pickOneDealerImagineBatch/);
+  assert.match(batch, /pickImagineBatch/);
   assert.match(batch, /mergeLiveGallery/);
   assert.match(queue, /opts\?\.resetSkip/);
 

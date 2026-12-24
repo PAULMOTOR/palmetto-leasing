@@ -337,8 +337,15 @@ export function VehicleQuotePanel({
     writeShopperProvince(next);
   };
 
+  const galleryAllowed = vehicle.gallery_allowed !== false;
+
   useEffect(() => {
     let cancelled = false;
+    if (!galleryAllowed) {
+      setGallery([]);
+      setGalleryLoading(false);
+      return;
+    }
     setGalleryLoading(true);
     getVehicleGallery({
       data: {
@@ -387,6 +394,7 @@ export function VehicleQuotePanel({
     vehicle.model,
     vehicle.photos,
     vehicle.thumbnail_url,
+    galleryAllowed,
   ]);
 
   async function onApply(e: React.FormEvent) {
@@ -697,12 +705,14 @@ export function VehicleQuotePanel({
             </div>
           </div>
 
-          <ListingGallery
-            photos={gallery}
-            loading={galleryLoading}
-            onOpen={(i) => setLightboxIndex(i)}
-            onPhotosChange={setGallery}
-          />
+          {galleryAllowed ? (
+            <ListingGallery
+              photos={gallery}
+              loading={galleryLoading}
+              onOpen={(i) => setLightboxIndex(i)}
+              onPhotosChange={setGallery}
+            />
+          ) : null}
         </>
       )}
 

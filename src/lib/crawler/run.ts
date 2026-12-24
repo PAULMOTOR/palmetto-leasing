@@ -22,11 +22,14 @@ import { bareAutoscoutUrl, selectImagineRefs, imageIdentityKey } from "@/lib/lea
 import { mergeLiveGallery } from "@/lib/leasing/fetch-listing-gallery";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { sweepDeadListings } from "./dead-listings";
-import { mergeListingSpecs, pickOneDealerImagineBatch } from "@/lib/imagine/queue";
+import { mergeListingSpecs, pickImagineBatch } from "@/lib/imagine/queue";
+import { imagineMaxPerCrawl } from "@/lib/imagine/tile-queue-rank";
+import { GTA_ROOFTOP_AT_IDS, parseAutoTraderDealerId } from "@/lib/admin/dealer-import";
 
 const PREMIUM_THRESHOLD_CENTS = PREMIUM_MIN_CENTS;
 const POOL_VERSION = "12-oem-partners";
-const MAX_IMAGINE_PER_CRAWL = Number(process.env.IMAGINE_MAX_PER_CRAWL || 3);
+const MAX_IMAGINE_PER_CRAWL = imagineMaxPerCrawl();
+const CRAWL_SHARD_SIZE = Math.max(1, Number(process.env.CRAWL_DEALERS_PER_RUN || 6) || 6);
 
 let seedChain: Promise<unknown> = Promise.resolve();
 function enqueueSeed<T>(fn: () => Promise<T>): Promise<T> {
@@ -55,6 +58,7 @@ export async function runInventoryCrawl(opts?: {
   forceIncludeAll?: boolean;
   generateThumbs?: boolean;
   dealerIds?: string[];
+  shard?: boolean;
 }) {
   return enqueueSeed(() => runInventoryCrawlInner(opts));
 }
@@ -87,6 +91,7 @@ async function runInventoryCrawlInner(opts?: {
   forceIncludeAll?: boolean;
   generateThumbs?: boolean;
   dealerIds?: string[];
+  shard?: boolean;
 }): Promise<CrawlResult> {
   const sql = await getSql();
   const wantThumbs = opts?.generateThumbs !== false;
@@ -209,29 +214,68 @@ async function runInventoryCrawlInner(opts?: {
       `;
     }
 
-    const activeDealers = await sql<{
+    const eligibleDealers = await sql<{
       id: string;
       inventory_url: string;
       name: string;
       website_url: string;
+      autotrader_dealer_id: string;
+      crawl_enabled: boolean;
+      active: boolean;
     }>`
-      select id, inventory_url, name, website_url from dealerships where active = true
+      select id, inventory_url, name, website_url,
+             coalesce(autotrader_dealer_id, '') as autotrader_dealer_id,
+             coalesce(crawl_enabled, false) as crawl_enabled,
+             active
+      from dealerships
+      where crawl_enabled = true or active = true
     `;
     // Never crawl retired IDs even if somehow still present
     const retired = new Set<string>(RETIRED_DEALER_IDS as unknown as string[]);
-    const only = (opts?.dealerIds || []).filter(Boolean);
-    const crawlDealers = activeDealers.filter((d) => {
+    const gtaRooftopLive = eligibleDealers.some((d) => {
+      const at = d.autotrader_dealer_id || parseAutoTraderDealerId(d.inventory_url);
+      return (GTA_ROOFTOP_AT_IDS as readonly string[]).includes(at) && (d.crawl_enabled || d.active);
+    });
+    let only = (opts?.dealerIds || []).filter(Boolean);
+    if (opts?.shard && !only.length) {
+      const pool = eligibleDealers
+        .filter((d) => !retired.has(d.id))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const cursorRow = await sql<{ value: string }>`
+        select value from app_meta where key = 'crawl_shard_cursor' limit 1
+      `;
+      const cursor = (cursorRow[0]?.value || "").trim();
+      const start = cursor ? pool.findIndex((d) => d.id > cursor) : 0;
+      const from = start < 0 ? 0 : start;
+      const shard = [...pool.slice(from), ...pool.slice(0, from)].slice(0, CRAWL_SHARD_SIZE);
+      only = shard.map((d) => d.id);
+      const last = shard[shard.length - 1]?.id || "";
+      if (last) {
+        await sql`
+          insert into app_meta (key, value, updated_at)
+          values ('crawl_shard_cursor', ${last}, now())
+          on conflict (key) do update set value = excluded.value, updated_at = now()
+        `;
+      }
+      notes.push(`Crawl shard: ${only.join(", ") || "(none)"}`);
+    }
+    const crawlDealers = eligibleDealers.filter((d) => {
       if (retired.has(d.id)) return false;
       if (only.length) return only.includes(d.id);
       return true;
     });
     const partial = only.length > 0;
     const activeIds = new Set(
-      (partial ? activeDealers : crawlDealers).filter((d) => !retired.has(d.id)).map((d) => d.id),
+      eligibleDealers.filter((d) => !retired.has(d.id) && d.active).map((d) => d.id),
     );
 
     const liveFeed: SeedVehicle[] = [];
     for (const d of crawlDealers) {
+      if (d.id === "grand-touring-autos" && gtaRooftopLive) {
+        sources[d.id] = "skipped";
+        notes.push("Grand Touring group site skipped — rooftop AutoTrader crawls are enabled");
+        continue;
+      }
       const result = await fetchDealerInventory(d.id, d.inventory_url, {
         name: d.name,
         websiteUrl: d.website_url,
@@ -299,10 +343,12 @@ async function runInventoryCrawlInner(opts?: {
         thumbnail_source: string;
         specs_json: string;
         dealer_listing_url: string;
+        price_cents: number;
       }>`
         select id, dealership_id, year, make, model, trim, exterior_color, interior_color, body_style,
                photo_urls, thumbnail_url, coalesce(thumbnail_source, '') as thumbnail_source,
-               specs_json, coalesce(dealer_listing_url, '') as dealer_listing_url
+               specs_json, coalesce(dealer_listing_url, '') as dealer_listing_url,
+               price_cents
         from vehicles
         where status = 'active'
           and (
@@ -311,10 +357,8 @@ async function runInventoryCrawlInner(opts?: {
             or thumbnail_url not like 'data:image/%'
             or coalesce(thumbnail_source, '') = 'inferred'
           )
-        order by
-          case when coalesce(thumbnail_source, '') = 'inferred' then 0 else 1 end,
-          price_cents desc
-        limit 400
+        order by price_cents desc
+        limit 800
       `;
       const eligible = candidates.filter((item) => {
         const specs = parseSpecs(item.specs_json || "{}");
@@ -332,21 +376,7 @@ async function runInventoryCrawlInner(opts?: {
         if (!studio) return !placeholder && (actual || Boolean(item.dealer_listing_url));
         return false;
       });
-      const lastDealerRow = await sql<{ value: string }>`
-        select value from app_meta where key = 'imagine_last_dealer' limit 1
-      `;
-      const batch = pickOneDealerImagineBatch(
-        eligible,
-        MAX_IMAGINE_PER_CRAWL,
-        lastDealerRow[0]?.value,
-      );
-      if (batch[0]?.dealership_id) {
-        await sql`
-          insert into app_meta (key, value, updated_at)
-          values ('imagine_last_dealer', ${batch[0].dealership_id}, now())
-          on conflict (key) do update set value = excluded.value, updated_at = now()
-        `;
-      }
+      const batch = pickImagineBatch(eligible, MAX_IMAGINE_PER_CRAWL);
 
       for (const item of batch) {
         const stored = parsePhotos(item.photo_urls);
@@ -451,9 +481,7 @@ async function runInventoryCrawlInner(opts?: {
           }
         }
       }
-      notes.push(
-        `Imagine tiles: ${imagined}/${batch.length} ${batch[0]?.dealership_id || ""} (one rooftop per pass)`.trim(),
-      );
+      notes.push(`Imagine tiles: ${imagined}/${batch.length} (Tier A, then price)`);
     } else if (wantThumbs) {
       notes.push("XAI_API_KEY unset — unpainted listings stay off the shopper grid");
     }
@@ -464,6 +492,11 @@ async function runInventoryCrawlInner(opts?: {
     `;
     for (const row of active) {
       if (retired.has(row.dealership_id) || !activeIds.has(row.dealership_id)) {
+        await sql`delete from vehicles where id = ${row.id}`;
+        removed += 1;
+        continue;
+      }
+      if (row.dealership_id === "grand-touring-autos" && gtaRooftopLive) {
         await sql`delete from vehicles where id = ${row.id}`;
         removed += 1;
         continue;

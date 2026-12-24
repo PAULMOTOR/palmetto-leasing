@@ -60,6 +60,8 @@ export type HandoffPayload = {
   site?: string;
   createdAt?: string;
   application?: Record<string, unknown>;
+  notifyDealer?: boolean;
+  leadOrigin?: string;
 };
 
 export type HandoffResult = {
@@ -154,10 +156,11 @@ export async function handoffLeaseToCrm(input: {
     localName: input.dealerName,
   });
   const dealerName = field(input.dealerName);
+  const publicLead = input.source === "apply_now" || input.source === "lease_quote" || !input.source;
   const dealer = {
     ...(dealerSlug ? { slug: dealerSlug } : {}),
     name: dealerName,
-    email: field(input.dealerEmail),
+    email: "",
     city: field(input.dealerCity),
     province: field(input.dealerProvince),
   };
@@ -202,7 +205,9 @@ export async function handoffLeaseToCrm(input: {
     income: field(app.annualIncome),
     vehicle: input.vehicleLabel,
     notes: input.notes || "",
-    source: input.source || "apply_now",
+    source: publicLead ? "palmetto_consumer" : input.source || "apply_now",
+    notifyDealer: false,
+    leadOrigin: publicLead ? "palmetto_consumer" : input.source || "apply_now",
     site,
     createdAt: new Date().toISOString(),
     application: input.application

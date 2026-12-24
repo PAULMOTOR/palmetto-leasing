@@ -155,7 +155,7 @@ export default defineConfig(({ command }) => ({
             serverDir: "./server",
             vercel: {
               functions: {
-                maxDuration: 120,
+                maxDuration: 300,
                 memory: 1024,
               },
             },

@@ -24,6 +24,11 @@ export function ensurePortalSchema(): Promise<void> {
       `alter table dealerships add column if not exists show_handling boolean not null default true`,
       `alter table dealerships add column if not exists contact_email text not null default ''`,
       `alter table dealerships add column if not exists crm_onboard_url text not null default ''`,
+      `alter table dealerships add column if not exists autotrader_dealer_id text not null default ''`,
+      `alter table dealerships add column if not exists crawl_enabled boolean not null default false`,
+      `alter table dealerships add column if not exists gallery_allowed boolean not null default true`,
+      `alter table dealerships add column if not exists source_status text not null default ''`,
+      `alter table dealerships add column if not exists import_rank integer`,
       `alter table crm_leads add column if not exists missing_docs text not null default '[]'`,
       `alter table crm_leads add column if not exists contract_status text not null default 'none'`,
       `alter table crm_leads add column if not exists buyout_cents bigint`,
@@ -71,6 +76,22 @@ export function ensurePortalSchema(): Promise<void> {
           }
         }
       }
+    }
+    try {
+      const onboard = await sql<{ key: string }>`
+        select key from app_meta where key = 'dealer_onboard_backfill' limit 1
+      `;
+      if (!onboard[0]) {
+        await sql`update dealerships set crawl_enabled = true where active = true`;
+        await sql`update dealerships set gallery_allowed = true`;
+        await sql`
+          insert into app_meta (key, value, updated_at)
+          values ('dealer_onboard_backfill', '1', now())
+          on conflict (key) do nothing
+        `;
+      }
+    } catch {
+      /* columns not ready yet */
     }
     try {
       const flagged = await sql<{ key: string }>`
