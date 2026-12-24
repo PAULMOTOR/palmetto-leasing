@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Phone, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
 import { z } from "zod";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
@@ -11,7 +11,7 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
-import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
+import { whatsappHref } from "@/lib/leasing/contact";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
@@ -275,30 +275,23 @@ function InventoryPage() {
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
 
-      <section className="border-b border-border/70 pt-8 pb-8 sm:pt-10 sm:pb-10">
+      <section className="border-b border-border/70 pt-4 pb-3 sm:pt-5 sm:pb-4">
         <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
-          Secure application · transparent payment
+          Secure application · 5-minute approval · Canada-wide leasing · Plus applicable tax
         </p>
-        <h1 className="mt-3 max-w-2xl font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
           Lease a luxury, exotic, or collector car in Canada.
         </h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-[15px]">
+        <p className="mt-1.5 text-sm leading-snug text-fg-muted sm:text-[15px]">
           Photographed inventory, a live monthly quote, and 5-minute approval — with Canada-wide
           leasing and delivery from Palmetto.
         </p>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <a
             href="#inventory-grid"
             className="inline-flex h-11 items-center justify-center rounded-full bg-palmetto px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
           >
             Browse inventory
-          </a>
-          <a
-            href={telHref()}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-brass px-5 text-sm font-medium text-palmetto transition-colors hover:bg-surface"
-          >
-            <Phone className="size-4" aria-hidden />
-            {CONTACT.phoneDisplay}
           </a>
           {wa ? (
             <a
@@ -313,38 +306,11 @@ function InventoryPage() {
         </div>
       </section>
 
-      <section
-        aria-label="Why Palmetto"
-        className="grid gap-4 border-b border-border/70 py-6 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        {[
-          { title: "Secure application", body: "Apply online with a live monthly quote, plus applicable tax." },
-          { title: "5-minute approval", body: "Apply online and hear back while the car is still in view." },
-          { title: "Canada-wide", body: "Leasing and delivery for buyers from coast to coast." },
-          {
-            title: "Talk to us",
-            body: CONTACT.phoneDisplay,
-            href: telHref(),
-          },
-        ].map((item) => (
-          <div key={item.title} className="rounded-[var(--radius-lg)] bg-surface px-4 py-4 shadow-[var(--shadow-card)]">
-            <p className="text-[11px] font-medium tracking-[0.16em] text-brass uppercase">{item.title}</p>
-            {item.href ? (
-              <a href={item.href} className="mt-1 block text-sm font-medium text-palmetto hover:underline">
-                {item.body}
-              </a>
-            ) : (
-              <p className="mt-1 text-sm leading-relaxed text-fg-muted">{item.body}</p>
-            )}
-          </div>
-        ))}
-      </section>
-
       <div
         id="inventory-filters"
-        className="sticky top-[4.75rem] z-30 border-b border-border/70 bg-[var(--color-bg)]/95 py-4 backdrop-blur-md sm:top-[5.25rem]"
+        className="sticky top-[4.75rem] z-30 border-b border-border/70 bg-[var(--color-bg)]/95 py-2.5 backdrop-blur-md sm:top-[5.25rem]"
       >
-        <p className="mb-2.5 text-[13px] text-fg-muted">
+        <p className="mb-1.5 text-[13px] text-fg-muted">
           {loading
             ? "Loading…"
             : `${filtered.length} Available Vehicle${filtered.length === 1 ? "" : "s"}`}
@@ -440,7 +406,7 @@ function InventoryPage() {
         </div>
       </div>
 
-      <div className="pt-6">
+      <div className="pt-3">
         {loading ? (
           <div className="flex min-h-[40vh] items-center justify-center text-fg-muted">
             <Loader2 className="size-6 animate-spin" />
@@ -459,7 +425,7 @@ function InventoryPage() {
             )}
           </div>
         ) : (
-          <div ref={gridRef} id="inventory-grid" className="scroll-mt-36 sm:scroll-mt-44">
+          <div ref={gridRef} id="inventory-grid" className="scroll-mt-32 sm:scroll-mt-36">
             <div
               key={currentPage}
               className="grid min-w-0 grid-cols-1 gap-4 overflow-x-clip sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
