@@ -188,6 +188,17 @@ export function ensureTrackSessionId(): string {
   return id;
 }
 
+export function isTestAdSession(input: {
+  sessionId?: string | null;
+  gclid?: string | null;
+  utm_campaign?: string | null;
+}): boolean {
+  const id = String(input.sessionId || "");
+  const gclid = String(input.gclid || "").trim().toUpperCase();
+  const campaign = String(input.utm_campaign || "").trim().toLowerCase();
+  return gclid === "TEST-PALMETTO" || campaign === "test" || /(?:^|_)TEST(?:_|$)/i.test(id);
+}
+
 export function sanitizeFieldName(raw: string | null | undefined): string {
   return String(raw || "")
     .replace(/\s+/g, " ")

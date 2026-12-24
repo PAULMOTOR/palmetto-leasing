@@ -26,8 +26,10 @@ async function emailsSentToday(): Promise<number> {
   const sql = await getSql();
   const { day } = etParts();
   const rows = await sql<{ n: number }>`
-    select count(*)::int as n from ad_alert_log
-    where (sent_at at time zone 'America/Toronto')::date = ${day}::date
+    select count(*)::int as n from ad_alert_log l
+    left join ad_sessions s on s.id = l.session_id
+    where (l.sent_at at time zone 'America/Toronto')::date = ${day}::date
+      and coalesce(s.is_test, false) = false
   `;
   return Number(rows[0]?.n ?? 0);
 }
@@ -83,6 +85,12 @@ export async function runAdAlertCron(): Promise<{
     return { mode, summaries: 0, digest: 0, forcedDigest: false };
   }
   const sql = await getSql();
+  await sql`
+    update ad_sessions
+    set is_test = true
+    where coalesce(is_test, false) = false
+      and (gclid = 'TEST-PALMETTO' or lower(utm_campaign) = 'test' or id ilike '%TEST%')
+  `;
   const sentToday = await emailsSentToday();
   const forcedDigest = shouldForceDigest(sentToday);
   const digestMode = mode === "digest" || forcedDigest;
@@ -92,7 +100,7 @@ export async function runAdAlertCron(): Promise<{
     if (hour !== 8) return { mode, summaries: 0, digest: 0, forcedDigest };
     const sessions = await sql<AdSessionRow>`
       select * from ad_sessions
-      where action_count > 0 and digest_sent_at is null
+      where action_count > 0 and digest_sent_at is null and coalesce(is_test, false) = false
       order by last_activity_at desc
       limit 100
     `;
@@ -121,6 +129,7 @@ export async function runAdAlertCron(): Promise<{
     select * from ad_sessions
     where action_count > 0
       and summary_sent_at is null
+      and coalesce(is_test, false) = false
       and last_activity_at <= ${idleBefore}
     order by last_activity_at asc
     limit 40

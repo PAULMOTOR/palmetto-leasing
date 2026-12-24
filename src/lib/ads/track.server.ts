@@ -3,6 +3,7 @@ import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import {
   ACTION_EVENTS,
   furthestStep,
+  isTestAdSession,
   isTrackedAdTouch,
   sanitizeApplicant,
   sanitizeFieldName,
@@ -73,15 +74,20 @@ export async function ingestAdTrack(input: {
   const anonymous = isAnonymousAdSession({ headers: input.request.headers, consent: input.consent });
   const geo = geoForSession({ headers: input.request.headers, anonymous });
   const language = input.language === "fr" ? "fr" : "en";
+  const isTest = isTestAdSession({
+    sessionId,
+    gclid: input.touch.gclid,
+    utm_campaign: input.touch.utm_campaign,
+  });
 
   await sql`
     insert into ad_sessions (
-      id, anonymous, consent_analytics, consent_ads,
+      id, anonymous, consent_analytics, consent_ads, is_test,
       gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
       keyword, matchtype, campaignid, adgroupid, variant, language, device,
       city, province, country, landing_url, last_activity_at
     ) values (
-      ${sessionId}, ${anonymous}, ${input.consent.analytics}, ${input.consent.ads},
+      ${sessionId}, ${anonymous}, ${input.consent.analytics}, ${input.consent.ads}, ${isTest},
       ${clip(input.touch.gclid)}, ${clip(input.touch.gbraid)}, ${clip(input.touch.wbraid)},
       ${clip(input.touch.utm_source, 120)}, ${clip(input.touch.utm_medium, 120)},
       ${clip(input.touch.utm_campaign, 180)}, ${clip(input.touch.utm_term, 180)},
@@ -97,6 +103,7 @@ export async function ingestAdTrack(input: {
       anonymous = excluded.anonymous,
       consent_analytics = excluded.consent_analytics,
       consent_ads = excluded.consent_ads,
+      is_test = ad_sessions.is_test or excluded.is_test,
       city = case when excluded.anonymous then '' else coalesce(nullif(excluded.city, ''), ad_sessions.city) end,
       province = case when excluded.anonymous then '' else coalesce(nullif(excluded.province, ''), ad_sessions.province) end,
       country = case when excluded.anonymous then '' else coalesce(nullif(excluded.country, ''), ad_sessions.country) end
@@ -213,9 +220,11 @@ async function ensureAdTrackingSchema(sql: Awaited<ReturnType<typeof getSql>>) {
       instant_apply_sent_at timestamptz,
       instant_call_sent_at timestamptz,
       summary_sent_at timestamptz,
-      digest_sent_at timestamptz
+      digest_sent_at timestamptz,
+      is_test boolean not null default false
     )
   `;
+  await sql`alter table ad_sessions add column if not exists is_test boolean not null default false`;
   await sql`
     create table if not exists ad_events (
       id bigserial primary key,
