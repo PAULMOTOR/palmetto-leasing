@@ -52,6 +52,7 @@ export type AdminRenderRow = {
     front?: { url: string; confidence: number; quality: number; band: string; source: string; reason?: string };
     rear?: { url: string; confidence: number; quality: number; band: string; source: string; spoiler?: string; reason?: string };
     seats?: { url: string; confidence: number; quality: number; band: string; source: string; reason?: string };
+    topSurface?: { facts: string };
   } | null;
 };
 

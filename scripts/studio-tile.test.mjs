@@ -30,7 +30,7 @@ test("prompt rev is 21 with hero-shot roles and studio light", () => {
   assert.match(promptSrc, /REAR 3\/4/);
   assert.match(promptSrc, /NEVER invent a spoiler/);
   assert.match(promptSrc, /authority for livery/);
-  assert.match(promptSrc, /THREE_QUARTER_PROMPT_REV = "34-v3"/);
+  assert.match(promptSrc, /THREE_QUARTER_PROMPT_REV = "34-v4"/);
   assert.match(promptSrc, /infinity cove/);
   assert.match(promptSrc, /No horizon line/);
   assert.match(promptSrc, /LOCKED POSE three-quarter v2/);

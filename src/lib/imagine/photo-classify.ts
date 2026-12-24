@@ -3,13 +3,13 @@
  * grok-4.5 first, grok-4.7 if that model is rejected.
  */
 import { clipQaLog, parseQaJson, qaMessageText, type QaContent } from "./tile-qa-parse.ts";
-import type { PhotoRole, PhotoScore, SpoilerReading } from "./photo-pick.ts";
+import type { PhotoRole, PhotoScore, RoofView, SpoilerReading, TopSurfaceFacts } from "./photo-pick.ts";
 
 const MODELS = ["grok-4.5", "grok-4.7"] as const;
 const ROLES = new Set<PhotoRole>(["front_3_4", "rear_3_4", "seats", "other", "junk"]);
 
 export type ClassifyResult =
-  | { ok: true; scores: PhotoScore[]; model: string; inputTokens: number; outputTokens: number }
+  | { ok: true; scores: PhotoScore[]; topSurface: TopSurfaceFacts; model: string; inputTokens: number; outputTokens: number }
   | { ok: false; error: string };
 
 export async function classifyGalleryThumbs(opts: {
@@ -35,7 +35,7 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
         {
           type: "text",
           text:
-            `Label each dealer photo of ONE car. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"none","reject":""}]}. ` +
+            `Label each dealer photo of ONE car. The photos are the source of truth. Do not infer stripes, a rear window, or a variant from the model name. Return ONLY JSON: {"photos":[{"i":0,"role":"front_3_4","roleConfidence":0.0,"fullCar":true,"doorsClosed":true,"overlay":"none","light":"good","sharp":true,"spoilerVisible":"none","roofView":"low","reject":""}],"topSurface":{"facts":"","stripes":"unclear","stripeColour":"","rearDeck":"unclear","variant":""}}. ` +
             `role is front_3_4, rear_3_4, seats, other, or junk. ` +
             `front_3_4: nose and one front corner, both headlights readable, whole car in frame, camera outside the car. ` +
             `rear_3_4: tail and one rear corner, whole car in frame. A straight rear or straight front is other. ` +
@@ -46,6 +46,9 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
             `overlay is none, light, or heavy. heavy means a logo, price, phone, sold mark, or watermark covering the car. ` +
             `light is good, dim, harsh, or night. ` +
             `spoilerVisible is raised, lip, none, or unclear. raised means a wing standing above the deck on stalks or with a visible gap. lip means a small integrated ducktail or lip that follows the body and does not stand up. A lip is not a raised wing. ` +
+            `roofView is high when the camera looks down enough to read the roof and rear deck, low when those surfaces are barely visible, none when they are hidden. ` +
+            `topSurface.facts is one short line from THESE photos only: roof and rear-deck livery, whether stripes are present and their colour, whether the rear deck is glass or a louvred body-colour panel, the hood blade if visible, and the exact variant only when the photos show it. ` +
+            `topSurface.stripes is yes, none, or unclear. stripeColour is the stripe colour or empty. rearDeck is glass, louvres, or unclear. variant is the photo-visible variant or empty. ` +
             `Score every index from 0 to ${opts.thumbs.length - 1}.`,
         },
       ];
@@ -89,6 +92,7 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
       return {
         ok: true,
         scores,
+        topSurface: readTopSurface(parsed),
         model,
         inputTokens: Number(json.usage?.prompt_tokens || 0),
         outputTokens: Number(json.usage?.completion_tokens || 0),
@@ -131,6 +135,7 @@ export function readScores(parsed: Record<string, unknown> | null, count: number
       sharp: row.sharp !== false,
       spoilerVisible: spoilerOf(row.spoilerVisible),
       reject: String(row.reject || ""),
+      roofView: roofViewOf(row.roofView),
     });
   }
   return found ? out : null;
@@ -148,6 +153,25 @@ function unscored(i: number): PhotoScore {
     sharp: false,
     spoilerVisible: "unclear",
     reject: "unscored",
+  };
+}
+
+export function roofViewOf(value: unknown): RoofView {
+  if (value === "high" || value === "low" || value === "none") return value;
+  return "none";
+}
+
+export function readTopSurface(parsed: Record<string, unknown> | null): TopSurfaceFacts {
+  const row = parsed?.topSurface && typeof parsed.topSurface === "object" ? (parsed.topSurface as Record<string, unknown>) : {};
+  const stripes = row.stripes === "yes" || row.stripes === "none" ? row.stripes : "unclear";
+  const rearDeck = row.rearDeck === "glass" || row.rearDeck === "louvres" ? row.rearDeck : "unclear";
+  const facts = String(row.facts || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  return {
+    facts,
+    stripes,
+    stripeColour: String(row.stripeColour || "").replace(/\s+/g, " ").trim().slice(0, 40),
+    rearDeck,
+    variant: String(row.variant || "").replace(/\s+/g, " ").trim().slice(0, 80),
   };
 }
 

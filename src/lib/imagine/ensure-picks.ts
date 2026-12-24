@@ -66,6 +66,7 @@ export async function ensureTilePicks(opts: {
         ...stored!,
         pickRev: TILE_PICK_REV,
         scores,
+        topSurface: stored!.topSurface,
         needs: needsLabel(stored!.front, stored!.rear),
       },
       classified: false,
@@ -154,7 +155,11 @@ export async function ensureTilePicks(opts: {
   const galleryKeys = new Set(
     pickRows.map((c) => imageIdentityKey(c.url)).concat(opts.photos.map((url) => imageIdentityKey(url))),
   );
-  const merged = { ...keepAdminSlots(picked, stored, galleryKeys), scores: classified.scores };
+  const merged = {
+    ...keepAdminSlots(picked, stored, galleryKeys),
+    scores: classified.scores,
+    topSurface: classified.topSurface,
+  };
   logIdentify({
     vehicle: opts.vehicle,
     candidateCount: pickRows.length,
@@ -212,6 +217,7 @@ export function keepAdminSlots(next: TilePicks, stored: TilePicks | null, galler
     rear,
     seats,
     needs: needsLabel(front, rear),
+    topSurface: next.topSurface || stored.topSurface,
   };
 }
 

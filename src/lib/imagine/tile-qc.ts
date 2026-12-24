@@ -41,6 +41,8 @@ async function visionOrSkip(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   pose?: TilePose;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  sourcePhotos?: { front?: string; rear?: string };
+  topSurfaceFacts?: string;
 }): Promise<TileQa> {
   if (opts.review) {
     return opts.review({ dataUri: opts.dataUri, car: opts.car, apiKey: opts.apiKey || "" });
@@ -64,6 +66,8 @@ async function visionOrSkip(opts: {
     apiKey: opts.apiKey,
     pose: opts.pose,
     rearSpoiler: opts.rearSpoiler,
+    sourcePhotos: opts.sourcePhotos,
+    topSurfaceFacts: opts.topSurfaceFacts,
   });
 }
 
@@ -86,6 +90,8 @@ export async function qcNewStudioTile(opts: {
   rearDataUri?: string;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   pose?: TilePose;
+  sourcePhotos?: { front?: string; rear?: string };
+  topSurfaceFacts?: string;
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
   let pixel = scoreTileDataUri(dataUri);
@@ -180,6 +186,8 @@ export async function qcNewStudioTile(opts: {
     review: opts.review,
     pose: opts.pose,
     rearSpoiler: opts.rearSpoiler,
+    sourcePhotos: opts.sourcePhotos,
+    topSurfaceFacts: opts.topSurfaceFacts,
   });
   if (!vision.ok && vision.inverted && opts.pose !== "three-quarter-v2") {
     const rotated = rotate180DataUri(dataUri);
@@ -196,6 +204,8 @@ export async function qcNewStudioTile(opts: {
         review: opts.review,
         pose: opts.pose,
         rearSpoiler: opts.rearSpoiler,
+        sourcePhotos: opts.sourcePhotos,
+        topSurfaceFacts: opts.topSurfaceFacts,
       });
     }
   }

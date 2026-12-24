@@ -15,7 +15,7 @@ import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
-import { slotReadyForRender, type TilePicks } from "./photo-pick";
+import { slotReadyForRender, type TilePicks, type TopSurfaceFacts } from "./photo-pick";
 import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
 export { OVERHEAD_PROMPT_REV, THREE_QUARTER_PROMPT_REV };
@@ -57,6 +57,8 @@ export async function generateVehicleThumbnail(opts: {
   spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   forcePicks?: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  /** Test hook. Production callers leave this unset. Does not write tiles. */
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   const key = process.env.XAI_API_KEY?.trim();
   if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
@@ -72,6 +74,7 @@ export async function generateVehicleThumbnail(opts: {
         spoiler: opts.spoiler || "unclear",
         fromUploads: true,
         vehicle: opts.vehicle,
+        onAttempt: opts.onAttempt,
       });
     }
 
@@ -103,8 +106,10 @@ export async function generateVehicleThumbnail(opts: {
           ? galleryImageUrl(picks.seats.url, "render")
           : undefined,
       spoiler: picks.spoiler || "unclear",
+      topSurface: picks.topSurface,
       fromUploads: false,
       vehicle: opts.vehicle,
+      onAttempt: opts.onAttempt,
     });
     return { ...painted, picks, tileNeeds: picks.needs || "" };
   } catch (err) {
@@ -158,8 +163,10 @@ async function paintHero(opts: {
   rear: string;
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  topSurface?: TopSurfaceFacts;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   return paintThreeQuarter(opts);
 }
@@ -171,14 +178,17 @@ async function paintThreeQuarter(opts: {
   rear: string;
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  topSurface?: TopSurfaceFacts;
   fromUploads: boolean;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+  onAttempt?: (info: { attempt: number; rawDataUri: string; qc: import("./tile-qc").TileQcVerdict }) => void;
 }): Promise<ImagineThumbResult> {
   const studioIndex = opts.seats ? 3 : 2;
   const prompt = buildThreeQuarterPrompt(opts.car, {
     hasSeats: Boolean(opts.seats),
     studioIndex,
     spoiler: opts.spoiler,
+    topSurface: opts.topSurface,
   });
   let images = [asImg(opts.front), asImg(opts.rear)];
   if (opts.seats) images.push(asImg(opts.seats));
@@ -223,7 +233,10 @@ async function paintThreeQuarter(opts: {
       rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
       rearSpoiler: opts.spoiler,
       pose: "three-quarter-v2",
+      sourcePhotos: { front: opts.front, rear: rearForQc },
+      topSurfaceFacts: opts.topSurface?.facts,
     });
+    opts.onAttempt?.({ attempt: attempt + 1, rawDataUri: persisted.durableUrl, qc });
     console.info("[tile-render]", {
       vehicleId: opts.vehicle?.id || "",
       pose: "three-quarter-v2",

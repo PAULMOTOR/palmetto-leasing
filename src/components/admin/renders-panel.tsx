@@ -670,6 +670,9 @@ export function RendersPanel({
                                 : ` · ${pick.source}`
                               : ""}
                           </p>
+                          {slot === "rear" && r.picks?.topSurface?.facts ? (
+                            <p className="text-[9px] leading-tight text-fg-subtle">{r.picks.topSurface.facts}</p>
+                          ) : null}
                           {slot === "rear" && r.picks ? (
                             <p className="text-[9px] text-fg-subtle">
                               {r.picks.spoiler === "raised" || r.picks.spoiler === "yes"

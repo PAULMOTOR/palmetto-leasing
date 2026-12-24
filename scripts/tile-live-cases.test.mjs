@@ -8,7 +8,7 @@ import jpeg from "jpeg-js";
 import { candidateUrls, classifyFetchUrl, galleryImageUrl, shrinkThumb } from "../src/lib/imagine/photo-candidates.ts";
 import { hardReject, pickSlots, spoilerLabel, storedPicksReusable, TILE_PICK_REV } from "../src/lib/imagine/photo-pick.ts";
 import { keepAdminSlots } from "../src/lib/imagine/ensure-picks.ts";
-import { readScores, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
+import { readScores, readTopSurface, spoilerOf } from "../src/lib/imagine/photo-classify.ts";
 import { compositeStudioTile, matteCar } from "../src/lib/imagine/tile-matte.ts";
 import { lightingReferencePath, renderStudioTemplate, STUDIO_FLOOR } from "../src/lib/imagine/studio-template.ts";
 import { decodeJpegBuffer, findCarBox, scoreTileRaster } from "../src/lib/imagine/tile-pixels.ts";
@@ -66,6 +66,30 @@ test("a weak or missing front still occupies the slot", () => {
   assert.equal(picks.front?.band, "missing");
   assert.equal(picks.rear?.band, "missing");
   assert.match(picks.needs || "", /Needs Front 3\/4 and Rear 3\/4/);
+});
+
+test("identify stores top-surface facts from the same vision JSON", () => {
+  const facts = readTopSurface({
+    topSurface: {
+      facts: "solid Giallo, black hood blade only, no roof or rear stripes, louvred rear deck, no rear window",
+      stripes: "none",
+      stripeColour: "",
+      rearDeck: "louvres",
+      variant: "812 Competizione",
+    },
+  });
+  assert.equal(facts.stripes, "none");
+  assert.equal(facts.rearDeck, "louvres");
+  assert.match(facts.facts, /louvred rear deck/);
+  assert.equal(facts.variant, "812 Competizione");
+});
+
+test("the Imagine prompt treats photo facts as hard constraints", () => {
+  const prompt = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
+  assert.match(prompt, /no stripes on roof or rear deck/);
+  assert.match(prompt, /no rear window, body-colour louvred rear deck/);
+  assert.match(prompt, /override the listing title/);
+  assert.match(prompt, /photos override the listing title/);
 });
 
 test("a lip reading is not a raised wing", () => {
@@ -313,12 +337,24 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /infinity cove/);
   assert.match(qa, /38 degrees toward the car's left side/);
   assert.match(qa, /Competizione-style aero lip/);
+  assert.match(qa, /photoMismatch/);
+  assert.match(qa, /photos override the listing title/);
+  assert.match(qa, /Dealer front photo/);
   assert.match(gen, /pose: "three-quarter-v2"/);
   assert.match(gen, /generateOverheadThumbnail/);
   assert.match(gen, /paintThreeQuarter/);
   assert.match(live, /DEFAULT_RERENDER_BATCH = 5/);
   assert.match(live, /dailyCap/);
   assert.match(liveJob, /processLiveRerenderBatch/);
+  const renderTest = readFileSync(new URL("../scripts/tile-render-test.mjs", import.meta.url), "utf8");
+  assert.match(renderTest, /XAI_API_KEY/);
+  assert.match(renderTest, /generateVehicleThumbnail/);
+  assert.match(renderTest, /palmettoleasing.com\/vehicle/);
+  assert.match(renderTest, /ferrari-of-alberta-2022-ferrari-812-delivery-mileage-full-ppf-giallo-triplo-strato-at-44e25bd3-cf20/);
+  assert.match(renderTest, /node scripts\/tile-render-test\.mjs/);
+  assert.doesNotMatch(renderTest, /DATABASE_URL/);
+  assert.doesNotMatch(renderTest, /from "jiti"|createJiti/);
+  assert.doesNotMatch(renderTest, /writeStudioTile|update vehicles/);
   assert.match(liveJob, /liveRerenderInScope/);
   assert.match(liveJob, /acquireLiveRerenderLock/);
   assert.match(liveJob, /batch already in flight/);
