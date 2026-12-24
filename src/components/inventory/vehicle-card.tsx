@@ -123,14 +123,12 @@ export function VehicleCard({
   index = 0,
   expanded,
   onToggleLease,
-  onLearnMore,
   quoteSettings,
 }: {
   vehicle: VehicleCardType;
   index?: number;
   expanded: boolean;
   onToggleLease: () => void;
-  onLearnMore?: () => void;
   quoteSettings?: QuoteSettings;
 }) {
   const title = vehicleDisplayTitle(vehicle);
@@ -223,7 +221,7 @@ export function VehicleCard({
             </p>
             <p className="text-[10px] tracking-wide text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
 
-            <div className="mt-3 flex w-full items-center justify-center gap-4">
+            <div className="mt-3 flex w-full items-center justify-center">
               <button
                 type="button"
                 onClick={onToggleLease}
@@ -235,14 +233,6 @@ export function VehicleCard({
                 )}
               >
                 {expanded ? "Close" : "Lease"}
-              </button>
-              <button
-                type="button"
-                onClick={onLearnMore ?? onToggleLease}
-                className="inline-flex items-center gap-0.5 text-[13px] font-medium text-fg-muted transition-colors duration-[var(--motion-quick)] hover:text-fg"
-              >
-                Learn More
-                <ChevronRight className="size-3.5 opacity-60" aria-hidden />
               </button>
             </div>
           </div>

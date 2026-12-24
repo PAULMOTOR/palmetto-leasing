@@ -10,7 +10,6 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
-import { whatsappHref } from "@/lib/leasing/contact";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
@@ -323,8 +322,6 @@ export function InventoryPage() {
     void navigate({ to: "/", search: {} as never, replace: true, resetScroll: false });
   };
 
-  const wa = whatsappHref();
-
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
@@ -336,18 +333,6 @@ export function InventoryPage() {
         <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
           Lease a luxury, exotic, or collector car in Canada.
         </h1>
-        {wa ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <a
-              href={wa}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-medium text-fg-muted transition-colors hover:text-fg"
-            >
-              WhatsApp
-            </a>
-          </div>
-        ) : null}
       </section>
 
       <div
@@ -365,6 +350,20 @@ export function InventoryPage() {
             <span className="text-fg-subtle">
               {" "}
               · {rangeFrom}–{rangeTo}
+            </span>
+          ) : null}
+          {!loading ? (
+            <span className="ml-2 inline-flex align-baseline">
+              <FilterSelect
+                label="Per page"
+                value={String(pageSize)}
+                onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
+                options={PAGE_SIZE_OPTIONS.map((n) => ({
+                  value: String(n),
+                  label: `${n} per page`,
+                }))}
+                allowEmpty={false}
+              />
             </span>
           ) : null}
         </p>
@@ -427,16 +426,6 @@ export function InventoryPage() {
             options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
             allowEmpty={false}
           />
-          <FilterSelect
-            label="Per page"
-            value={String(pageSize)}
-            onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
-            options={PAGE_SIZE_OPTIONS.map((n) => ({
-              value: String(n),
-              label: `${n} per page`,
-            }))}
-            allowEmpty={false}
-          />
           {hasFilters && (
             <button
               type="button"
@@ -484,9 +473,6 @@ export function InventoryPage() {
                     if (expandedId === v.id) closeVehicle();
                     else openVehicle(v);
                   }}
-                  onLearnMore={() => {
-                    if (expandedId !== v.id) openVehicle(v);
-                  }}
                   quoteSettings={quoteSettings}
                 />
               ))}
@@ -497,9 +483,7 @@ export function InventoryPage() {
               from={rangeFrom}
               to={rangeTo}
               total={filtered.length}
-              pageSize={pageSize}
               onPage={goToPage}
-              onPageSize={(n) => setPageSize(n)}
             />
           </div>
         )}
@@ -547,18 +531,14 @@ function InventoryPager({
   from,
   to,
   total,
-  pageSize,
   onPage,
-  onPageSize,
 }: {
   page: number;
   pageCount: number;
   from: number;
   to: number;
   total: number;
-  pageSize: number;
   onPage: (n: number) => void;
-  onPageSize: (n: number) => void;
 }) {
   const items = paginationItems(page, pageCount);
   return (
@@ -570,16 +550,6 @@ function InventoryPager({
         <p className="text-[13px] text-fg-muted">
           {from}–{to} of {total}
         </p>
-        <FilterSelect
-          label="Per page"
-          value={String(pageSize)}
-          onChange={(v) => onPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
-          options={PAGE_SIZE_OPTIONS.map((n) => ({
-            value: String(n),
-            label: `${n} per page`,
-          }))}
-          allowEmpty={false}
-        />
       </div>
       {pageCount > 1 ? (
       <div className="flex items-center gap-1">
