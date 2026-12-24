@@ -46,6 +46,8 @@ export async function generateVehicleThumbnail(opts: {
   identityDataUris?: { front: string; rear: string; interior?: string };
   storedPicks?: string;
   spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  forcePicks?: boolean;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
 }): Promise<ImagineThumbResult> {
   const key = process.env.XAI_API_KEY?.trim();
   if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
@@ -60,6 +62,7 @@ export async function generateVehicleThumbnail(opts: {
         seats: opts.identityDataUris.interior,
         spoiler: opts.spoiler || "unclear",
         fromUploads: true,
+        vehicle: opts.vehicle,
       });
     }
 
@@ -73,6 +76,8 @@ export async function generateVehicleThumbnail(opts: {
       photos,
       stored: opts.storedPicks,
       apiKey: key,
+      force: opts.forcePicks,
+      vehicle: opts.vehicle,
     });
     const picks = ensured.picks;
     if (!slotReadyForRender(picks.front, "front") || !slotReadyForRender(picks.rear, "rear")) {
@@ -96,6 +101,7 @@ export async function generateVehicleThumbnail(opts: {
       seats,
       spoiler: picks.spoiler || "unclear",
       fromUploads: false,
+      vehicle: opts.vehicle,
     });
     return { ...painted, picks, tileNeeds: picks.needs || "" };
   } catch (err) {
@@ -114,6 +120,7 @@ async function paintHero(opts: {
   seats?: string;
   spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   fromUploads: boolean;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
 }): Promise<ImagineThumbResult> {
   const studioIndex = opts.seats ? 3 : 2;
   const prompt = buildThumbEditPrompt(opts.car, {
@@ -153,6 +160,15 @@ async function paintHero(opts: {
       apiKey: opts.key,
       rearDataUri: opts.rear,
       rearSpoiler: opts.spoiler,
+    });
+    console.info("[tile-qc]", {
+      vehicleId: opts.vehicle?.id || "",
+      slug: opts.vehicle?.slug || "",
+      dealer: opts.vehicle?.dealer || "",
+      status: qc.status,
+      ok: qc.ok,
+      reason: qc.reason,
+      fill: qc.pixel?.fill ?? null,
     });
     if (!qc.ok) {
       lastError = `QA: ${qc.reason}`;

@@ -8,7 +8,7 @@ import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { STUDIO_TEMPLATE_VERSION } from "./studio-template";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
-export const STUDIO_PROMPT_REV = "20";
+export const STUDIO_PROMPT_REV = "21";
 
 export type ThumbSubject = {
   year: number;
@@ -84,7 +84,7 @@ export function buildThumbEditPrompt(
     `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, and wheels from Image 1.${spoiler}${seats}${studio} ` +
     `The dealer photographs are for car identity only: body, paint, stripes, wheels, wing or lip, and cabin. Ignore their floor, walls, sky, buildings, lighting colour, and logos. ` +
     `${eraInstruction(car)}${bodyInstruction(car)} ` +
-    `Elevated front-camera catalog still of this exact ${label}. Slight front angle from a boom in front of the nose, looking down: front fascia, headlights, and bumper readable, roof readable. Not a pure top-down, not a vertical satellite or nadir shot, not a 3/4 hero. ` +
+    `Elevated front-camera catalog still of this exact ${label}. Slight front angle from a boom in front of the nose, looking down: front fascia, both headlights, and the front bumper must be readable below the hood, and the roof readable. A roof-only view with no bumper and no headlights is wrong. Not a pure top-down, not a vertical satellite or nadir shot, not a 3/4 hero. ` +
     `ONE car, right-side up: wheels on the floor, roof toward the camera, nose pointing to the BOTTOM edge of the square. Never invert, never a collage. ` +
     `Studio light is directional: a large softbox key camera-left, with crisp sharp-edged softbox reflections and highlights along the left flank, bonnet, and glass. Soft shadow falls to the right of the car and slightly toward the bottom, with gentle contact darkening under the body. No symmetric halo shadow. ` +
     `Clear high-gloss automotive glass with crisp studio light reflections and highlights. Glossy clearcoat with specular highlights on the paint, unless the photos show matte or satin paint. ` +

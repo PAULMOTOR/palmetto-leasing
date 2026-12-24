@@ -4,7 +4,7 @@
  */
 import { isLikelyJunk, normalizeGalleryUrls } from "../leasing/gallery.ts";
 import { decodeJpegBuffer, encodeJpegDataUri, type Raster } from "./tile-pixels.ts";
-import { fetchListingImageDataUri } from "./listing-photo-fetch.ts";
+import { fetchListingImage } from "./listing-photo-fetch.ts";
 
 export type PhotoCandidate = {
   url: string;
@@ -14,12 +14,19 @@ export type PhotoCandidate = {
   thumb: string;
 };
 
+export type DownloadFailure = {
+  url: string;
+  status: number | null;
+  reason: string;
+};
+
 export type CandidateLoad = {
   urls: string[];
   candidates: PhotoCandidate[];
   downloadFailures: number;
   tooSmall: number;
   shrinkFailures: number;
+  failures: DownloadFailure[];
 };
 
 export function candidateUrls(photos: string[], limit = 24): string[] {
@@ -40,17 +47,23 @@ export async function loadPhotoCandidates(photos: string[]): Promise<PhotoCandid
   return (await loadPhotoCandidatesWithStats(photos)).candidates;
 }
 
-export async function loadPhotoCandidatesWithStats(photos: string[]): Promise<CandidateLoad> {
+export async function loadPhotoCandidatesWithStats(
+  photos: string[],
+  opts?: { referer?: string },
+): Promise<CandidateLoad> {
   const urls = candidateUrls(photos);
   const candidates: PhotoCandidate[] = [];
+  const failures: DownloadFailure[] = [];
   let downloadFailures = 0;
   let tooSmall = 0;
   let shrinkFailures = 0;
   for (const url of urls) {
     const sized = classifyFetchUrl(url);
-    const dataUri = await fetchListingImageDataUri(sized, { upgrade: sized === url });
+    const fetched = await fetchListingImage(sized, { upgrade: sized === url, referer: opts?.referer });
+    const dataUri = fetched.dataUri;
     if (!dataUri) {
       downloadFailures += 1;
+      failures.push({ url: sized, status: fetched.status, reason: fetched.reason || "download-failed" });
       continue;
     }
     const comma = dataUri.indexOf(",");
@@ -66,7 +79,7 @@ export async function loadPhotoCandidatesWithStats(photos: string[]): Promise<Ca
     }
     candidates.push({ url, index: candidates.length, bytes, dataUri, thumb });
   }
-  return { urls, candidates, downloadFailures, tooSmall, shrinkFailures };
+  return { urls, candidates, downloadFailures, tooSmall, shrinkFailures, failures };
 }
 
 export function shrinkThumb(dataUri: string): string | null {

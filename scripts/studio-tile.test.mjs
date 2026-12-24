@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import jpeg from "jpeg-js";
+import { upgradeImageUrl } from "../src/lib/leasing/gallery.ts";
 
 const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
-test("prompt rev is 20 with hero-shot roles and studio light", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "20"/);
+test("prompt rev is 21 with hero-shot roles and studio light", () => {
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = "21"/);
+  assert.match(promptSrc, /front bumper must be readable/);
   assert.match(promptSrc, /empty Palmetto studio|empty studio/);
   assert.match(promptSrc, /identity only/);
   assert.match(promptSrc, /Never invert/);
@@ -120,15 +122,18 @@ test("AutoScout listing-images stay bare — size crops 404", () => {
   assert.equal(bareAutoscoutUrl("https://imagescdn.d2cmedia.ca/car.jpg"), "https://imagescdn.d2cmedia.ca/car.jpg");
 });
 
-test("D2C dealer thumbs upgrade mb/s8 to the full cbc photograph", () => {
-  const gallery = readFileSync(new URL("../src/lib/leasing/gallery.ts", import.meta.url), "utf8");
-  assert.match(gallery, /imagescdn\\.d2cmedia\\.ca\\\/\)\(\?:mb\|s8\)/);
+test("D2C dealer thumbs upgrade mb/s8 to the full cb photograph", () => {
   const mb =
     "https://imagescdn.d2cmedia.ca/mbc4e2fe9022931a12b8d42347715a351e/5000/13475827/1/Porsche-911-2025.jpg";
-  const cbc = mb.replace("/mb", "/cbc");
+  const alberta =
+    "https://img1.d2cmedia.ca/s83ffd0aab5cfb5a70cdf7bcc6483986b3/5823/14496549/1/Ferrari-812_Competizione-2022.jpg";
   assert.equal(
-    mb.replace(/(imagescdn\.d2cmedia\.ca\/)(?:mb|s8)([0-9a-f]+)/i, "$1cbc$2"),
-    cbc,
+    upgradeImageUrl(mb),
+    "https://imagescdn.d2cmedia.ca/cbc4e2fe9022931a12b8d42347715a351e/5000/13475827/1/Porsche-911-2025.jpg",
+  );
+  assert.equal(
+    upgradeImageUrl(alberta),
+    "https://img1.d2cmedia.ca/cb3ffd0aab5cfb5a70cdf7bcc6483986b3/5823/14496549/1/Ferrari-812_Competizione-2022.jpg",
   );
 });
 

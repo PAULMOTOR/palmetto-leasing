@@ -29,9 +29,18 @@ async function handle(request: Request) {
 
   await ensurePortalSchema();
   const sql = await getSql();
-  const rows = await sql<{ photo_urls: string; dealer_listing_url: string; specs_json: string }>`
-    select photo_urls, dealer_listing_url, specs_json from vehicles
-    where id = ${vehicleId} and status = 'active' limit 1
+  const rows = await sql<{
+    id: string;
+    slug: string;
+    photo_urls: string;
+    dealer_listing_url: string;
+    specs_json: string;
+    dealer_name: string;
+  }>`
+    select v.id, v.slug, v.photo_urls, v.dealer_listing_url, v.specs_json, d.name as dealer_name
+    from vehicles v
+    join dealerships d on d.id = v.dealership_id
+    where v.id = ${vehicleId} and v.status = 'active' limit 1
   `;
   const row = rows[0];
   if (!row) return Response.json({ ok: false, error: "Vehicle not found" }, { status: 404 });
@@ -48,6 +57,12 @@ async function handle(request: Request) {
       stored: specs.tilePickJson,
       apiKey: process.env.XAI_API_KEY?.trim(),
       force: true,
+      vehicle: {
+        id: row.id,
+        slug: row.slug,
+        dealer: row.dealer_name,
+        listingUrl: row.dealer_listing_url,
+      },
     });
     await savePicks(sql, vehicleId, specs, ensured.picks);
     return Response.json({ ok: !ensured.error, picks: ensured.picks, gallery: photos, error: ensured.error });
