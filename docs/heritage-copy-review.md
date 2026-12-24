@@ -8,7 +8,7 @@ Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-191
 | --- | --- | --- |
 | `robots` | noindex,nofollow | noindex,nofollow |
 | `title` | Leasing since 1918 \| Paul Motor Co. | Crédit-bail depuis 1918 \| Paul Motor Co. |
-| `description` | Paul Motor Co. has leased cars since 1918. Buy from your dealer, lease through Palmetto. Powered by Paul Motor Leasing. | Paul Motor Co. offre le crédit-bail depuis 1918. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. Propulsé par Paul Motor Leasing. |
+| `description` | Paul Motor Co. started in 1918. Buy from your dealer, lease through Palmetto. Powered by Paul Motor Leasing. | Paul Motor Co. a vu le jour en 1918. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. Propulsé par Paul Motor Leasing. |
 | `kicker` | Paul Motor Co. | Paul Motor Co. |
 | `hero` | Leasing since 1918. | Crédit-bail depuis 1918. |
 | `heroLead` | Family-owned, based in Montréal, and leasing across Canada and the United States. | Entreprise familiale établie à Montréal, qui offre le crédit-bail partout au Canada et aux États-Unis. |
@@ -18,7 +18,7 @@ Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-191
 | `call` | Call | Appelez |
 | `apply` | See cars and apply | Voir les voitures et faire une demande |
 | `storyTitle` | Oxford, Charleston, and a Ford franchise | Oxford, Charleston et une concession Ford |
-| `storyBody` | In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. has leased cars since the start, in 1918. | En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. offre le crédit-bail depuis le commencement, en 1918. |
+| `storyBody` | In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. That is when Paul Motor Co. started, in 1918. | En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. C’est ainsi que Paul Motor Co. a vu le jour, en 1918. |
 | `charterKicker` | Paul Motor Co. charter, February 19th, 1919 | Charte de Paul Motor Co., 19 février 1919 |
 | `charterQuote` | To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds | To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds |
 | `charterNote` | The company was incorporated in February 1919. The charter is dated February 19th, 1919. | L’entreprise a été constituée en février 1919. La charte est datée du 19 février 1919. Objet inscrit : acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes. |
