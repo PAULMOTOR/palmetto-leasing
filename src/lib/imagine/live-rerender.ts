@@ -5,12 +5,15 @@
 import { getSql } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { generateVehicleThumbById } from "./batch-thumbs";
+import { parseSpecs } from "@/lib/leasing/types";
 import { STUDIO_PROMPT_REV } from "./thumb-prompt";
-import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
-import { listingHasActualDealerPhotos, isPhotographedStudioTile, isPlaceholderListing } from "./thumb-source";
-import { tileQcBlocksShopper } from "./tile-qc-policy";
-import { isShopperEligible } from "@/lib/leasing/screening";
 import { pickImagineBatch } from "./queue";
+import {
+  liveRerenderAlreadyCurrent,
+  liveRerenderInScope,
+  liveRerenderNeedsPhotos,
+  liveRerenderStillNeeded,
+} from "./live-rerender-scope";
 import {
   LIVE_RERENDER_CALLS,
   LIVE_RERENDER_META_KEY,
@@ -48,24 +51,16 @@ type LiveRow = {
   thumbnail_source: string;
 };
 
+const LIVE_RERENDER_LOCK_KEY = "live_tile_rerender_lock";
+/** A crashed batch must not hold the queue past this. One batch is capped at 5 minutes. */
+const LIVE_RERENDER_LOCK_STALE_MS = 8 * 60 * 1000;
+
 function rowIsShopperVisible(row: LiveRow): boolean {
-  if (!isPhotographedStudioTile(row)) return false;
-  const photos = parsePhotos(row.photo_urls || "");
-  if (
-    !listingHasActualDealerPhotos(photos, {
-      placeholder: isPlaceholderListing(row.specs_json),
-      source: parseSpecs(row.specs_json || "{}").source,
-    })
-  ) {
-    return false;
-  }
-  if (tileQcBlocksShopper(parseSpecs(row.specs_json || "{}"))) return false;
-  return isShopperEligible(row);
+  return liveRerenderInScope(row);
 }
 
 function alreadyLive34(row: LiveRow): boolean {
-  const specs = parseSpecs(row.specs_json || "{}");
-  return specs.imagineRev === STUDIO_PROMPT_REV && specs.tileQc !== "fail";
+  return liveRerenderAlreadyCurrent(row, STUDIO_PROMPT_REV);
 }
 
 async function readState(sql: Awaited<ReturnType<typeof getSql>>): Promise<LiveRerenderState> {
@@ -99,12 +94,46 @@ async function listShopperVisible(sql: Awaited<ReturnType<typeof getSql>>): Prom
 }
 
 function remainingRows(rows: LiveRow[]): LiveRow[] {
-  return rows.filter((row) => {
-    if (alreadyLive34(row)) return false;
-    const specs = parseSpecs(row.specs_json || "{}");
-    if (specs.tileRerender === "fail") return false;
-    return true;
-  });
+  return rows.filter((row) => liveRerenderStillNeeded(row, STUDIO_PROMPT_REV));
+}
+
+async function acquireLiveRerenderLock(sql: Awaited<ReturnType<typeof getSql>>): Promise<string | null> {
+  const token = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const staleBefore = new Date(Date.now() - LIVE_RERENDER_LOCK_STALE_MS).toISOString();
+  await sql`
+    insert into app_meta (key, value, updated_at)
+    values (${LIVE_RERENDER_LOCK_KEY}, '', now())
+    on conflict (key) do nothing
+  `;
+  const claimed = await sql<{ key: string }>`
+    update app_meta
+    set value = ${token}, updated_at = now()
+    where key = ${LIVE_RERENDER_LOCK_KEY}
+      and (value = '' or updated_at < ${staleBefore})
+    returning key
+  `;
+  return claimed[0] ? token : null;
+}
+
+async function releaseLiveRerenderLock(sql: Awaited<ReturnType<typeof getSql>>, token: string): Promise<void> {
+  await sql`
+    update app_meta
+    set value = '', updated_at = now()
+    where key = ${LIVE_RERENDER_LOCK_KEY} and value = ${token}
+  `;
+}
+
+async function markRerenderFailed(
+  sql: Awaited<ReturnType<typeof getSql>>,
+  id: string,
+  reason: string,
+): Promise<void> {
+  const specs = parseSpecs(
+    (await sql<{ specs_json: string }>`select specs_json from vehicles where id = ${id} limit 1`)[0]?.specs_json || "{}",
+  );
+  specs.tileRerender = "fail";
+  if (reason && !specs.tileQcReason) specs.tileQcReason = reason.slice(0, 180);
+  await sql`update vehicles set specs_json = ${JSON.stringify(specs)}, updated_at = now() where id = ${id}`;
 }
 
 async function refreshCounts(
@@ -223,43 +252,58 @@ export async function processLiveRerenderBatch(): Promise<
     return { ...state, ...empty, errors: [state.lastError] };
   }
 
-  const visible = await listShopperVisible(sql);
-  const need = remainingRows(visible);
-  const batch = pickImagineBatch(need, Math.min(state.batchSize, room));
+  const lock = await acquireLiveRerenderLock(sql);
+  if (!lock) {
+    return { ...state, ...empty, skipped: 1, errors: ["batch already in flight"] };
+  }
+
   let succeeded = 0;
   let rejected = 0;
   let skipped = 0;
   const errors: string[] = [];
+  let attempted = 0;
+  try {
+    const visible = await listShopperVisible(sql);
+    const need = remainingRows(visible);
+    const batch = pickImagineBatch(need, Math.min(state.batchSize, room));
+    attempted = batch.length;
 
-  for (const row of batch) {
-    try {
-      const result = await generateVehicleThumbById(row.id);
-      state.dayCount += 1;
-      if (result.ok) {
-        succeeded += 1;
-      } else {
+    for (const row of batch) {
+      try {
+        const result = await generateVehicleThumbById(row.id);
+        const reason = result.tileNeeds || result.tileQcReason || result.error || "re-render failed";
+        if (result.ok) {
+          state.dayCount += 1;
+          succeeded += 1;
+          continue;
+        }
+        if (result.tileNeeds || liveRerenderNeedsPhotos(reason)) {
+          skipped += 1;
+          await markRerenderFailed(sql, row.id, reason);
+          errors.push(`${row.make} ${row.model}: ${reason}`);
+          continue;
+        }
+        state.dayCount += 1;
         rejected += 1;
-        const specs = parseSpecs(
-          (
-            await sql<{ specs_json: string }>`select specs_json from vehicles where id = ${row.id} limit 1`
-          )[0]?.specs_json || "{}",
-        );
-        specs.tileRerender = "fail";
-        await sql`update vehicles set specs_json = ${JSON.stringify(specs)}, updated_at = now() where id = ${row.id}`;
-        errors.push(`${row.make} ${row.model}: ${result.tileQcReason || result.error || "re-render failed"}`);
+        await markRerenderFailed(sql, row.id, reason);
+        errors.push(`${row.make} ${row.model}: ${reason}`);
+      } catch (err) {
+        skipped += 1;
+        const reason = (err instanceof Error ? err.message : String(err)).slice(0, 180);
+        await markRerenderFailed(sql, row.id, reason);
+        errors.push(`${row.make} ${row.model}: ${reason}`);
       }
-    } catch (err) {
-      skipped += 1;
-      errors.push(`${row.make} ${row.model}: ${err instanceof Error ? err.message : String(err)}`.slice(0, 180));
     }
-  }
 
-  state = await refreshCounts(sql, state);
-  if (errors[0]) state.lastError = errors[0]!;
-  await writeState(sql, state);
+    state = await refreshCounts(sql, state);
+    if (errors[0]) state.lastError = errors[0]!;
+    await writeState(sql, state);
+  } finally {
+    await releaseLiveRerenderLock(sql, lock);
+  }
   return {
     ...state,
-    attempted: batch.length,
+    attempted,
     succeeded,
     rejected,
     skipped,

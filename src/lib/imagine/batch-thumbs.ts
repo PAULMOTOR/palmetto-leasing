@@ -318,6 +318,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
   source?: "photographed" | "inferred";
   tileQc?: string;
   tileQcReason?: string;
+  tileNeeds?: string;
 }> {
   const hasApiKey = Boolean(process.env.XAI_API_KEY?.trim());
   if (!hasApiKey) {
@@ -404,7 +405,14 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
       ...(imag.tileNeeds ? { tileNeeds: imag.tileNeeds } : {}),
     });
     await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
-    return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image", tileQc: "fail", tileQcReason: reason };
+    return {
+      ok: false,
+      hasApiKey: true,
+      error: imag.error || "Imagine returned no studio image",
+      tileQc: "fail",
+      tileQcReason: reason,
+      tileNeeds: imag.tileNeeds || "",
+    };
   }
 
   const now = new Date().toISOString();

@@ -238,6 +238,18 @@ test("Marianetti Ford GT tile fails the hard horizon check", () => {
   assert.ok(score.reasons.some((r) => r.includes("hard horizon")));
 });
 
+test("Senna composite drops the jagged halo and lands on the seamless cove", async () => {
+  const { compositeStudioTile } = await import("../src/lib/imagine/tile-matte.ts");
+  const { loadStudioTemplate34 } = await import("../src/lib/imagine/studio-template.ts");
+  const raster = decodeJpegBuffer(readFileSync(new URL("./fixtures/tile-qc/senna-halo.jpg", import.meta.url)));
+  assert.ok(raster);
+  const placed = compositeStudioTile(raster, loadStudioTemplate34(), "three-quarter");
+  assert.ok(placed);
+  const score = scoreTileRaster(placed.raster);
+  assert.equal(score.jaggedHalo, false);
+  assert.equal(score.hardHorizon, false);
+});
+
 test("a passing three-quarter tile has no horizon and no jagged halo", () => {
   const raster = decodeJpegBuffer(readFileSync(new URL("./fixtures/tile-qc/preview-812.jpg", import.meta.url)));
   assert.ok(raster);

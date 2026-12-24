@@ -32,6 +32,7 @@ import { Route as ApiAdminTilePicksRouteImport } from './routes/api/admin/tile-p
 import { Route as ApiAdminTileQcRouteImport } from './routes/api/admin/tile-qc'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronCrawlRouteImport } from './routes/api/cron/crawl'
+import { Route as ApiCronLiveRerenderRouteImport } from './routes/api/cron/live-rerender'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiThumbIdRouteImport } from './routes/api/thumb.$id'
 import { Route as DeskSlugIndexRouteImport } from './routes/desk/$slug/index'
@@ -154,6 +155,11 @@ const ApiCronCrawlRoute = ApiCronCrawlRouteImport.update({
   path: '/api/cron/crawl',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronLiveRerenderRoute = ApiCronLiveRerenderRouteImport.update({
+  id: '/api/cron/live-rerender',
+  path: '/api/cron/live-rerender',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronSweepRoute = ApiCronSweepRouteImport.update({
   id: '/api/cron/sweep',
   path: '/api/cron/sweep',
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
+  '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
+  '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
+  '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
+    | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
     | '/desk/$slug/deals'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
+    | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
     | '/desk/$slug/deals'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
+    | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
     | '/desk/$slug/deals'
@@ -402,6 +414,7 @@ export interface RootRouteChildren {
   ApiAdminTileQcRoute: typeof ApiAdminTileQcRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronCrawlRoute: typeof ApiCronCrawlRoute
+  ApiCronLiveRerenderRoute: typeof ApiCronLiveRerenderRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
   ApiThumbIdRoute: typeof ApiThumbIdRoute
 }
@@ -569,6 +582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCrawlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/live-rerender': {
+      id: '/api/cron/live-rerender'
+      path: '/api/cron/live-rerender'
+      fullPath: '/api/cron/live-rerender'
+      preLoaderRoute: typeof ApiCronLiveRerenderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/sweep': {
       id: '/api/cron/sweep'
       path: '/api/cron/sweep'
@@ -676,6 +696,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminTileQcRoute: ApiAdminTileQcRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronCrawlRoute: ApiCronCrawlRoute,
+  ApiCronLiveRerenderRoute: ApiCronLiveRerenderRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
   ApiThumbIdRoute: ApiThumbIdRoute,
 }

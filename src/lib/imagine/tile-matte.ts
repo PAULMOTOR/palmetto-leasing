@@ -79,6 +79,8 @@ function finishPlaced(out: Raster): MatteResult | null {
  * halo is peeled. Pale cars keep a closed outline so white bodywork stays.
  */
 export function matteCar(src: Raster): Float32Array | null {
+  const studio = studioSilhouette(src);
+  if (studio) return studio;
   const { width: w, height: h, data } = src;
   const model = localFloorModel(src);
   const res = residualMap(src, model);
@@ -122,6 +124,270 @@ export function matteCar(src: Raster): Float32Array | null {
   if (kept > w * h * 0.92) return null;
 
   return featherAlpha(softAlpha(fg, src, model, res, pale), w, h);
+}
+
+/**
+ * Studio tiles sit on a light floor. Flood that floor, keep the closed body,
+ * and leave the cast shadow behind so the composite can paint a soft one.
+ */
+function studioSilhouette(src: Raster): Float32Array | null {
+  const { width: w, height: h, data } = src;
+  const bg = floodLightFloor(src);
+  let floor = 0;
+  for (let p = 0; p < bg.length; p++) if (bg[p]) floor += 1;
+  if (floor < w * h * 0.28) return null;
+
+  const grad = gradientMag(src);
+  const edge = new Uint8Array(w * h);
+  for (let p = 0; p < edge.length; p++) {
+    if (bg[p]) continue;
+    const i = p * 4;
+    if (grad[p]! > 14 || chromaAt(data, i) > 18 || lumAt(data, i) < 28) edge[p] = 1;
+  }
+  const closed = dilate(edge, w, h, 2);
+  for (let p = 0; p < closed.length; p++) if (bg[p]) closed[p] = 0;
+
+  const outside = new Uint8Array(bg);
+  const stack: number[] = [];
+  for (let p = 0; p < bg.length; p++) if (bg[p]) stack.push(p);
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const q = yy * w + xx;
+      if (outside[q] || closed[q]) continue;
+      outside[q] = 1;
+      stack.push(q);
+    }
+  }
+
+  const fg = new Uint8Array(w * h);
+  for (let p = 0; p < fg.length; p++) fg[p] = outside[p] ? 0 : 1;
+  fillMaskHoles(fg, w, h);
+  peelShadowRing(fg, src);
+  peelLightFringe(fg, src);
+  peelMixedFringe(fg, src);
+  restoreBodyEdge(fg, src);
+  keepLargestMask(fg, w, h);
+  fillMaskHoles(fg, w, h);
+  peelLightFringe(fg, src);
+  peelMixedFringe(fg, src);
+  restoreBodyEdge(fg, src);
+  keepLargestMask(fg, w, h);
+
+  let kept = 0;
+  for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
+  if (kept < w * h * 0.03 || kept > w * h * 0.48) return null;
+
+  // Wide blur turns a stair-stepped silhouette into an anti-aliased matte.
+  const soft = blurMask(fg, w, h, 4);
+  const alpha = new Float32Array(w * h);
+  for (let p = 0; p < alpha.length; p++) {
+    // Keep the body solid and let the blur carry a soft edge outside it.
+    if (fg[p] && soft[p]! >= 0.55) alpha[p] = 1;
+    else alpha[p] = soft[p]! * soft[p]!;
+  }
+  return alpha;
+}
+
+function floodLightFloor(src: Raster): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const bg = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (bg[p]) return;
+    const i = p * 4;
+    if (lumAt(data, i) < 150 || chromaAt(data, i) > 22) return;
+    bg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    const i = p * 4;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const q = yy * w + xx;
+      if (bg[q]) continue;
+      const j = q * 4;
+      if (chromaAt(data, j) > 22 || lumAt(data, j) < 148) continue;
+      const jump = Math.hypot(data[i]! - data[j]!, data[i + 1]! - data[j + 1]!, data[i + 2]! - data[j + 2]!);
+      if (jump > 28 && Math.abs(lumAt(data, i) - lumAt(data, j)) > 18) continue;
+      bg[q] = 1;
+      stack.push(q);
+    }
+  }
+  return bg;
+}
+
+/** Peel a low-chroma shadow rim that the closed edge trapped around the body. */
+function peelShadowRing(fg: Uint8Array, src: Raster) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 10; iter++) {
+    const drop: number[] = [];
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > 20) continue;
+        let fr = 0;
+        let fgC = 0;
+        let fb = 0;
+        let fn = 0;
+        let br = 0;
+        let bgC = 0;
+        let bb = 0;
+        let bn = 0;
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx < 1 || yy < 1 || xx >= w - 1 || yy >= h - 1) continue;
+            const q = yy * w + xx;
+            const qi = q * 4;
+            if (!fg[q]) {
+              fr += data[qi]!;
+              fgC += data[qi + 1]!;
+              fb += data[qi + 2]!;
+              fn += 1;
+            } else if (fg[q - 1] && fg[q + 1] && fg[q - w] && fg[q + w]) {
+              br += data[qi]!;
+              bgC += data[qi + 1]!;
+              bb += data[qi + 2]!;
+              bn += 1;
+            }
+          }
+        }
+        if (fn < 2 || bn < 2) {
+          drop.push(p);
+          continue;
+        }
+        const toOut = Math.hypot(data[i]! - fr / fn, data[i + 1]! - fgC / fn, data[i + 2]! - fb / fn);
+        const toIn = Math.hypot(data[i]! - br / bn, data[i + 1]! - bgC / bn, data[i + 2]! - bb / bn);
+        const floorLum = (fr / fn) * 0.299 + (fgC / fn) * 0.587 + (fb / fn) * 0.114;
+        if (toOut + 8 < toIn) drop.push(p);
+        else if (lumAt(data, i) < floorLum - 18 && toIn > 22 && chromaAt(data, i) < 16) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+}
+
+/** Drop a bright dealer-floor fringe. A white splitter stays when it continues a pale panel. */
+function peelLightFringe(fg: Uint8Array, src: Raster) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 6; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (lumAt(data, i) < 188 || chromaAt(data, i) > 26) continue;
+        if (paleInteriorNeighbour(fg, src, x, y)) continue;
+        drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+}
+
+/** Restore a splitter lip or mirror edge the peel clipped. Soft floor shadow stays out. */
+function restoreBodyEdge(fg: Uint8Array, src: Raster) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 4; iter++) {
+    const add: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (fg[p]) continue;
+        const i = p * 4;
+        const lum = lumAt(data, i);
+        const chroma = chromaAt(data, i);
+        if (lum > 78 && chroma < 20) continue;
+        let touch = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          if (fg[(y + dy) * w + (x + dx)]) touch += 1;
+        }
+        if (touch >= 1 && (lum < 70 || chroma > 18)) add.push(p);
+      }
+    }
+    if (!add.length) break;
+    for (const p of add) fg[p] = 1;
+  }
+}
+
+/** Peel a mixed edge pixel that matches the nearby floor more than the body. */
+function peelMixedFringe(fg: Uint8Array, src: Raster) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 5; iter++) {
+    const drop: number[] = [];
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > 24) continue;
+        let outR = 0;
+        let outG = 0;
+        let outB = 0;
+        let outN = 0;
+        let inR = 0;
+        let inG = 0;
+        let inB = 0;
+        let inN = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx < 1 || yy < 1 || xx >= w - 1 || yy >= h - 1) continue;
+            const q = yy * w + xx;
+            const qi = q * 4;
+            if (!fg[q]) {
+              outR += data[qi]!;
+              outG += data[qi + 1]!;
+              outB += data[qi + 2]!;
+              outN += 1;
+            } else if (fg[q - 1] && fg[q + 1] && fg[q - w] && fg[q + w]) {
+              inR += data[qi]!;
+              inG += data[qi + 1]!;
+              inB += data[qi + 2]!;
+              inN += 1;
+            }
+          }
+        }
+        if (outN < 2 || inN < 1) continue;
+        const toOut = Math.hypot(data[i]! - outR / outN, data[i + 1]! - outG / outN, data[i + 2]! - outB / outN);
+        const toIn = Math.hypot(data[i]! - inR / inN, data[i + 1]! - inG / inN, data[i + 2]! - inB / inN);
+        if (toOut + 10 < toIn && lumAt(data, i) > 120) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
 }
 
 /** Drop a flat mid-grey shelf stuck to the silhouette. Soft contact shadow stays out of the matte. */
@@ -894,13 +1160,14 @@ function paintSoftContactShadow(
   scale: number,
 ) {
   const side = out.width;
-  const body = blurAlpha(rasterAlpha(alpha, srcW, srcH, side, srcCx, srcCy, scale), side, 3);
+  const placed = rasterAlpha(alpha, srcW, srcH, side, srcCx, srcCy, scale);
+  const body = blurAlpha(placed, side, 5);
   const contact = new Float32Array(side * side);
   const cast = new Float32Array(side * side);
   const contactShiftX = 2;
-  const contactShiftY = 6;
-  const castShiftX = Math.max(16, Math.round(side * 0.04));
-  const castShiftY = Math.max(12, Math.round(side * 0.028));
+  const contactShiftY = 8;
+  const castShiftX = Math.max(18, Math.round(side * 0.045));
+  const castShiftY = Math.max(14, Math.round(side * 0.032));
   for (let y = 0; y < side; y++) {
     const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
     for (let x = 0; x < side; x++) {
@@ -909,32 +1176,40 @@ function paintSoftContactShadow(
       cast[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx - castShiftX / scale, sy - castShiftY / scale);
     }
   }
-  const contactBlur = blurAlpha(contact, side, Math.max(28, Math.round(side * 0.038)));
-  const castBlur = blurAlpha(cast, side, Math.max(88, Math.round(side * 0.13)));
+  // Blur past the matte's stair frequency so the shadow edge is a gradient.
+  const contactBlur = blurAlpha(
+    blurAlpha(contact, side, Math.max(28, Math.round(side * 0.038))),
+    side,
+    Math.max(22, Math.round(side * 0.03)),
+  );
+  const castBlur = blurAlpha(blurAlpha(cast, side, Math.max(72, Math.round(side * 0.11))), side, Math.max(88, Math.round(side * 0.14)));
   for (let y = 0; y < side; y++) {
     for (let x = 0; x < side; x++) {
       const p = y * side + x;
-      if (body[p]! >= 0.92) continue;
-      // Keep the cove above the car clean. Shadow belongs under and to the right.
+      if (placed[p]! >= 0.92) continue;
       let bodyAbove = 0;
-      const look = Math.max(8, Math.round(side * 0.02));
+      const look = Math.max(14, Math.round(side * 0.03));
       for (let dy = 1; dy <= look; dy++) {
         const yy = y - dy;
         if (yy < 0) break;
         bodyAbove = Math.max(bodyAbove, body[yy * side + x]!);
       }
-      const under = bodyAbove > 0.35 ? 1 : 0.35;
-      const shade = Math.min(
-        0.34,
-        Math.min(0.22, contactBlur[p]! * 0.36) * under + Math.min(0.16, castBlur[p]! * 0.26),
-      );
-      if (shade <= 0.012) continue;
+      const under = bodyAbove > 0.22 ? 1 : 0.35;
+      const contactShade = smoothstep01(contactBlur[p]!) * 0.34 * under;
+      const castShade = smoothstep01(castBlur[p]!) * 0.14;
+      const shade = Math.min(0.4, contactShade + castShade);
+      if (shade <= 0.01) continue;
       const i = p * 4;
       out.data[i] = Math.round(out.data[i]! * (1 - shade));
       out.data[i + 1] = Math.round(out.data[i + 1]! * (1 - shade));
       out.data[i + 2] = Math.round(out.data[i + 2]! * (1 - shade));
     }
   }
+}
+
+function smoothstep01(x: number): number {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
 }
 
 function blurAlphaRect(src: Float32Array, w: number, h: number, radius: number): Float32Array {

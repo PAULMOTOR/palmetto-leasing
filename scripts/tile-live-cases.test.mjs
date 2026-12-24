@@ -174,7 +174,7 @@ test("Renders cards use one Render action and keep Re-pick photos inside Photos"
   assert.doesNotMatch(panel, /Re-identify photos/);
   assert.doesNotMatch(panel, /Identify page/);
   assert.doesNotMatch(panel, />\s*Re-render\s*</);
-  assert.match(panel, /Re-render all live tiles/);
+  assert.match(panel, /Render studio and dealer-photo cars/);
   assert.match(gen, /ensureTilePicks/);
   assert.match(api, /force: true/);
 });
@@ -294,7 +294,11 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.doesNotMatch(panel, /Use this tile/);
   assert.doesNotMatch(panel, /3\/4 preview/);
   assert.match(panel, /Revert to previous tile/);
-  assert.match(panel, /Re-render all live tiles/);
+  assert.match(panel, /Render studio and dealer-photo cars/);
+  assert.match(panel, /dealer photo/);
+  assert.match(panel, /every 5 minutes/);
+  assert.match(panel, /useState<number \| null>\(null\)/);
+  assert.doesNotMatch(panel, /useState\(40\)/);
   assert.match(panel, /Pause/);
   assert.match(panel, /Resume/);
   assert.match(api, /previousTileJson/);
@@ -315,7 +319,15 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(live, /DEFAULT_RERENDER_BATCH = 5/);
   assert.match(live, /dailyCap/);
   assert.match(liveJob, /processLiveRerenderBatch/);
+  assert.match(liveJob, /liveRerenderInScope/);
+  assert.match(liveJob, /acquireLiveRerenderLock/);
+  assert.match(liveJob, /batch already in flight/);
   assert.match(sweep, /processLiveRerenderBatch/);
+  const vercel = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+  const tick = readFileSync(new URL("../src/routes/api/cron/live-rerender.ts", import.meta.url), "utf8");
+  assert.match(vercel, /\/api\/cron\/live-rerender/);
+  assert.match(vercel, /\*\/5 \* \* \* \*/);
+  assert.match(tick, /processLiveRerenderBatch/);
 });
 
 test("identify logs name the vehicle and a cached hit restores scores", () => {
@@ -489,6 +501,20 @@ test("a factory lip is not an invented wing when vision is fooled and pixels see
     inventedRearWing(dataUri, undefined, true, "none"),
     "invented rear wing; rear photo shows none",
   );
+});
+
+test("live re-render includes dealer-photo cars and skips a finished studio tile", () => {
+  const scope = readFileSync(new URL("../src/lib/imagine/live-rerender-scope.ts", import.meta.url), "utf8");
+  const job = readFileSync(new URL("../src/lib/imagine/live-rerender.ts", import.meta.url), "utf8");
+  assert.match(scope, /isPhotographedStudioTile\(row\)/);
+  assert.match(scope, /listingHasActualDealerPhotos/);
+  assert.match(scope, /isShopperEligible/);
+  assert.match(scope, /tileRerender === "fail"/);
+  assert.match(scope, /Needs photos|needs front/);
+  assert.match(job, /pickImagineBatch/);
+  assert.match(job, /liveRerenderNeedsPhotos/);
+  assert.match(job, /markRerenderFailed/);
+  assert.doesNotMatch(job, /isPhotographedStudioTile\(row\)\) return false/);
 });
 
 test("live re-render defaults stay small and count known calls only", () => {
