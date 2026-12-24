@@ -245,6 +245,11 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.match(page, /an advisor/);
   assert.match(page, /Collector cars/);
   assert.match(page, /Under \$5,000\/mo/);
+  assert.match(page, /Hide filters/);
+  assert.match(page, /palmetto_shopper_filters_open/);
+  assert.match(page, /inventory-mini-bar/);
+  assert.match(page, /sm:sticky sm:top-\[5.25rem\]/);
+  assert.doesNotMatch(page, /sticky top-\[4.75rem\]/);
   assert.doesNotMatch(page, /5-minute approval/);
   assert.match(admin, /Dealership pool/);
   assert.match(admin, /<summary[^>]*>Settings<\/summary>/);

@@ -148,9 +148,12 @@ export function VehicleCard({
     }
     const fit = () => {
       const bar = document.getElementById("inventory-filters");
+      const mini = document.getElementById("inventory-mini-bar");
       const header = document.querySelector("header");
       const headerHeight = header?.getBoundingClientRect().height ?? 76;
-      const barHeight = bar?.offsetHeight ?? 168;
+      const barRect = bar?.getBoundingClientRect();
+      const barVisible = Boolean(barRect && barRect.bottom > headerHeight + 8);
+      const barHeight = barVisible ? (bar?.offsetHeight ?? 0) : (mini?.offsetHeight ?? 0);
       const gap = headerHeight + barHeight + 12;
       const room = window.innerHeight - gap - 12;
       const available = room >= 220 ? room : Math.max(220, window.innerHeight - 24);
