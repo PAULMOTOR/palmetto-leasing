@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ChevronDown, Info, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import {
@@ -64,7 +64,6 @@ function AdminPage() {
   const [pin, setPin] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [dealers, setDealers] = useState<AdminDealer[]>([]);
-  const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<QuoteSettings | null>(null);
   const [crawling, setCrawling] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
@@ -95,7 +94,6 @@ function AdminPage() {
   }, []);
 
   const refresh = useCallback(async (t: string) => {
-    setLoading(true);
     try {
       const [rows, qs, crawlRuns, stats, image, reqs] = await Promise.all([
         listAdminDealers({ data: { token: t } }),
@@ -146,8 +144,6 @@ function AdminPage() {
       sessionStorage.removeItem(TOKEN_KEY);
       setToken(null);
       toast.error("Session expired");
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -275,16 +271,16 @@ function AdminPage() {
           <p className="mt-1 text-sm text-fg-muted">
             Live inventory · quote defaults · partner pool
           </p>
-          {hasImagineKey != null && (
-            <p className={cn("mt-1 text-[11px]", hasImagineKey ? "text-success" : "text-fg-subtle")}>
-              {hasImagineKey ? "XAI_API_KEY detected" : "XAI_API_KEY not set"}
-              {thumbStats
-                ? ` · ${thumbStats.imagined} studio tiles · ${thumbStats.missing} still dealer photos`
-                : null}
+          {hasImagineKey === false && (
+            <p className="mt-1 text-sm text-amber-800">Image key missing: studio tiles can't render.</p>
+          )}
+          {thumbStats && (
+            <p className="mt-1 text-[11px] text-fg-subtle">
+              {thumbStats.imagined} studio tiles · {thumbStats.missing} still dealer photos
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-full border border-border p-0.5">
             <button
               type="button"
@@ -309,31 +305,42 @@ function AdminPage() {
           </div>
           {tab === "inventory" && (
             <>
-              <Button variant="secondary" size="sm" onClick={() => token && refresh(token)} disabled={loading}>
-                <RefreshCw className={loading ? "animate-spin" : ""} />
-                Refresh
-              </Button>
-              <Button size="sm" onClick={onCrawl} disabled={crawling}>
-                {crawling ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                Pool inventory now
-              </Button>
+              <div className="inline-flex items-center gap-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-8 px-3 text-xs"
+                  onClick={onCrawl}
+                  disabled={crawling}
+                >
+                  {crawling ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                  Pool inventory now
+                </Button>
+                <PoolInventoryInfo />
+              </div>
               <Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>
                 <Plus />
                 Add dealer
               </Button>
-              <OnboardDealersPanel
-                token={token || ""}
-                onDone={async () => {
-                  if (token) await refresh(token);
-                }}
-              />
             </>
           )}
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/">View site</Link>
-          </Button>
+          <Link
+            to="/"
+            className="px-1 text-xs text-fg-muted underline-offset-4 hover:text-fg hover:underline"
+          >
+            View site
+          </Link>
         </div>
       </div>
+
+      {tab === "inventory" && token ? (
+        <DealerOnboardingSection
+          token={token}
+          onDone={async () => {
+            if (token) await refresh(token);
+          }}
+        />
+      ) : null}
 
       {tab === "renders" && token ? (
         <RendersPanel
@@ -1087,6 +1094,130 @@ function AddDealerModal({
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+const POOL_INVENTORY_HELP =
+  "Pulls fresh listings from every dealer right away. The site already does this on its own every 12 hours, so use it only when you can't wait.";
+
+function PoolInventoryInfo() {
+  const tipId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const openedByFocus = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [shiftX, setShiftX] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!open || !tipRef.current) {
+      setShiftX(0);
+      return;
+    }
+    const rect = tipRef.current.getBoundingClientRect();
+    const pad = 8;
+    let dx = 0;
+    if (rect.left < pad) dx = pad - rect.left;
+    if (rect.right + dx > window.innerWidth - pad) dx = window.innerWidth - pad - rect.right;
+    setShiftX(dx);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    function onPointer(e: MouseEvent | TouchEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("touchstart", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("touchstart", onPointer);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className="relative"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => {
+        if (!wrapRef.current?.contains(document.activeElement)) setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="inline-flex size-8 items-center justify-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="About Pool inventory now"
+        aria-expanded={open}
+        aria-controls={tipId}
+        aria-describedby={open ? tipId : undefined}
+        onFocus={() => {
+          openedByFocus.current = true;
+          setOpen(true);
+        }}
+        onBlur={(e) => {
+          openedByFocus.current = false;
+          if (!wrapRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+        }}
+        onClick={() => {
+          if (openedByFocus.current) {
+            openedByFocus.current = false;
+            setOpen(true);
+            return;
+          }
+          setOpen((v) => !v);
+        }}
+      >
+        <Info className="size-4" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          ref={tipRef}
+          id={tipId}
+          role="tooltip"
+          style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}
+          className="absolute top-full right-0 z-20 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-[var(--radius-md)] border border-border bg-surface p-3 text-left text-xs leading-relaxed text-fg shadow-[var(--shadow-card)]"
+        >
+          {POOL_INVENTORY_HELP}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DealerOnboardingSection({
+  token,
+  onDone,
+}: {
+  token: string;
+  onDone: () => void | Promise<void>;
+}) {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="mb-6 rounded-[var(--radius-xl)] border border-border bg-surface">
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        Dealer onboarding
+        <ChevronDown
+          className={cn("size-4 text-fg-muted transition-transform", open && "rotate-180")}
+          aria-hidden="true"
+        />
+      </button>
+      <div id={panelId} hidden={!open} className="border-t border-border px-4 py-3">
+        <OnboardDealersPanel token={token} onDone={onDone} />
+      </div>
     </div>
   );
 }
