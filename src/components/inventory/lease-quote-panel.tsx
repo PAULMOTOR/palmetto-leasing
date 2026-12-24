@@ -15,6 +15,7 @@ import { submitLeaseQuote } from "@/lib/leasing/queries";
 import { formatCad, formatCadExact } from "@/lib/utils";
 import { ProvinceSelect } from "@/components/inventory/province-select";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
+import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
   trackApplyStart,
@@ -147,7 +148,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
           </p>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:text-sm">
-          <Row label="Vehicle price" value={formatCad(quote.priceCents)} />
+          <Row label="Vehicle price" value={`${formatCad(quote.priceCents)}${usdCadPriceSuffix(vehicle)}`} />
           <Row label="Down (20%)" value={formatCad(quote.downPaymentCents)} />
           <Row label={`Residual (${residualPct}%)`} value={formatCad(quote.residualCents)} />
           <Row label="Cap cost" value={formatCad(quote.capCostCents)} />
@@ -173,6 +174,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
           Apply with this quote
         </button>
         <p className="text-[11px] leading-snug text-fg-subtle">{QUOTE_DISCLOSURE}</p>
+        <UsdCadNote vehicle={vehicle} />
       </form>
     </div>
   );

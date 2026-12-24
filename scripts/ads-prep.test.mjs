@@ -107,7 +107,7 @@ test("ad session cookie and query mark an ad visit", () => {
   assert.equal(attribution.requestIsAdVisit({ url: "https://www.palmettoleasing.com/" }), false);
 });
 
-test("ad-safe filter hides unspecified models and USD prices", () => {
+test("ad-safe filter hides unspecified models and keeps USD prices", () => {
   const unspecified = {
     year: 2008,
     make: "Ferrari",
@@ -142,9 +142,10 @@ test("ad-safe filter hides unspecified models and USD prices", () => {
   assert.equal(adSafe.isUnspecifiedListing(unspecified), true);
   assert.equal(adSafe.isUsdPricedListing(usd), true);
   assert.equal(adSafe.isUsdPricedListing(usdField), true);
+  assert.equal(adSafe.isAdSafeExcluded(usd), false);
   assert.equal(adSafe.isAdSafeExcluded(cad), false);
   const kept = adSafe.filterAdSafeListings([unspecified, usd, cad], true);
-  assert.deepEqual(kept, [cad]);
+  assert.deepEqual(kept, [usd, cad]);
   assert.equal(adSafe.filterAdSafeListings([unspecified, usd, cad], false).length, 3);
 });
 

@@ -35,6 +35,9 @@ export function ensurePortalSchema(): Promise<void> {
       `alter table vehicles add column if not exists thumbnail_source text not null default ''`,
       `alter table vehicles add column if not exists listing_checked_at timestamptz`,
       `alter table vehicles add column if not exists tile_rev integer not null default 1`,
+      `alter table vehicles add column if not exists price_usd_cents bigint`,
+      `alter table vehicles add column if not exists fx_rate numeric(12, 6)`,
+      `alter table vehicles add column if not exists fx_date date`,
       `alter table vehicles add column if not exists has_studio_thumb boolean generated always as (coalesce(thumbnail_source, '') = 'photographed' and coalesce(thumbnail_url, '') like 'data:image/%') stored`,
       `create table if not exists dealer_users (
         id text primary key,

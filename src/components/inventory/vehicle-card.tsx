@@ -33,6 +33,7 @@ import {
 import { formatCad, formatCadExact, formatNumber, cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
+import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
   trackApplyStart,
@@ -231,9 +232,11 @@ export function VehicleCard({
 
             <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-price sm:text-sm">
               {formatCad(vehicle.price_cents)}
+              {usdCadPriceSuffix(vehicle)}
               <span className="mx-1.5 text-fg-subtle">-</span>
               <span className="tabular-nums">{formatNumber(vehicle.mileage)} KM</span>
             </p>
+            <UsdCadNote vehicle={vehicle} className="px-2 text-center" />
             <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-fg sm:text-sm">
               From {formatCadExact(monthlyFrom)}/mo
             </p>
@@ -857,6 +860,7 @@ export function VehicleQuotePanel({
         Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
       </p>
       <p className="text-[10px] leading-snug text-fg-subtle">{QUOTE_DISCLOSURE}</p>
+      <UsdCadNote vehicle={vehicle} className="text-center" />
     </div>
   );
 
@@ -897,7 +901,11 @@ export function VehicleQuotePanel({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium tracking-wide text-fg">{title}</p>
-                <p className="text-[13px] font-medium tabular-nums text-price">{formatCad(vehicle.price_cents)}</p>
+                <p className="text-[13px] font-medium tabular-nums text-price">
+                  {formatCad(vehicle.price_cents)}
+                  {usdCadPriceSuffix(vehicle)}
+                </p>
+                <UsdCadNote vehicle={vehicle} />
                 <p className="truncate text-[11px] text-fg-muted">{stripMeta}</p>
                 <div className="mt-1 hidden short:block">{monthlyBlock}</div>
                 <div className="mt-1 hidden short:block">{summaryBlock}</div>

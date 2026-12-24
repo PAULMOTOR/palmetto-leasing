@@ -103,7 +103,8 @@ export type ShopperCandidate = {
 const CARD_COLUMNS = `
   v.id, v.dealership_id, v.external_id, v.slug, v.year, v.make, v.model, v.trim,
   v.body_style, v.exterior_color, v.interior_color, v.mileage, v.price_cents,
-  v.currency, v.vin, v.stock_number, v.description, v.specs_json, v.photo_urls,
+  v.currency, v.price_usd_cents, v.fx_rate, v.fx_date,
+  v.vin, v.stock_number, v.description, v.specs_json, v.photo_urls,
   v.dealer_listing_url, v.status, v.is_premium, v.first_seen_at, v.last_seen_at,
   v.updated_at, v.removed_at, coalesce(v.thumbnail_source, '') as thumbnail_source,
   coalesce(v.tile_rev, 1) as tile_rev,

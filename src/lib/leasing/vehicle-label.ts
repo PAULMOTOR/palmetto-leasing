@@ -152,6 +152,14 @@ export function resolveVehicleModel(v: {
   );
 }
 
+/** Drop dealer USD pricing markers from shopper-facing titles. */
+export function stripUsdPriceMarkers(raw: string | null | undefined): string {
+  return String(raw || "")
+    .replace(/\b(?:priced|price|pricing)\s+in\s+usd\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function vehicleDisplayTitle(v: {
   year?: number | string | null;
   make?: string | null;
@@ -163,11 +171,11 @@ export function vehicleDisplayTitle(v: {
 }): string {
   const year = v.year != null && String(v.year).trim() ? String(v.year).trim() : "";
   const make = canonicalMake(v.make || "");
-  const model = resolveVehicleModel(v);
-  const trim = cleanNamePart(v.trim);
+  const model = stripUsdPriceMarkers(resolveVehicleModel(v));
+  const trim = stripUsdPriceMarkers(cleanNamePart(v.trim));
   const bits = [year, make, model];
   if (trim && !isPlaceholderModel(trim) && !model.toLowerCase().includes(trim.toLowerCase())) {
     bits.push(trim);
   }
-  return bits.filter(Boolean).join(" ");
+  return stripUsdPriceMarkers(bits.filter(Boolean).join(" "));
 }
