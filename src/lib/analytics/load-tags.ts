@@ -1,5 +1,19 @@
 import { analyticsTagsConfigured, readAnalyticsConfig } from "./config";
 import type { ConsentState } from "@/lib/consent/storage";
+import { ensureTrackSessionId } from "@/lib/ads/session";
+
+declare global {
+  interface Window {
+    clarity?: (...args: unknown[]) => void;
+  }
+}
+
+function tagClaritySession() {
+  if (typeof window === "undefined" || typeof window.clarity !== "function") return;
+  const sessionId = ensureTrackSessionId();
+  window.clarity("set", "palmetto_ad_session", sessionId);
+  window.clarity("identify", sessionId);
+}
 
 const GTAG_SCRIPT_ID = "palmetto-gtag";
 const CLARITY_SCRIPT_ID = "palmetto-clarity";
@@ -65,6 +79,7 @@ export function loadAnalyticsTags(consent: ConsentState) {
 
   if (config.clarityId && consent.analytics) {
     loadScript(CLARITY_SCRIPT_ID, `https://www.clarity.ms/tag/${encodeURIComponent(config.clarityId)}`);
+    window.setTimeout(tagClaritySession, 1200);
   }
   tagsLoaded = true;
 }
@@ -75,5 +90,6 @@ export function updateAnalyticsConsent(consent: ConsentState) {
   const config = readAnalyticsConfig();
   if (config.clarityId && consent.analytics) {
     loadScript(CLARITY_SCRIPT_ID, `https://www.clarity.ms/tag/${encodeURIComponent(config.clarityId)}`);
+    window.setTimeout(tagClaritySession, 1200);
   }
 }

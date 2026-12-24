@@ -84,6 +84,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
       void trackApplySubmit({
         email,
         phone,
+        name,
         allowEnhancedConversions: cookieConsent.ads,
       });
       toast.success("Quote request sent", {

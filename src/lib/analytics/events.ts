@@ -3,6 +3,7 @@
  */
 import { readAnalyticsConfig } from "./config";
 import { hashedUserData } from "./hash";
+import { enqueueAdEvent } from "./beacon";
 
 export type ShopperEventName =
   | "quote_open"
@@ -54,8 +55,21 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) clean[key] = value;
   }
+  const applicantName = typeof clean.applicant_name === "string" ? clean.applicant_name : undefined;
+  const applicantEmail = typeof clean.applicant_email === "string" ? clean.applicant_email : undefined;
+  delete clean.applicant_name;
+  delete clean.applicant_email;
   pushDataLayer({ event: name, ...clean });
   gtagSafe("event", name, clean);
+  enqueueAdEvent({
+    name,
+    path: typeof window !== "undefined" ? window.location.pathname : "",
+    vehicle_slug: typeof clean.slug === "string" ? clean.slug : undefined,
+    vehicle_label: typeof clean.vehicle_label === "string" ? clean.vehicle_label : undefined,
+    params: clean,
+    applicant_name: applicantName,
+    applicant_email: applicantEmail,
+  });
 
   const config = readAnalyticsConfig();
   if (name === "apply_submit") fireAdsConversion(config.gadsLabelApplySubmit);
@@ -83,6 +97,7 @@ export function trackApplyStart(): void {
 export async function trackApplySubmit(input: {
   email?: string | null;
   phone?: string | null;
+  name?: string | null;
   allowEnhancedConversions: boolean;
 }): Promise<void> {
   if (input.allowEnhancedConversions) {
@@ -92,7 +107,10 @@ export async function trackApplySubmit(input: {
       pushDataLayer({ event: "user_data", user_data: userData });
     }
   }
-  trackEvent("apply_submit");
+  trackEvent("apply_submit", {
+    applicant_name: input.name || "",
+    applicant_email: input.email || "",
+  });
 }
 
 export function trackCallClick(): void {

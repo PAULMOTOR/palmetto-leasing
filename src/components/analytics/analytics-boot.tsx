@@ -1,14 +1,44 @@
 import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { captureLandingAttribution } from "@/lib/analytics/attribution";
 import { loadAnalyticsTags, updateAnalyticsConsent } from "@/lib/analytics/load-tags";
 import { trackCallClick, trackWhatsappClick } from "@/lib/analytics/events";
+import { enqueueAdEvent, rememberAbandonField, startAdTrackingLifecycle } from "@/lib/analytics/beacon";
+import { sanitizeFieldName } from "@/lib/ads/session";
 import { useConsent } from "@/lib/consent/context";
 
 export function AnalyticsBoot() {
   const { consent } = useConsent();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
     captureLandingAttribution();
+    return startAdTrackingLifecycle();
+  }, []);
+
+  useEffect(() => {
+    const vehicle = pathname.startsWith("/vehicle/") ? decodeURIComponent(pathname.slice(9)) : "";
+    enqueueAdEvent({
+      name: vehicle ? "vehicle_view" : "page_view",
+      path: pathname,
+      vehicle_slug: vehicle || undefined,
+    });
+  }, [pathname]);
+
+  useEffect(() => {
+    const onFocus = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.closest("form")) return;
+      const label =
+        target.getAttribute("aria-label") ||
+        target.closest("label")?.querySelector("span")?.textContent ||
+        "";
+      const name = sanitizeFieldName(label);
+      if (name) rememberAbandonField(name);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
   }, []);
 
   useEffect(() => {
