@@ -54,7 +54,7 @@ export async function reviewStudioTile(opts: {
   pose?: TilePose;
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
   /** Dealer photos. The QA call compares the render with these, not with the listing title. */
-  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  sourcePhotos?: { front?: string; rear?: string; roof?: string; rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none" };
   topSurfaceFacts?: string;
   topSurface?: {
     facts?: string;
@@ -300,7 +300,7 @@ function threeQuarterQaPrompt(
   label: string,
   cabinQa: string,
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
-  sourcePhotos?: { front?: string; rear?: string; roof?: string },
+  sourcePhotos?: { front?: string; rear?: string; roof?: string; rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none" },
   topSurfaceFacts?: string,
   topSurface?: {
     facts?: string;
@@ -333,7 +333,10 @@ function threeQuarterQaPrompt(
       `A regular version of the listed model may usually have rear glass or no stripes. Ignore that. ` +
       stripeRule +
       deckRule +
-      (factsLine ? `Stored top-surface facts, authoritative: ${factsLine}. ` : "")
+      (factsLine ? `Stored top-surface facts, authoritative: ${factsLine}. ` : "") +
+      (sourcePhotos?.rearKind === "side" || sourcePhotos?.rearKind === "none"
+        ? `No rear-facing dealer photo was available. Check the wing and rear deck only against what the provided photos actually show. Do not set photoMismatch because a rear detail is hidden. `
+        : "")
     : `No dealer photos were attached. Do not invent a mismatch from the listing title. Set photoMismatch false unless the render is obviously not this car. `;
   return (
     `QA a Palmetto studio tile. The listing title is ${label}, but the dealer photos decide identity. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +

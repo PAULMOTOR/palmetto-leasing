@@ -119,6 +119,7 @@ export function buildThreeQuarterPrompt(
       rearDeck?: "glass" | "louvres" | "unclear";
       variant?: string;
     };
+    rearKind?: "rear_3_4" | "rear_fallback" | "side" | "none";
   },
 ): string {
   const label = vehicleDisplayTitle(car);
@@ -140,13 +141,27 @@ export function buildThreeQuarterPrompt(
   return (
     `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed car. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, stripes, hood blade, and mirrors from Image 0.${hint} ` +
     `The dealer photos override the listing title and any habit about what this model usually looks like. Image 0 is the authority for livery: every stripe, racing band, hood blade, and two-tone panel keeps one consistent colour and finish end to end, exactly as in the photos, with no fading or recolouring along its length. Keep the exact colour of every body panel, wing endplate and aero piece as in the photos. ` +
-    `Image 1 is the highest rear three-quarter photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, rear deck, rear glass or louvres, and wheels from Image 1.${spoiler}${seats} ` +
+    rearReferenceLine(opts?.rearKind) +
+    `${spoiler}${seats} ` +
     `Image ${studioIndex} is the empty studio template ${STUDIO_TEMPLATE_34_VERSION}: copy its floor and light only; it contains no car. Do not invent a vehicle from Image ${studioIndex}. ` +
     `The dealer photographs are for car identity only. Ignore their floor, walls, sky, buildings, lighting colour, and logos. Re-stage this same car. Do not invent a roof, deck, wing, stripe, rear window, or livery that the photos do not show. ` +
     topSurfaceConstraint(opts?.topSurface) +
     `${eraInstruction(car)}${bodyInstruction(car)} ` +
     `LOCKED POSE three-quarter v2: elevated front three-quarter of this exact ${identity}, matching the viewpoint of Image 0 but from a higher camera. GEOMETRY: camera 32 degrees above the horizontal floor plane, turned 38 degrees around the car from a straight-on front view toward the car's left side, so the camera sees the front and the car's LEFT flank (the flank on the viewer's right). ORIENTATION IN FRAME: the car's long axis runs on a diagonal of about 40 degrees from vertical; the nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. VISIBLE: the front fascia, both headlights, the front bumper and the hood from above; the full left-side profile with the front-left and rear-left wheels and the left door; the roof and part of the rear deck. The right flank is mostly hidden behind the body. Same viewpoint as a front three-quarter photo taken from a ladder, never straight down, never eye level. Studio light is directional: one large rectangular softbox key high on camera-left, giving long crisp straight-edged softbox reflection strips along the left flank, the bonnet edge, and the windshield and side glass, with the right side of the body slightly darker. A soft, clearly visible shadow is cast on the floor to the RIGHT of the car and slightly toward the bottom, plus a darker contact shadow directly under the tyres, sills and underside so the car sits on the floor. No symmetric halo shadow, no floating cut-out look. Clear, untinted-looking high-gloss glass with bright crisp studio reflections on the windshield, and glossy clearcoat with bright specular highlights, unless the photos show matte or satin paint. Headlights off. Square, no text. Long-axis fill about 86% of the square, with about 8% empty floor on the tightest side. Copy the empty studio: a seamless infinity cove (cyclorama) where the back wall and the floor blend in one continuous smooth gradient. No horizon line, no wall corner, no hard line where a wall meets the floor, no frame lines or grey bands. Match the empty studio lightness: far cove about RGB 200, near floor about RGB 232, camera-left slightly brighter. Do not render a dark grey or charcoal cove.`
   );
+}
+
+function rearReferenceLine(kind?: "rear_3_4" | "rear_fallback" | "side" | "none"): string {
+  if (kind === "side") {
+    return `Image 1 is a SIDE photograph of THIS listed car, not a rear view. Copy the visible flank, wheels, and any wing or deck edge that is actually visible. Do not invent rear-deck details, a rear window, louvres, exhaust tips, or a wing that Image 1 does not show. `;
+  }
+  if (kind === "none") {
+    return `No rear photograph was available. Image 1 repeats the front three-quarter. Copy only what those photos show. Do not invent rear-deck details, a rear window, louvres, exhaust tips, or a raised wing. `;
+  }
+  if (kind === "rear_fallback") {
+    return `Image 1 is the best rear-facing photograph of THIS listed car, which may be a straight rear, rear-side, or high rear shot rather than a rear three-quarter. Copy tail lights, exhaust tips, rear bumper, rear fenders, rear deck, rear glass or louvres, and wheels from Image 1. `;
+  }
+  return `Image 1 is the highest rear three-quarter photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, rear deck, rear glass or louvres, and wheels from Image 1.`;
 }
 
 /** Hard constraints from the identify facts. Unclear facts stay silent so the photos still decide. */

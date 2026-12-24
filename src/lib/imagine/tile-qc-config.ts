@@ -11,6 +11,11 @@ export const THREE_QUARTER_PIXEL_EDITS = false;
 /** Far cove below this, or near floor below the near limit, is too dark and only triggers a retry. */
 export const COVE_FAR_MIN = 170;
 export const COVE_NEAR_MIN = 195;
+/** Below these, or with a non-neutral tint, the background is rejected outright. */
+export const COVE_FAR_HARD = 110;
+export const COVE_NEAR_HARD = 140;
+/** Margin may land this far under the 6% target and still be accepted after the retry. */
+export const MARGIN_SLACK = 0.01;
 
 export const TILE_QC = {
   /**

@@ -47,11 +47,20 @@ export function liveRerenderAlreadyCurrent(row: LiveRerenderRow, rev: string): b
   return specs.imagineRev === rev && specs.tileQc !== "fail";
 }
 
+export const HANDS_OFF_REQUEUE = "2";
+
+export function liveRerenderRetryable(reason: string | undefined): boolean {
+  return /cove too dark|cove extreme|needs rear|needs photos|margin /i.test(reason || "");
+}
+
 export function liveRerenderStillNeeded(row: LiveRerenderRow, rev: string): boolean {
   if (!liveRerenderInScope(row)) return false;
   if (liveRerenderAlreadyCurrent(row, rev)) return false;
   const specs = parseSpecs(row.specs_json || "{}");
-  if (specs.tileRerender === "fail") return false;
+  if (specs.tileRerender === "fail") {
+    const reason = specs.tileQcAttempt || specs.tileQcReason || specs.tileNeeds || "";
+    return specs.handsOffRev !== HANDS_OFF_REQUEUE && liveRerenderRetryable(reason);
+  }
   return true;
 }
 

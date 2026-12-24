@@ -366,7 +366,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
       : [];
   let photos = [...stored, ...thumbHttp];
   photos = await mergeLiveGallery(photos, r.dealer_listing_url);
-  const ordered = listingPhotosInDealerOrder(photos, 16);
+  const ordered = listingPhotosInDealerOrder(photos, 24);
   if (selectImagineRefs(ordered, { limit: 1 }).length === 0) {
     return {
       ok: false,
