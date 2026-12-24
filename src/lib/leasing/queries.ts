@@ -65,18 +65,25 @@ function rowOnShopperGrid(
 }
 
 async function toCard(
-  row: Vehicle & { dealer_name?: string; dealer_city?: string; dealer_province?: string },
+  row: Vehicle & {
+    dealer_name?: string;
+    dealer_city?: string;
+    dealer_province?: string;
+    gallery_allowed?: boolean;
+  },
   settings?: Awaited<ReturnType<typeof loadQuoteSettingsAsync>>,
 ): Promise<VehicleCard> {
   const qs = settings ?? (await loadQuoteSettingsAsync());
   const quote = calculatePublicLease(Number(row.price_cents), qs);
-  const photos = parsePhotos(row.photo_urls).length
+  const galleryAllowed = row.gallery_allowed !== false;
+  const photos = galleryAllowed && parsePhotos(row.photo_urls).length
     ? parsePhotos(row.photo_urls)
     : [];
   const thumb = isPhotographedStudioTile(row) ? row.thumbnail_url || "" : "";
   const httpPhotos = slimPhotoUrls(photos);
   return {
     ...row,
+    gallery_allowed: galleryAllowed,
     thumbnail_url: publicTileUrl(row.id, thumb, row.tile_rev),
     price_cents: Number(row.price_cents),
     mileage: Number(row.mileage),
@@ -152,9 +159,15 @@ export const listVehicles = createServerFn({ method: "GET" })
       await ensureSeededInventory();
       const sql = await getSql();
       const rows = await sql<
-        Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+        Vehicle & {
+          dealer_name: string;
+          dealer_city: string;
+          dealer_province: string;
+          gallery_allowed: boolean;
+        }
       >`
-        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province,
+               coalesce(d.gallery_allowed, true) as gallery_allowed
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.status = 'active' and d.active = true and v.price_cents > 15000000
@@ -224,9 +237,15 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
       await ensureSeededInventory();
       const sql = await getSql();
       const rows = await sql<
-        Vehicle & { dealer_name: string; dealer_city: string; dealer_province: string }
+        Vehicle & {
+          dealer_name: string;
+          dealer_city: string;
+          dealer_province: string;
+          gallery_allowed: boolean;
+        }
       >`
-        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province
+        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province,
+               coalesce(d.gallery_allowed, true) as gallery_allowed
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.slug = ${data.slug}
@@ -411,6 +430,24 @@ export const getVehicleGallery = createServerFn({ method: "GET" })
     let source = "local";
     let exterior = "";
     let interior = "";
+    if (data.vehicleId) {
+      try {
+        await ensurePortalSchema();
+        const sql = await getSql();
+        const flag = await sql<{ gallery_allowed: boolean }>`
+          select coalesce(d.gallery_allowed, true) as gallery_allowed
+          from vehicles v
+          join dealerships d on d.id = v.dealership_id
+          where v.id = ${data.vehicleId}
+          limit 1
+        `;
+        if (flag[0] && !flag[0].gallery_allowed) {
+          return { photos: [], source: "gallery-gated", count: 0, vehicleId: data.vehicleId };
+        }
+      } catch {
+        /* fall through to listing scrape */
+      }
+    }
     if (data.listingUrl?.startsWith("http")) {
       const scraped = await fetchListingGallery(data.listingUrl, { limit: 36 });
       if (scraped.photos.length) {
@@ -607,7 +644,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       vehicleLabel,
       dealerName,
       dealerSlug,
-      dealerEmail,
+      dealerEmail: "",
       dealerCity,
       dealerProvince,
       quote,
@@ -661,7 +698,7 @@ export const triggerImagineThumbs = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z
       .object({
-        limit: z.number().int().min(1).max(4).optional(),
+        limit: z.number().int().min(1).max(24).optional(),
         force: z.boolean().optional(),
         match: z.string().min(2).max(80).optional(),
         dealer: z.string().min(2).max(64).optional(),

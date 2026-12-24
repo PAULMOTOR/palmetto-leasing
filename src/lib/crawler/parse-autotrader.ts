@@ -9,7 +9,14 @@ import { bareAutoscoutUrl, decodeListingPhotoUrl } from "@/lib/leasing/gallery";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 
-const MAX_AT_PAGES = 8;
+const DEFAULT_AT_PAGES = 24;
+const HARD_AT_PAGES = 30;
+
+export function autotraderMaxPages(): number {
+  const n = Number(process.env.AUTOTRADER_MAX_PAGES || DEFAULT_AT_PAGES);
+  if (!Number.isFinite(n)) return DEFAULT_AT_PAGES;
+  return Math.max(1, Math.min(HARD_AT_PAGES, Math.round(n)));
+}
 
 type AtListing = {
   id?: string;
@@ -171,7 +178,7 @@ export async function fetchAutoTraderPaginated(
   opts?: { maxPages?: number },
 ): Promise<{ items: SeedVehicle[]; notes: string[]; pages: number; results: number }> {
   const notes: string[] = [];
-  const maxPages = opts?.maxPages ?? MAX_AT_PAGES;
+  const maxPages = opts?.maxPages ?? autotraderMaxPages();
   const firstUrl = autotraderPageUrl(dealerUrl, 1);
   const items: SeedVehicle[] = [];
   const seen = new Set<string>();

@@ -33,6 +33,11 @@ import { cn } from "@/lib/utils";
 import { RendersPanel } from "@/components/admin/renders-panel";
 import { InventoryScreeningPanel } from "@/components/admin/inventory-screening";
 import { DealerPeople } from "@/components/admin/dealer-people";
+import {
+  applyOnboardDealers,
+  enableTopOnboardDealers,
+  previewOnboardDealers,
+} from "@/lib/admin/dealer-import-db";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
@@ -316,6 +321,12 @@ function AdminPage() {
                 <Plus />
                 Add dealer
               </Button>
+              <OnboardDealersPanel
+                token={token || ""}
+                onDone={async () => {
+                  if (token) await refresh(token);
+                }}
+              />
             </>
           )}
           <Button asChild variant="ghost" size="sm">
@@ -725,6 +736,8 @@ function DealerRow({
   const [inventory, setInventory] = useState(dealer.inventory_url);
   const [showCommission, setShowCommission] = useState(Boolean(dealer.show_commission));
   const [showHandling, setShowHandling] = useState(dealer.show_handling !== false);
+  const [galleryAllowed, setGalleryAllowed] = useState(Boolean(dealer.gallery_allowed));
+  const [crawlEnabled, setCrawlEnabled] = useState(Boolean(dealer.crawl_enabled));
   const [commissionPct, setCommissionPct] = useState(String(dealer.commission_pct ?? 1));
   const [onboard, setOnboard] = useState(dealer.crm_onboard_url || "");
   const [pin, setPin] = useState(dealer.portal_pin || "");
@@ -740,11 +753,13 @@ function DealerRow({
     setInventory(dealer.inventory_url);
     setShowCommission(Boolean(dealer.show_commission));
     setShowHandling(dealer.show_handling !== false);
+    setGalleryAllowed(Boolean(dealer.gallery_allowed));
+    setCrawlEnabled(Boolean(dealer.crawl_enabled));
     setCommissionPct(String(dealer.commission_pct ?? 1));
     setOnboard(dealer.crm_onboard_url || "");
     setPin(dealer.portal_pin || "");
     setSavedPin(dealer.portal_pin || "");
-  }, [dealer.website_url, dealer.inventory_url, dealer.show_commission, dealer.commission_pct, dealer.crm_onboard_url, dealer.portal_pin, dealer.show_handling]);
+  }, [dealer.website_url, dealer.inventory_url, dealer.show_commission, dealer.commission_pct, dealer.crm_onboard_url, dealer.portal_pin, dealer.show_handling, dealer.gallery_allowed, dealer.crawl_enabled]);
 
   async function saveCommission(nextShow: boolean, nextPct: number) {
     if (!token) return;
@@ -881,6 +896,42 @@ function DealerRow({
           />
           Show handling
         </label>
+        <label className="inline-flex items-center gap-2 text-sm text-fg">
+          <input
+            type="checkbox"
+            checked={galleryAllowed}
+            onChange={(e) => {
+              const on = e.target.checked;
+              setGalleryAllowed(on);
+              void updateDealer({
+                data: { token, id: dealer.id, gallery_allowed: on },
+              }).catch((err) => {
+                setGalleryAllowed(!on);
+                toast.error(err instanceof Error ? err.message : "Could not save gallery flag");
+              });
+            }}
+            className="size-4"
+          />
+          Show photo gallery
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-fg">
+          <input
+            type="checkbox"
+            checked={crawlEnabled}
+            onChange={(e) => {
+              const on = e.target.checked;
+              setCrawlEnabled(on);
+              void updateDealer({
+                data: { token, id: dealer.id, crawl_enabled: on },
+              }).catch((err) => {
+                setCrawlEnabled(!on);
+                toast.error(err instanceof Error ? err.message : "Could not save crawl flag");
+              });
+            }}
+            className="size-4"
+          />
+          Crawl enabled
+        </label>
       </div>
       <label className="mt-3 block">
         <span className="mb-1 block text-[10px] tracking-wide text-fg-subtle uppercase">
@@ -982,7 +1033,7 @@ function AddDealerModal({
   const [city, setCity] = useState("");
   const [province, setProvince] = useState("ON");
   const [brands, setBrands] = useState("");
-  const [website, setWebsite] = useState("https://");
+  const [website, setWebsite] = useState("");
   const [inventory, setInventory] = useState("https://");
   const [saving, setSaving] = useState(false);
 
@@ -1025,7 +1076,7 @@ function AddDealerModal({
           <Field label="Province" value={province} onChange={setProvince} required />
         </div>
         <Field label="Brands" value={brands} onChange={setBrands} />
-        <Field label="Website URL" value={website} onChange={setWebsite} required />
+        <Field label="Website URL" value={website} onChange={setWebsite} />
         <Field label="Inventory URL" value={inventory} onChange={setInventory} required />
         <div className="flex gap-2 pt-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
@@ -1036,6 +1087,96 @@ function AddDealerModal({
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function OnboardDealersPanel({
+  token,
+  onDone,
+}: {
+  token: string;
+  onDone: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string>("");
+  const [topN, setTopN] = useState("10");
+
+  async function runPreview() {
+    if (!token) return;
+    setBusy(true);
+    try {
+      const plan = await previewOnboardDealers({ data: { token } });
+      setPreview(plan.text);
+      toast.success("Dry-run ready", {
+        description: `${plan.creates.length} create · ${plan.matches.length} match · ${plan.skips.length} skip`,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Dry-run failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runImport() {
+    if (!token) return;
+    if (!window.confirm("Import the 76 CSV dealers with crawl off? Photo galleries stay on unless a dealer asks for a takedown.")) return;
+    setBusy(true);
+    try {
+      const plan = await applyOnboardDealers({ data: { token } });
+      setPreview(plan.text);
+      toast.success("Dealers imported", {
+        description: `${plan.created} created · ${plan.matched} matched`,
+      });
+      await onDone();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runEnable() {
+    if (!token) return;
+    const n = Math.max(1, Math.min(76, Number(topN) || 10));
+    if (!window.confirm(`Enable crawl for the top ${n} imported dealers by rank?`)) return;
+    setBusy(true);
+    try {
+      const res = await enableTopOnboardDealers({ data: { token, n } });
+      toast.success(`Enabled ${res.enabled.length} dealers`);
+      await onDone();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Enable failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" size="sm" onClick={() => void runPreview()} disabled={busy || !token}>
+        Preview 76
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => void runImport()} disabled={busy || !token}>
+        Import 76
+      </Button>
+      <input
+        type="number"
+        min={1}
+        max={76}
+        value={topN}
+        onChange={(e) => setTopN(e.target.value)}
+        className="h-8 w-14 rounded-full border border-border bg-surface px-2 text-xs"
+        aria-label="Top N by rank"
+      />
+      <Button variant="outline" size="sm" onClick={() => void runEnable()} disabled={busy || !token}>
+        Enable top N
+      </Button>
+      {preview ? (
+        <pre className="mt-2 max-h-48 w-full overflow-auto rounded-xl border border-border bg-surface-2 p-3 text-[11px] text-fg-muted">
+          {preview}
+        </pre>
+      ) : null}
     </div>
   );
 }

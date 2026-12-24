@@ -55,6 +55,7 @@ export type Vehicle = {
   dealer_name?: string;
   dealer_city?: string;
   dealer_province?: string;
+  gallery_allowed?: boolean;
 };
 
 export type VehicleCard = Vehicle & {

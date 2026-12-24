@@ -14,7 +14,8 @@ import {
 } from "@/lib/imagine/thumb-source";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { STUDIO_PROMPT_REV } from "./thumb-prompt";
-import { pickOneDealerImagineBatch } from "./queue";
+import { pickImagineBatch, pickOneDealerImagineBatch } from "./queue";
+import { imagineMaxPerCrawl } from "./tile-queue-rank";
 import { formatPixelFailure, scoreTileDataUri } from "./tile-pixels";
 import { qcReasonLooksFailed } from "./tile-qc-policy";
 
@@ -91,7 +92,7 @@ export async function generateMissingImagineThumbs(opts?: {
       errors: ["Pick a dealer — refusing to re-render the whole catalog"],
     };
   }
-  const limit = Math.min(opts?.limit ?? 3, 4);
+  const limit = Math.min(opts?.limit ?? imagineMaxPerCrawl(), 24);
 
   const sql = await getSql();
   await ensurePortalSchema();
@@ -111,6 +112,7 @@ export async function generateMissingImagineThumbs(opts?: {
     dealer_listing_url: string;
     thumbnail_source: string;
     specs_json: string;
+    price_cents: number;
   };
   void rowType;
   const clauses = ["status = 'active'"];
@@ -132,7 +134,7 @@ export async function generateMissingImagineThumbs(opts?: {
     `select id, year, make, model, trim, exterior_color, interior_color, body_style,
             thumbnail_url, photo_urls, price_cents, dealership_id,
             coalesce(dealer_listing_url, '') as dealer_listing_url,
-            coalesce(thumbnail_source, '') as thumbnail_source, specs_json
+            coalesce(thumbnail_source, '') as thumbnail_source, specs_json, price_cents
      from vehicles
      where ${clauses.join(" and ")}
      order by price_cents desc
@@ -177,9 +179,9 @@ export async function generateMissingImagineThumbs(opts?: {
     const fb = Number(parseSpecs(b.specs_json).imagineQaFails || 0);
     return fa - fb;
   });
-  // Explicit dealer/match stays on that set. Catalog-wide: one rooftop per pass.
+  // Explicit dealer/match stays on that set. Catalog-wide: Tier A, then price.
   const need =
-    dealer || match ? sorted.slice(0, limit) : pickOneDealerImagineBatch(sorted, limit);
+    dealer || match ? sorted.slice(0, limit) : pickImagineBatch(sorted, limit);
 
   await Promise.all(
     need.map(async (r) => {

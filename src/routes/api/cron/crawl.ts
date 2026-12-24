@@ -6,7 +6,7 @@ import { runInventoryCrawl } from "@/lib/crawler/run";
  * Secure with CRON_SECRET (Authorization: Bearer …) when set.
  * Paginated AutoTrader crawls need a longer serverless window.
  */
-export const maxDuration = 60;
+export const maxDuration = 300;
 async function handle(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   if (secret) {
@@ -19,7 +19,7 @@ async function handle(request: Request) {
   }
 
   try {
-    const result = await runInventoryCrawl({ forceIncludeAll: false });
+    const result = await runInventoryCrawl({ forceIncludeAll: false, shard: true });
     return Response.json({ ok: true, ...result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
