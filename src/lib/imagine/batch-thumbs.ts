@@ -233,6 +233,7 @@ export async function generateMissingImagineThumbs(opts?: {
         },
         referencePhotoUrls: pool,
         listingPhotosArePlaceholder: false,
+        storedPicks: parseSpecs(r.specs_json).tilePickJson,
       });
 
       if (imag.ok && imag.url && isStudioThumbUrl(imag.url)) {
@@ -244,6 +245,7 @@ export async function generateMissingImagineThumbs(opts?: {
           tileQcReason: imag.tileQcReason || imag.qa || "pass",
           tileQcAction: imag.tileQcAction || "pass",
           tileQcPending: imag.tileQc === "pending" ? "1" : "",
+          ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
         });
         await writeStudioTile(sql, { id: r.id, url: imag.url, source, specs });
         succeeded += 1;
@@ -261,6 +263,13 @@ export async function generateMissingImagineThumbs(opts?: {
         errors.push(`${r.make} ${r.model}: ${imag.error || "QA rejected"}`);
       } else {
         errors.push(`${r.make} ${r.model}: ${imag.error || "no studio image"}`);
+        if (imag.picks || imag.tileNeeds) {
+          const specs = stampImagineSpecs(r.specs_json, {
+            ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
+            ...(imag.tileNeeds ? { tileNeeds: imag.tileNeeds } : {}),
+          });
+          await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
+        }
         const httpPhotos = pool.filter((p) => /^https?:\/\//i.test(p));
         const autoscoutOnly =
           httpPhotos.length > 0 &&
@@ -375,6 +384,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     },
     referencePhotoUrls: ordered,
     listingPhotosArePlaceholder: false,
+    storedPicks: parseSpecs(r.specs_json).tilePickJson,
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {
     const reason = (imag.qa || imag.error || "re-render failed").slice(0, 180);
@@ -382,6 +392,8 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     const specs = stampImagineSpecs(r.specs_json, {
       tileQcReason: reason,
       tileQcAction: "regenerate",
+      ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
+      ...(imag.tileNeeds ? { tileNeeds: imag.tileNeeds } : {}),
       ...(hide ? { tileQc: "fail" } : {}),
     });
     await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
@@ -396,6 +408,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     tileQcReason: imag.tileQcReason || imag.qa || "pass",
     tileQcAction: imag.tileQcAction || "pass",
     tileQcPending: imag.tileQc === "pending" ? "1" : "",
+    ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
   });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,
@@ -425,7 +438,7 @@ function isJpegDataUri(s: string): boolean {
 
 export async function generateVehicleThumbFromUploads(
   vehicleId: string,
-  uploads: { front: string; rear: string; interior: string },
+  uploads: { front: string; rear: string; interior?: string },
 ): Promise<{
   ok: boolean;
   hasApiKey: boolean;
@@ -440,8 +453,11 @@ export async function generateVehicleThumbFromUploads(
   if (!hasApiKey) {
     return { ok: false, hasApiKey: false, error: "XAI_API_KEY is not set on this deployment" };
   }
-  if (!isJpegDataUri(uploads.front) || !isJpegDataUri(uploads.rear) || !isJpegDataUri(uploads.interior)) {
-    return { ok: false, hasApiKey: true, error: "Need three JPEG uploads (front, rear, seats)" };
+  if (!isJpegDataUri(uploads.front) || !isJpegDataUri(uploads.rear)) {
+    return { ok: false, hasApiKey: true, error: "Need JPEG uploads for Front 3/4 and Rear 3/4" };
+  }
+  if (uploads.interior && !isJpegDataUri(uploads.interior)) {
+    return { ok: false, hasApiKey: true, error: "Seats upload must be a JPEG" };
   }
 
   const sql = await getSql();

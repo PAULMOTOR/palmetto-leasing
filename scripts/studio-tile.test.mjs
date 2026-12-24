@@ -9,17 +9,20 @@ import jpeg from "jpeg-js";
 const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
-test("prompt rev is 17 with dark cabin and even floor", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "17"/);
+test("prompt rev is 18 with hero-shot roles and even floor", () => {
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = "18"/);
   assert.match(promptSrc, /Never invert/);
   assert.match(promptSrc, /two-thirds of the square/);
   assert.match(promptSrc, /BOTTOM edge/);
   assert.match(promptSrc, /Not a tiny toy/);
   assert.match(promptSrc, /never invent yellow/);
   assert.match(promptSrc, /even floor on all four sides/);
-  assert.match(promptSrc, /never a tighter crop/);
-  assert.match(promptSrc, /Slight front angle like Image 2/);
+  assert.match(promptSrc, /Slight front angle/);
   assert.match(promptSrc, /no frame lines or grey bands/);
+  assert.match(promptSrc, /FRONT 3\/4/);
+  assert.match(promptSrc, /REAR 3\/4/);
+  assert.match(promptSrc, /NEVER invent a spoiler/);
+  assert.doesNotMatch(promptSrc, /greyscale camera plate/);
   assert.doesNotMatch(promptSrc, /contact sheet/i);
   assert.doesNotMatch(promptSrc, /about half the square/);
 });
@@ -62,18 +65,19 @@ test("fit enlarges toys and does not letterbox a grey mat", () => {
 test("studio source skips cabin shots", () => {
   const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
   const cabin = readFileSync(new URL("../src/lib/imagine/cabin-detect.ts", import.meta.url), "utf8");
-  assert.match(gen, /collectExteriorDataUris/);
-  assert.match(gen, /looksLikeCabinDataUri/);
-  assert.match(gen, /bytes < 12_000/);
-  assert.match(gen, /paintFromSources/);
+  const fetchSrc = readFileSync(new URL("../src/lib/imagine/listing-photo-fetch.ts", import.meta.url), "utf8");
+  const candidates = readFileSync(new URL("../src/lib/imagine/photo-candidates.ts", import.meta.url), "utf8");
+  assert.match(gen, /ensureTilePicks/);
+  assert.match(gen, /paintHero/);
+  assert.match(candidates, /bytes < 12_000/);
   assert.match(cabin, /headliner/);
   assert.match(cabin, /top < 42/);
   assert.match(cabin, /mid > 80/);
-  assert.match(gen, /impit/);
-  assert.match(gen, /autoscout24/);
+  assert.match(fetchSrc, /impit/);
+  assert.match(fetchSrc, /autoscout24/);
   assert.match(promptSrc, /never a Urus SUV/);
   assert.match(promptSrc, /NEVER a Lamborghini Urus/);
-  assert.match(promptSrc, /Copy Image 1's silhouette/);
+  assert.match(promptSrc, /Copy Image 0's silhouette/);
   assert.match(promptSrc, /BOXY Mercedes G-Class/);
   assert.match(promptSrc, /never rounded SUV haunches/);
   assert.match(gen, /No actual dealer photography/);

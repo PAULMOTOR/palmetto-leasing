@@ -43,13 +43,13 @@ async function handle(request: Request) {
   if (!vehicleId) {
     return Response.json({ ok: false, error: "Missing vehicle" }, { status: 400 });
   }
-  const hasUploads = Boolean(body.front && body.rear && body.interior);
+  const hasUploads = Boolean(body.front && body.rear);
   try {
     const result = hasUploads
       ? await generateVehicleThumbFromUploads(vehicleId, {
           front: String(body.front),
           rear: String(body.rear),
-          interior: String(body.interior),
+          interior: body.interior ? String(body.interior) : undefined,
         })
       : await generateVehicleThumbById(vehicleId);
     return Response.json({

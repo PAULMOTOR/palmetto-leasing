@@ -9,7 +9,8 @@ import { generateVehicleThumbById } from "@/lib/imagine/batch-thumbs";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
-import { listingPhotosInDealerOrder, upgradeImageUrl } from "@/lib/leasing/gallery";
+import { listingPhotosInDealerOrder, normalizeGalleryUrls, upgradeImageUrl } from "@/lib/leasing/gallery";
+import { parseTilePicks } from "@/lib/imagine/photo-pick";
 import { STUDIO_PROMPT_REV } from "@/lib/imagine/thumb-prompt";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
 
@@ -34,6 +35,15 @@ export type AdminRenderRow = {
   tileQc: string;
   tileQcReason: string;
   tileQcAction: string;
+  tileNeeds: string;
+  gallery: string[];
+  picks: {
+    fingerprint: string;
+    spoiler: string;
+    front?: { url: string; confidence: number; quality: number; band: string; source: string };
+    rear?: { url: string; confidence: number; quality: number; band: string; source: string; spoiler?: string };
+    seats?: { url: string; confidence: number; quality: number; band: string; source: string };
+  } | null;
 };
 
 export const listAdminRenders = createServerFn({ method: "GET" })
@@ -79,7 +89,7 @@ export const listAdminRenders = createServerFn({ method: "GET" })
       const updatedAt = r.updated_at || "";
       const tileRev = Math.max(1, Number(r.tile_rev) || 1);
       const hasStudio = (r.thumbnail_url || "").startsWith("data:image/");
-      const listingPhotos = listingPhotosInDealerOrder(parsePhotos(r.photo_urls || ""), 8);
+      const listingPhotos = listingPhotosInDealerOrder(parsePhotos(r.photo_urls || ""), 24);
       const dealerPhoto =
         listingPhotos.map(upgradeImageUrl).find((u) => /^https?:\/\//i.test(u)) ||
         (/^https?:\/\//i.test(r.thumbnail_url || "") ? upgradeImageUrl(r.thumbnail_url) : "");
@@ -107,6 +117,9 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         tileQc: specs.tileQc || "",
         tileQcReason: specs.tileQcReason || "",
         tileQcAction: specs.tileQcAction || "",
+        tileNeeds: specs.tileNeeds || "",
+        gallery: normalizeGalleryUrls(parsePhotos(r.photo_urls || "")).slice(0, 24),
+        picks: parseTilePicks(specs.tilePickJson),
       } satisfies AdminRenderRow;
     });
   });
