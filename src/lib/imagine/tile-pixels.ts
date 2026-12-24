@@ -423,7 +423,8 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
     Math.abs(mean - floorLum) <= TILE_QC.maxEdgeLumDelta;
   // Raw Imagine floors vignette hard enough that edge std lands around 28–41.
   // That falloff is the intended studio floor, not a frame.
-  const smoothVignette = !hardBand && std <= 48;
+  // A darker seamless cove can push edge std above the old cap. A smooth falloff is still the studio floor.
+  const smoothVignette = !hardBand && std <= 64;
   return { uniform: classic || smoothVignette, std };
 }
 

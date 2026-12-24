@@ -116,6 +116,17 @@ const result = await generateVehicleThumbnail({
             reasons: qc.pixel.reasons,
           }
         : null,
+      rawPixel: qc.rawPixel
+        ? {
+            ok: qc.rawPixel.ok,
+            fill: qc.rawPixel.fill,
+            minMargin: qc.rawPixel.minMargin,
+            hardHorizon: qc.rawPixel.hardHorizon,
+            jaggedHalo: qc.rawPixel.jaggedHalo,
+            backgroundUniform: qc.rawPixel.backgroundUniform,
+            reasons: qc.rawPixel.reasons,
+          }
+        : null,
       vision: qc.vision || null,
       finalDataUri: qc.dataUri,
     });
@@ -128,9 +139,7 @@ for (const attempt of attempts) {
     await writeJpeg(join(outDir, `qc-attempt-${attempt.attempt}.jpg`), attempt.finalDataUri);
   }
 }
-const last = attempts.at(-1);
-if (result.url) await writeJpeg(join(outDir, "final.jpg"), result.url);
-else if (last?.finalDataUri) await writeJpeg(join(outDir, "final.jpg"), last.finalDataUri);
+if (result.ok && result.url) await writeJpeg(join(outDir, "final.jpg"), result.url);
 
 const report = {
   ok: result.ok,
@@ -144,6 +153,7 @@ const report = {
   tileQc: result.tileQc || "",
   tileQcReason: result.tileQcReason || result.qa || "",
   tileQcAction: result.tileQcAction || "",
+  keptLiveTile: !result.ok,
   picks: result.picks || null,
   attempts: attempts.map(({ rawDataUri, finalDataUri, ...rest }) => rest),
 };

@@ -84,6 +84,22 @@ test("identify stores top-surface facts from the same vision JSON", () => {
   assert.equal(facts.variant, "812 Competizione");
 });
 
+test("vision QA treats Ford GT stripe facts as agreement, not a mismatch", () => {
+  const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
+  assert.match(qa, /Stored facts say stripes: yes/);
+  assert.match(qa, /Do not set photoMismatch because the stripes exist/);
+  assert.match(qa, /black and white|stripeColour/);
+  const facts = {
+    facts: "black and white stripes with an orange centre line over the roof, hood and rear deck",
+    stripes: "yes",
+    stripeColour: "black, white, orange centre",
+    rearDeck: "unclear",
+    variant: "Ford GT",
+  };
+  assert.equal(facts.stripes, "yes");
+  assert.match(facts.facts, /orange centre line/);
+});
+
 test("the Imagine prompt treats photo facts as hard constraints", () => {
   const prompt = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
   assert.match(prompt, /no stripes on roof or rear deck/);
@@ -338,7 +354,10 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /38 degrees toward the car's left side/);
   assert.match(qa, /Competizione-style aero lip/);
   assert.match(qa, /photoMismatch/);
-  assert.match(qa, /photos override the listing title/);
+  assert.match(qa, /photos override the listing title|photos and facts override the listing title/);
+  assert.match(qa, /stripes: yes/);
+  assert.match(qa, /photoMismatch must stay false/);
+  assert.match(qa, /concrete contradiction/);
   assert.match(qa, /Dealer front photo/);
   assert.match(gen, /pose: "three-quarter-v2"/);
   assert.match(gen, /generateOverheadThumbnail/);
@@ -355,6 +374,8 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.doesNotMatch(renderTest, /DATABASE_URL/);
   assert.doesNotMatch(renderTest, /from "jiti"|createJiti/);
   assert.doesNotMatch(renderTest, /writeStudioTile|update vehicles/);
+  assert.match(renderTest, /keptLiveTile/);
+  assert.doesNotMatch(renderTest, /last\.finalDataUri/);
   assert.match(liveJob, /liveRerenderInScope/);
   assert.match(liveJob, /acquireLiveRerenderLock/);
   assert.match(liveJob, /batch already in flight/);

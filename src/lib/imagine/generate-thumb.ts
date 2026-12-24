@@ -235,6 +235,7 @@ async function paintThreeQuarter(opts: {
       pose: "three-quarter-v2",
       sourcePhotos: { front: opts.front, rear: rearForQc },
       topSurfaceFacts: opts.topSurface?.facts,
+      topSurface: opts.topSurface,
     });
     opts.onAttempt?.({ attempt: attempt + 1, rawDataUri: persisted.durableUrl, qc });
     console.info("[tile-render]", {

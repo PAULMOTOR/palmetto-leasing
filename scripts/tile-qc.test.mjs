@@ -217,6 +217,8 @@ test("three-quarter v2 composites only when the background check fails", () => {
   assert.match(qc, /pose === "three-quarter-v2"/);
   assert.match(qc, /pixel\.backgroundUniform === false \|\| pixel\.hardHorizon === true \|\| pixel\.jaggedHalo === true/);
   assert.match(qc, /if \(!threeQuarter \|\| backgroundFailed\)/);
+  assert.match(qc, /compositeKeepsCar/);
+  assert.match(qc, /cove too dark/);
   assert.match(qc, /cutoff, fill, margin|backgroundUniform/);
 });
 

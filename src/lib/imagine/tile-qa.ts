@@ -56,6 +56,13 @@ export async function reviewStudioTile(opts: {
   /** Dealer photos. The QA call compares the render with these, not with the listing title. */
   sourcePhotos?: { front?: string; rear?: string };
   topSurfaceFacts?: string;
+  topSurface?: {
+    facts?: string;
+    stripes?: "yes" | "none" | "unclear";
+    stripeColour?: string;
+    rearDeck?: "glass" | "louvres" | "unclear";
+    variant?: string;
+  };
 }): Promise<TileQa> {
   const preview = shrinkForQa(opts.tileDataUri);
   if (!preview) {
@@ -94,7 +101,7 @@ export async function reviewStudioTile(opts: {
                   {
                     type: "text",
                     text: opts.pose === "three-quarter-v2"
-                      ? threeQuarterQaPrompt(label, cabinQa, opts.rearSpoiler, opts.sourcePhotos, opts.topSurfaceFacts)
+                      ? threeQuarterQaPrompt(label, cabinQa, opts.rearSpoiler, opts.sourcePhotos, opts.topSurfaceFacts, opts.topSurface)
                       : `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
                       `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
                       `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
@@ -281,12 +288,37 @@ function threeQuarterQaPrompt(
   rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
   sourcePhotos?: { front?: string; rear?: string },
   topSurfaceFacts?: string,
+  topSurface?: {
+    facts?: string;
+    stripes?: "yes" | "none" | "unclear";
+    stripeColour?: string;
+    rearDeck?: "glass" | "louvres" | "unclear";
+    variant?: string;
+  },
 ): string {
+  const factsLine = topSurfaceFacts || topSurface?.facts || "";
+  const stripeRule =
+    topSurface?.stripes === "yes"
+      ? `Stored facts say stripes: yes${topSurface.stripeColour ? `, colour ${topSurface.stripeColour}` : ""}. If the render shows those stripes, that feature agrees. Do not set photoMismatch because the stripes exist. `
+      : topSurface?.stripes === "none"
+        ? `Stored facts say stripes: none. Set photoMismatch true only if the render adds stripes the photos do not show. `
+        : "";
+  const deckRule =
+    topSurface?.rearDeck === "louvres"
+      ? `Stored facts say the rear deck is louvres, not glass. `
+      : topSurface?.rearDeck === "glass"
+        ? `Stored facts say the rear deck has glass. `
+        : "";
   const photoRule = sourcePhotos?.front || sourcePhotos?.rear
-    ? `The images after the studio render are the dealer photos of this listed car. Compare the render with THOSE photos. The photos override the listing title "${label}" and any idea of what this model usually looks like. ` +
-      `Set photoMismatch true if the render adds or changes a feature the photos contradict: roof or rear-deck stripes or livery, rear glass versus a louvred rear deck, a hood blade, a wing or lip, wheels, or paint colour. ` +
-      `A regular version of the listed model may usually have rear glass or no stripes. Ignore that. Fail only what the photos contradict. ` +
-      (topSurfaceFacts ? `Identify noted: ${topSurfaceFacts}. If that note disagrees with the photos, the photos win. ` : "")
+    ? `The images after the studio render are the dealer photos of this listed car. Compare the render with THOSE photos and with the stored top-surface facts. The photos and facts override the listing title "${label}" and any idea of what this model usually looks like. ` +
+      `Set photoMismatch true only for a concrete contradiction: name the feature and say what the photos show versus the render. ` +
+      `Features to compare: roof or rear-deck stripes or livery, rear glass versus a louvred rear deck, a hood blade, a wing or lip, wheels, or paint colour. ` +
+      `If the stored facts and the render agree on a feature, photoMismatch must stay false for that feature. ` +
+      `A photo angle that hides the roof is not a contradiction. ` +
+      `A regular version of the listed model may usually have rear glass or no stripes. Ignore that. ` +
+      stripeRule +
+      deckRule +
+      (factsLine ? `Stored top-surface facts: ${factsLine}. If a fact disagrees with the photos, the photos win. ` : "")
     : `No dealer photos were attached. Do not invent a mismatch from the listing title. Set photoMismatch false unless the render is obviously not this car. `;
   return (
     `QA a Palmetto studio tile. The listing title is ${label}, but the dealer photos decide identity. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
