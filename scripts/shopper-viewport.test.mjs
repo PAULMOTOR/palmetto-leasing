@@ -65,6 +65,8 @@ test("shopper quote UI uses a sheet, quote-first order, and height-based chrome"
   assert.match(card, /Vehicle details/);
   assert.match(card, /Total with tax/);
   assert.match(card, /Apply now/);
+  assert.match(card, /‹/);
+  assert.match(card, />\s*Back\s*</);
   assert.match(card, /Select your province to see tax/);
   assert.doesNotMatch(card, /Close\n            <\/button>\n            <button[\s\S]*Apply now/);
   assert.match(header, /innerHeight <= 500/);

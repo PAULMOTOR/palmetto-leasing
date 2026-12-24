@@ -761,13 +761,36 @@ export function VehicleQuotePanel({
       </div>
     ) : null;
 
-  const applyButton = (
+  const applyButton = (heightClass: string) => (
     <button
       type="button"
       onClick={() => setStep("apply")}
-      className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]"
+      className={cn(
+        "inline-flex w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]",
+        heightClass,
+      )}
     >
       Apply now
+    </button>
+  );
+
+  const applyCaption = (
+    <p className="text-center text-[10px] text-fg-subtle">
+      Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
+    </p>
+  );
+
+  const backButton = (
+    <button
+      type="button"
+      onClick={onClose}
+      className="inline-flex h-11 min-w-11 shrink-0 items-center gap-0.5 rounded-full border border-fg/20 bg-surface px-2.5 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2"
+      aria-label="Back"
+    >
+      <span aria-hidden className="text-base leading-none">
+        ‹
+      </span>
+      Back
     </button>
   );
 
@@ -781,20 +804,24 @@ export function VehicleQuotePanel({
     >
       {sheet ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden short:flex-row">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-3 py-2 short:w-[38%] short:flex-col short:items-stretch short:overflow-hidden short:border-r short:border-b-0 short:px-3 short:py-2">
-            <div
-              data-quote-strip-thumb=""
-              className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[92px] short:w-full short:rounded-[var(--radius-lg)]"
-            >
-              {vehicle.thumbnail_url ? (
-                <img src={vehicle.thumbnail_url} alt="" className="h-full w-full object-cover object-center" />
-              ) : null}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium tracking-wide text-fg">{title}</p>
-              <p className="text-[13px] font-medium tabular-nums text-price">{formatCad(vehicle.price_cents)}</p>
-              <div className="mt-1.5 hidden short:block">{monthlyBlock}</div>
-              <div className="mt-1.5 hidden short:block">{summaryBlock}</div>
+          <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 px-3 py-2 short:w-[38%] short:overflow-hidden short:border-r short:border-b-0 short:px-3 short:py-2">
+            <div className="flex items-center">{backButton}</div>
+            <div className="flex items-center gap-3 short:flex-col short:items-stretch">
+              <div
+                data-quote-strip-thumb=""
+                className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[72px] short:w-full short:rounded-[var(--radius-lg)]"
+              >
+                {vehicle.thumbnail_url ? (
+                  <img src={vehicle.thumbnail_url} alt="" className="h-full w-full object-cover object-center" />
+                ) : null}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium tracking-wide text-fg">{title}</p>
+                <p className="text-[13px] font-medium tabular-nums text-price">{formatCad(vehicle.price_cents)}</p>
+                <div className="mt-1.5 hidden short:block">{monthlyBlock}</div>
+                <div className="mt-1.5 hidden short:block">{summaryBlock}</div>
+                <div className="mt-1.5 hidden short:block">{applyCaption}</div>
+              </div>
             </div>
           </div>
 
@@ -813,6 +840,7 @@ export function VehicleQuotePanel({
                   {kmBlock}
                   {provinceBlock}
                   <div className="short:hidden">{summaryBlock}</div>
+                  <div className="hidden pt-1 short:block">{applyButton("h-11")}</div>
                   {detailsBlock}
                 </>
               ) : step === "apply" ? (
@@ -853,26 +881,13 @@ export function VehicleQuotePanel({
       {step === "quote" ? (
         <div
           className={cn(
-            "shrink-0 border-t border-border/70 bg-surface px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] short:pt-1.5 short:pb-1.5",
+            "shrink-0 border-t border-border/70 bg-surface px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))]",
+            sheet && "short:hidden",
             !sheet && "mt-3 border-t-0 px-0 pb-0",
           )}
         >
-          <div className="flex items-center gap-2">
-            {sheet ? (
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
-                aria-label="Close quote"
-              >
-                <X className="size-4" />
-              </button>
-            ) : null}
-            {applyButton}
-          </div>
-          <p className="mt-1.5 text-center text-[10px] text-fg-subtle short:hidden">
-            Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
-          </p>
+          {applyButton(sheet ? "h-12" : "h-11")}
+          <div className="mt-1.5">{applyCaption}</div>
         </div>
       ) : null}
 
