@@ -73,7 +73,7 @@ export function loadAnalyticsTags(consent: ConsentState) {
     if (config.ga4Id) window.gtag!("config", config.ga4Id, { anonymize_ip: true });
     if (config.gadsId) {
       const adsId = config.gadsId.startsWith("AW-") ? config.gadsId : `AW-${config.gadsId}`;
-      window.gtag!("config", adsId);
+      window.gtag!("config", adsId, { allow_enhanced_conversions: true });
     }
   }
 

@@ -2,8 +2,19 @@
  * Named shopper events. gtag + dataLayer. No-ops until analytics IDs are set.
  */
 import { readAnalyticsConfig } from "./config";
+import {
+  adsConversionPayload,
+  adsSendTo,
+  adsTestConversionLog,
+  isAdsTestMode,
+  readApplyConversionValue,
+  type AdsConversionKind,
+} from "./conversions";
 import { hashedUserData } from "./hash";
 import { enqueueAdEvent } from "./beacon";
+import { ensureTrackSessionId } from "@/lib/ads/session";
+
+let pendingApplyTransactionId = "";
 
 export type ShopperEventName =
   | "quote_open"
@@ -36,17 +47,24 @@ function gtagSafe(...args: unknown[]) {
   else pushDataLayer({ event: args[0], args });
 }
 
-function adsSendTo(label: string): string | null {
-  const config = readAnalyticsConfig();
-  if (!config.gadsId || !label) return null;
-  const id = config.gadsId.startsWith("AW-") ? config.gadsId : `AW-${config.gadsId}`;
-  return `${id}/${label}`;
-}
-
-function fireAdsConversion(label: string) {
-  const sendTo = adsSendTo(label);
+function fireAdsConversion(
+  kind: AdsConversionKind,
+  label: string,
+  transactionId?: string | null,
+) {
+  const sendTo = adsSendTo(readAnalyticsConfig().gadsId, label);
   if (!sendTo) return;
-  gtagSafe("event", "conversion", { send_to: sendTo });
+  const payload = adsConversionPayload({
+    sendTo,
+    kind,
+    applyValue: kind === "apply_submit" ? readApplyConversionValue() : undefined,
+    transactionId,
+  });
+  if (isAdsTestMode()) {
+    const value = typeof payload.value === "number" ? payload.value : undefined;
+    console.info(adsTestConversionLog(sendTo, value));
+  }
+  gtagSafe("event", "conversion", payload);
 }
 
 export function trackEvent(name: ShopperEventName, params: EventParams = {}): void {
@@ -72,10 +90,17 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
   });
 
   const config = readAnalyticsConfig();
-  if (name === "apply_submit") fireAdsConversion(config.gadsLabelApplySubmit);
-  if (name === "quote_open") fireAdsConversion(config.gadsLabelQuoteOpen);
-  if (name === "call_click") fireAdsConversion(config.gadsLabelCall);
-  if (name === "whatsapp_click") fireAdsConversion(config.gadsLabelWhatsapp);
+  if (name === "apply_submit") {
+    fireAdsConversion(
+      "apply_submit",
+      config.gadsLabelApplySubmit,
+      pendingApplyTransactionId || ensureTrackSessionId(),
+    );
+    pendingApplyTransactionId = "";
+  }
+  if (name === "quote_open") fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  if (name === "call_click") fireAdsConversion("call_click", config.gadsLabelCall);
+  if (name === "whatsapp_click") fireAdsConversion("whatsapp_click", config.gadsLabelWhatsapp);
 }
 
 export function trackQuoteOpen(extra: EventParams = {}): void {
@@ -99,6 +124,7 @@ export async function trackApplySubmit(input: {
   phone?: string | null;
   name?: string | null;
   allowEnhancedConversions: boolean;
+  transactionId?: string | number | null;
 }): Promise<void> {
   if (input.allowEnhancedConversions) {
     const userData = await hashedUserData({ email: input.email, phone: input.phone });
@@ -107,6 +133,10 @@ export async function trackApplySubmit(input: {
       pushDataLayer({ event: "user_data", user_data: userData });
     }
   }
+  pendingApplyTransactionId =
+    input.transactionId != null && String(input.transactionId).trim()
+      ? String(input.transactionId).trim()
+      : ensureTrackSessionId();
   trackEvent("apply_submit", {
     applicant_name: input.name || "",
     applicant_email: input.email || "",

@@ -23,6 +23,7 @@ import {
   trackProvinceSelected,
   trackQuoteOpen,
 } from "@/lib/analytics/events";
+import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
 
 export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
@@ -42,7 +43,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
     [quote.monthlyPaymentCents, vehicle.price_cents, province],
   );
   const residualPct = Math.round(quote.residualRate * 100);
-  const { consent: cookieConsent } = useConsent();
+  const { consent: cookieConsent, region } = useConsent();
 
   useEffect(() => {
     const saved = readShopperProvince();
@@ -86,7 +87,12 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
         email,
         phone,
         name,
-        allowEnhancedConversions: cookieConsent.ads,
+        transactionId: result.leadId,
+        allowEnhancedConversions: enhancedConversionsAllowed({
+          adsConsent: cookieConsent.ads,
+          requiresConsent: region.requiresConsent,
+          decided: cookieConsent.decided,
+        }),
       });
       toast.success("Quote request sent", {
         description: `Reference #${result.leadId}`,
