@@ -1,4 +1,16 @@
-import { normalizeStudioTileDataUri } from "./normalize-tile";
+import { decodeJpegDataUri, encodeJpegDataUri } from "./tile-pixels";
+
+/** Re-encode for storage only. Do not crop, recentre, or refill the floor. */
+function storeJpeg(dataUri: string): string | null {
+  if (dataUri.length <= 380_000) return dataUri;
+  const raster = decodeJpegDataUri(dataUri);
+  if (!raster) return dataUri.startsWith("data:image/") ? dataUri : null;
+  for (const quality of [88, 80, 72]) {
+    const encoded = encodeJpegDataUri(raster, quality);
+    if (encoded && encoded.length <= 380_000) return encoded;
+  }
+  return dataUri.length <= 2_500_000 ? dataUri : null;
+}
 
 export function isEphemeralImagineUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -61,24 +73,18 @@ export async function persistImagineResult(opts: {
       : `data:image/jpeg;base64,${opts.b64}`;
     // Cap ~700KB base64 payload for Neon row size comfort
     if (raw.length <= 2_500_000) {
-      const normalized =
-        raw.startsWith("data:image/jpeg") || raw.startsWith("data:image/jpg")
-          ? normalizeStudioTileDataUri(raw)
-          : null;
-      if (normalized) return { durableUrl: normalized };
-      if (raw.startsWith("data:image/") && raw.length <= 380_000) {
-        return { durableUrl: raw };
-      }
+      const stored = raw.startsWith("data:image/") ? storeJpeg(raw) : null;
+      if (stored) return { durableUrl: stored };
       return { error: "Studio tile too large to store" };
     }
   }
 
   if (opts.url) {
     if (opts.url.startsWith("data:image/")) {
-      return { durableUrl: normalizeStudioTileDataUri(opts.url) || opts.url };
+      return { durableUrl: storeJpeg(opts.url) || opts.url };
     }
     const data = await urlToDataUri(opts.url, { maxBytes: 1_400_000 });
-    if (data) return { durableUrl: normalizeStudioTileDataUri(data) || data };
+    if (data) return { durableUrl: storeJpeg(data) || data };
     // Last resort: keep URL only if not ephemeral (shouldn't happen for imgen)
     if (!isEphemeralImagineUrl(opts.url)) {
       return { durableUrl: opts.url };

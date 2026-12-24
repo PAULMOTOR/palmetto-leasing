@@ -37,7 +37,7 @@ async function handle(request: Request) {
   if (!row) return Response.json({ ok: false, error: "Vehicle not found" }, { status: 404 });
 
   const photos = normalizeGalleryUrls(
-    await mergeLiveGallery(parsePhotos(row.photo_urls), row.dealer_listing_url),
+    await mergeLiveGallery(parsePhotos(row.photo_urls), row.dealer_listing_url, { limit: 24 }),
   ).slice(0, 24);
   const specs = parseSpecs(row.specs_json || "{}");
   const action = body.action || "classify";

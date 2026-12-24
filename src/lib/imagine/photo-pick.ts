@@ -5,7 +5,7 @@
 import { imageIdentityKey } from "../leasing/gallery.ts";
 
 export type PhotoRole = "front_3_4" | "rear_3_4" | "seats" | "other" | "junk";
-export type SpoilerReading = "yes" | "no" | "unclear";
+export type SpoilerReading = "raised" | "lip" | "none" | "unclear" | "yes" | "no";
 export type PickBand = "accept" | "weak" | "missing";
 export type PickSource = "auto" | "admin" | "confirmed";
 
@@ -67,7 +67,6 @@ export function hardReject(photo: PhotoScore, role: "front_3_4" | "rear_3_4" | "
   if (photo.light === "night") return "night";
   if (role !== "seats" && !photo.fullCar) return "car cropped";
   if (role !== "seats" && !photo.doorsClosed) return "door open";
-  if (role === "seats" && !photo.fullCar) return "seats cropped";
   if (role === "seats" && photo.light === "dim") return "cabin too dark";
   return null;
 }
@@ -76,6 +75,17 @@ export function bandFor(confidence: number, quality: number, gap: number): PickB
   if (confidence < PICK_WEAK_CONF || quality < PICK_WEAK_QUALITY) return "missing";
   if (confidence >= PICK_ACCEPT_CONF && quality >= PICK_ACCEPT_QUALITY && gap >= PICK_GAP) return "accept";
   return "weak";
+}
+
+export function raisedWing(reading: SpoilerReading | undefined): boolean {
+  return reading === "raised" || reading === "yes";
+}
+
+export function spoilerLabel(reading: SpoilerReading | undefined): string {
+  if (raisedWing(reading)) return "Wing seen";
+  if (reading === "lip") return "Lip seen";
+  if (reading === "none" || reading === "no") return "No wing";
+  return "Wing unclear";
 }
 
 type Candidate = { url: string; key: string; bytes: number; index: number; score: PhotoScore };
@@ -103,6 +113,16 @@ export function pickSlots(
     seats,
     needs,
   };
+}
+
+export function bestRoleScores(scores: PhotoScore[]): {
+  front: number;
+  rear: number;
+  seats: number;
+} {
+  const best = (role: PhotoRole) =>
+    scores.filter((s) => s.role === role).reduce((m, s) => Math.max(m, clamp01(s.roleConfidence)), 0);
+  return { front: best("front_3_4"), rear: best("rear_3_4"), seats: best("seats") };
 }
 
 export function slotAccepted(slot: SlotPick | undefined): boolean {
@@ -142,14 +162,15 @@ function choose(
   used: Set<string>,
 ): SlotPick | undefined {
   const ranked = rows
-    .filter((row) => !used.has(row.key) && !hardReject(row.score, role))
+    .filter((row) => !used.has(row.key) && row.score.role === role)
     .map((row) => ({
       row,
       quality: qualityScore(row.score, role),
       confidence: clamp01(row.score.roleConfidence),
+      rejected: hardReject(row.score, role),
     }))
-    .filter((row) => row.confidence >= PICK_WEAK_CONF && row.quality >= PICK_WEAK_QUALITY)
     .sort((a, b) => {
+      if (Boolean(a.rejected) !== Boolean(b.rejected)) return a.rejected ? 1 : -1;
       if (b.quality !== a.quality) return b.quality - a.quality;
       if (b.confidence !== a.confidence) return b.confidence - a.confidence;
       if (b.row.bytes !== a.row.bytes) return b.row.bytes - a.row.bytes;
@@ -157,15 +178,16 @@ function choose(
     });
   const winner = ranked[0];
   if (!winner) return undefined;
-  const runner = ranked[1];
+  const runner = ranked.find((row) => row.row.key !== winner.row.key && !row.rejected);
   const gap = runner ? winner.confidence - runner.confidence : 1;
   used.add(winner.row.key);
+  const band = winner.rejected ? "missing" : bandFor(winner.confidence, winner.quality, gap);
   return {
     key: winner.row.key,
     url: winner.row.url,
     confidence: winner.confidence,
     quality: winner.quality,
-    band: bandFor(winner.confidence, winner.quality, gap),
+    band,
     source: "auto",
     spoiler: role === "rear_3_4" ? winner.row.score.spoilerVisible : undefined,
   };

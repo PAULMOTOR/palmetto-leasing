@@ -418,7 +418,7 @@ export function RendersPanel({
                     ).map(([slot, label]) => {
                       const pick = slot === "interior" ? r.picks?.seats : r.picks?.[slot];
                       const shown = u[slot] || pick?.url;
-                      const review = pick && pick.source === "auto" && pick.band === "weak";
+                      const review = Boolean(pick && pick.source === "auto" && pick.band !== "accept");
                       return (
                         <div key={slot} className="space-y-1">
                           <button
@@ -441,7 +441,13 @@ export function RendersPanel({
                           </p>
                           {slot === "rear" && r.picks ? (
                             <p className="text-[9px] text-fg-subtle">
-                              {r.picks.spoiler === "yes" ? "Wing seen" : r.picks.spoiler === "no" ? "No wing" : "Wing unclear"}
+                              {r.picks.spoiler === "raised" || r.picks.spoiler === "yes"
+                                ? "Wing seen"
+                                : r.picks.spoiler === "lip"
+                                  ? "Lip seen"
+                                  : r.picks.spoiler === "none" || r.picks.spoiler === "no"
+                                    ? "No wing"
+                                    : "Wing unclear"}
                             </p>
                           ) : null}
                           {review ? (

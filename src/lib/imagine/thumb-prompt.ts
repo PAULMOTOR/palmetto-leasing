@@ -1,12 +1,13 @@
 /**
- * Hero-shot recipe (rev 18): Image 0 front, Image 1 rear, Image 2 seats when present.
- * No style-lock image. A spoiler is allowed only when the rear photo clearly shows one.
- * Framing stays the Palmetto square tile: slight front angle, nose down, even floor.
+ * Studio tile recipe (rev 19).
+ * Image 0 front, Image 1 rear, Image 2 seats when present, last image the empty studio.
+ * Dealer photos are identity only. The studio image has no car.
  */
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
+import { STUDIO_TEMPLATE_VERSION } from "./studio-template";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
-export const STUDIO_PROMPT_REV = "18";
+export const STUDIO_PROMPT_REV = "19";
 
 export type ThumbSubject = {
   year: number;
@@ -51,7 +52,13 @@ function eraInstruction(car: ThumbSubject): string {
 
 export function buildThumbEditPrompt(
   car: ThumbSubject,
-  opts?: { fromUploads?: boolean; hasRear?: boolean; hasSeats?: boolean; spoiler?: "yes" | "no" | "unclear" },
+  opts?: {
+    fromUploads?: boolean;
+    hasRear?: boolean;
+    hasSeats?: boolean;
+    studioIndex?: number;
+    spoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  },
 ): string {
   const label = vehicleDisplayTitle(car);
   const raw = car.exteriorColor?.trim() || "";
@@ -61,17 +68,23 @@ export function buildThumbEditPrompt(
     ? ` Image 2 is the INTERIOR SEATS of THIS listed car. Copy exact seat color, interior color, stitching, and cabin materials. The camera looks down the windshield into the cabin — those seats MUST match Image 2.`
     : ` No seats photo was provided. Dark greenhouse glass — never invent yellow, cream, or tan seats.`;
   const spoiler =
-    opts?.spoiler === "yes"
-      ? ` SPOILER RULE: Image 1 clearly shows a rear spoiler or wing. Copy that wing. Do not enlarge it.`
-      : ` SPOILER RULE (Image 1 is the only authority): a rear spoiler, wing, ducktail, or lip is ALLOWED only if it is unmistakably visible as a physical part on Image 1. If Image 1 is ambiguous or shows no wing, render a clean factory rear with NO spoiler, NO wing, NO ducktail, NO lip. NEVER invent a spoiler.`;
+    opts?.spoiler === "raised" || opts?.spoiler === "yes"
+      ? ` SPOILER RULE: Image 1 clearly shows a raised rear wing. Copy that wing at the same size. Do not enlarge it.`
+      : opts?.spoiler === "lip"
+        ? ` SPOILER RULE: Image 1 shows a small integrated lip or ducktail, not a raised wing. Copy that lip only. Do NOT add a raised wing, stalks, or a spoiler standing above the deck.`
+        : ` SPOILER RULE (Image 1 is the only authority): a raised wing is ALLOWED only if it is unmistakably visible as a physical part standing above the deck on Image 1. A small lip or ducktail is not a raised wing. If Image 1 is ambiguous or shows no wing, render a clean factory rear with NO raised wing. NEVER invent a spoiler.`;
+  const studioIndex = opts?.studioIndex ?? (opts?.hasSeats ? 3 : 2);
+  const studio =
+    ` Image ${studioIndex} is the studio: copy its floor, light and camera only; it contains no car. It is the empty Palmetto studio template ${STUDIO_TEMPLATE_VERSION}. Do not invent a vehicle from Image ${studioIndex}.`;
 
   return (
-    `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed ${label}. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, and mirrors from Image 0.${hint} ` +
-    `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, and rear fenders from Image 1.${spoiler}${seats} ` +
+    `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed ${label}. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, stripes, and mirrors from Image 0.${hint} ` +
+    `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, and wheels from Image 1.${spoiler}${seats}${studio} ` +
+    `The dealer photographs are for car identity only: body, paint, stripes, wheels, wing or lip, and cabin. Ignore their floor, walls, sky, buildings, lighting colour, and logos. ` +
     `${eraInstruction(car)}${bodyInstruction(car)} ` +
     `Overhead catalog still of this exact ${label}. Slight front angle — front fascia readable, not a pure top-down. ` +
     `ONE car, right-side up: wheels on the floor, roof toward the camera, nose pointing to the BOTTOM edge of the square. Never invert, never a 3/4 hero, never a collage. ` +
-    `Car centered. Fill about two-thirds of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text. Seamless uniform background edge to edge, no frame lines or grey bands.`
+    `Car centered. Long-axis fill about 86% of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text. Copy the empty studio floor exactly: seamless light floor RGB 236,236,234, edge to edge, no frame lines or grey bands.`
   );
 }
 

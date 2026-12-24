@@ -1,9 +1,10 @@
 /**
  * Candidate gallery for photo identification: de-duped, junk filtered, up to 24.
+ * Interior and seats frames stay in the set. Vision decides the role.
  */
-import { isLikelyJunk, normalizeGalleryUrls } from "@/lib/leasing/gallery";
-import { decodeJpegBuffer, encodeJpegDataUri, type Raster } from "./tile-pixels";
-import { fetchListingImageDataUri } from "./listing-photo-fetch";
+import { isLikelyJunk, normalizeGalleryUrls } from "../leasing/gallery.ts";
+import { decodeJpegBuffer, encodeJpegDataUri, type Raster } from "./tile-pixels.ts";
+import { fetchListingImageDataUri } from "./listing-photo-fetch.ts";
 
 export type PhotoCandidate = {
   url: string;
@@ -13,31 +14,64 @@ export type PhotoCandidate = {
   thumb: string;
 };
 
+export type CandidateLoad = {
+  urls: string[];
+  candidates: PhotoCandidate[];
+  downloadFailures: number;
+  tooSmall: number;
+  shrinkFailures: number;
+};
+
 export function candidateUrls(photos: string[], limit = 24): string[] {
   return normalizeGalleryUrls(photos)
     .filter((u) => /^https?:\/\//i.test(u) && !isLikelyJunk(u))
     .slice(0, limit);
 }
 
+/** AutoScout full files are often 5760px and fail a small JPEG decode budget. */
+export function classifyFetchUrl(url: string): string {
+  if (/pictures\.autoscout24\.net\/listing-images\/[^/?#]+\.jpe?g$/i.test(url)) {
+    return `${url}/1280x960.jpg`;
+  }
+  return url;
+}
+
 export async function loadPhotoCandidates(photos: string[]): Promise<PhotoCandidate[]> {
+  return (await loadPhotoCandidatesWithStats(photos)).candidates;
+}
+
+export async function loadPhotoCandidatesWithStats(photos: string[]): Promise<CandidateLoad> {
   const urls = candidateUrls(photos);
-  const out: PhotoCandidate[] = [];
+  const candidates: PhotoCandidate[] = [];
+  let downloadFailures = 0;
+  let tooSmall = 0;
+  let shrinkFailures = 0;
   for (const url of urls) {
-    const dataUri = await fetchListingImageDataUri(url);
-    if (!dataUri) continue;
+    const sized = classifyFetchUrl(url);
+    const dataUri = await fetchListingImageDataUri(sized, { upgrade: sized === url });
+    if (!dataUri) {
+      downloadFailures += 1;
+      continue;
+    }
     const comma = dataUri.indexOf(",");
     const bytes = comma > 0 ? Math.floor((dataUri.length - comma) * 0.75) : 0;
-    if (bytes < 12_000) continue;
+    if (bytes < 12_000) {
+      tooSmall += 1;
+      continue;
+    }
     const thumb = shrinkThumb(dataUri);
-    if (!thumb) continue;
-    out.push({ url, index: out.length, bytes, dataUri, thumb });
+    if (!thumb) {
+      shrinkFailures += 1;
+      continue;
+    }
+    candidates.push({ url, index: candidates.length, bytes, dataUri, thumb });
   }
-  return out;
+  return { urls, candidates, downloadFailures, tooSmall, shrinkFailures };
 }
 
 export function shrinkThumb(dataUri: string): string | null {
   const raster = decodeAnyJpeg(dataUri);
-  if (!raster) return dataUri.startsWith("data:image/") ? dataUri : null;
+  if (!raster) return null;
   const edge = Math.max(raster.width, raster.height);
   const scale = edge > 384 ? 384 / edge : 1;
   const w = Math.max(32, Math.round(raster.width * scale));

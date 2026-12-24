@@ -2,7 +2,7 @@
  * Download a dealer listing photo. AutoScout blocks Node's TLS fingerprint,
  * so those URLs use a Chrome impersonation client.
  */
-import { upgradeImageUrl } from "@/lib/leasing/gallery";
+import { upgradeImageUrl } from "../leasing/gallery.ts";
 
 let chromeClient: Promise<import("impit").Impit | null> | null = null;
 
@@ -33,10 +33,13 @@ function listingPhotoHeaders(url: string): Record<string, string> {
   };
 }
 
-export async function fetchListingImageDataUri(imageUrl: string): Promise<string | null> {
+export async function fetchListingImageDataUri(
+  imageUrl: string,
+  opts?: { upgrade?: boolean },
+): Promise<string | null> {
   const raw = imageUrl.trim();
   if (/^data:image\//i.test(raw)) return raw;
-  const upgraded = upgradeImageUrl(raw);
+  const upgraded = opts?.upgrade === false ? raw : upgradeImageUrl(raw);
   for (const url of [...new Set([upgraded, raw].filter(Boolean))]) {
     const buf = await downloadListingPhoto(url);
     if (!buf) continue;

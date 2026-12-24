@@ -44,7 +44,7 @@ export function decodeJpegDataUri(dataUri: string): Raster | null {
 
 export function decodeJpegBuffer(buf: Buffer): Raster | null {
   try {
-    const decoded = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 64 });
+    const decoded = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 512 });
     if (!decoded?.data || decoded.width < 32 || decoded.height < 32) return null;
     return {
       width: decoded.width,
@@ -82,11 +82,12 @@ export function sampleFloor(src: Raster): { r: number; g: number; b: number; lum
     [0, h - patch],
     [w - patch, h - patch],
   ];
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let n = 0;
+  const samples: { r: number; g: number; b: number; lum: number }[] = [];
   for (const [x0, y0] of corners) {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let n = 0;
     for (let y = y0; y < y0 + patch; y += 2) {
       for (let x = x0; x < x0 + patch; x += 2) {
         const i = (y * w + x) * 4;
@@ -96,11 +97,14 @@ export function sampleFloor(src: Raster): { r: number; g: number; b: number; lum
         n += 1;
       }
     }
+    r = Math.round(r / n);
+    g = Math.round(g / n);
+    b = Math.round(b / n);
+    samples.push({ r, g, b, lum: (r * 299 + g * 587 + b * 114) / 1000 });
   }
-  r = Math.round(r / n);
-  g = Math.round(g / n);
-  b = Math.round(b / n);
-  return { r, g, b, lum: (r * 299 + g * 587 + b * 114) / 1000 };
+  // A grey band on one edge must not redefine the studio floor.
+  samples.sort((a, b) => b.lum - a.lum);
+  return samples[0]!;
 }
 
 function isCarPixel(
@@ -121,29 +125,23 @@ export function findCarBox(src: Raster): CarBox | null {
   const floor = sampleFloor(src);
   const { width: w, height: h, data } = src;
   const seen = new Uint8Array(w * h);
-  let best: CarBox | null = null;
+  let bestMask: Uint8Array | null = null;
   let bestCount = 0;
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const start = y * w + x;
       if (seen[start] || !isCarPixel(data, start * 4, floor)) continue;
-      let minX = x;
-      let minY = y;
-      let maxX = x;
-      let maxY = y;
       let count = 0;
       const stack = [start];
+      const blob: number[] = [];
       seen[start] = 1;
       while (stack.length) {
         const p = stack.pop()!;
+        blob.push(p);
         const cx = p % w;
         const cy = (p - cx) / w;
         count += 1;
-        if (cx < minX) minX = cx;
-        if (cy < minY) minY = cy;
-        if (cx > maxX) maxX = cx;
-        if (cy > maxY) maxY = cy;
         const next = [p + 1, p - 1, p + w, p - w];
         for (const q of next) {
           if (q < 0 || q >= w * h || seen[q]) continue;
@@ -158,12 +156,36 @@ export function findCarBox(src: Raster): CarBox | null {
       // Ignore specks and a detached edge band. The car is the large blob.
       if (count > bestCount && count > w * h * 0.01) {
         bestCount = count;
-        best = { minX, minY, maxX, maxY };
+        bestMask = new Uint8Array(w * h);
+        for (const p of blob) bestMask[p] = 1;
       }
     }
   }
-  if (!best) return null;
-  let { minX, minY, maxX, maxY } = best;
+  if (!bestMask) return null;
+  // White and silver panels sit close to the studio floor. Close the outline
+  // so those panels are measured, and leave the grey contact shadow out.
+  const grown = measureBody(src, floor);
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!grown[y * w + x]) continue;
+      // Ignore a one-pixel speck so JPEG noise does not set the margin.
+      let support = 0;
+      for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx;
+        if (xx >= 0 && xx < w && grown[y * w + xx]) support += 1;
+      }
+      if (support < 3) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < minX || maxY < minY) return null;
   // Drop isolated JPEG noise on the border so a clean tile is not called cut off.
   const inset = TILE_QC.cutoffPx + 1;
   if (minX <= TILE_QC.cutoffPx || minY <= TILE_QC.cutoffPx || maxX >= w - 1 - TILE_QC.cutoffPx || maxY >= h - 1 - TILE_QC.cutoffPx) {
@@ -188,6 +210,84 @@ export function findCarBox(src: Raster): CarBox | null {
   }
   if (maxX <= minX || maxY <= minY) return null;
   return { minX, minY, maxX, maxY };
+}
+
+function measureBody(
+  src: Raster,
+  floor: { r: number; g: number; b: number; lum: number },
+): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const distAt = (p: number) => {
+    const i = p * 4;
+    return Math.hypot(data[i]! - floor.r, data[i + 1]! - floor.g, data[i + 2]! - floor.b);
+  };
+  const grad = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      grad[y * w + x] = Math.hypot(lumAt(data, i + 4) - lumAt(data, i), lumAt(data, i + w * 4) - lumAt(data, i));
+    }
+  }
+  const softShadow = (p: number) => {
+    const i = p * 4;
+    const L = lumAt(data, i);
+    return chromaAt(data, i) < 16 && L > 160 && L < floor.lum - 1 && distAt(p) < 42;
+  };
+  const barrier = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    if (softShadow(p)) continue;
+    if (grad[p]! > 5 || distAt(p) > 14) barrier[p] = 1;
+  }
+  const thick = new Uint8Array(barrier);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!barrier[y * w + x]) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          thick[yy * w + xx] = 1;
+        }
+      }
+    }
+  }
+  const bg = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (bg[p] || thick[p] || (distAt(p) > 12 && !softShadow(p))) return;
+    bg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+  const body = new Uint8Array(w * h);
+  for (let p = 0; p < body.length; p++) {
+    if (bg[p]) continue;
+    const i = p * 4;
+    const shadow = softShadow(p) && !isCarPixel(data, i, floor);
+    // Enclosed floor inside the contact-shadow ring is not bodywork.
+    const floorLike = distAt(p) <= 10 && chromaAt(data, i) <= 12 && !isCarPixel(data, i, floor);
+    if (!shadow && !floorLike) body[p] = 1;
+  }
+  return body;
 }
 
 function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std: number } {

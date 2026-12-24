@@ -1,0 +1,978 @@
+/**
+ * Soft-matte a generated studio car and composite it onto the empty
+ * Palmetto template. Background pixels of the output come from the template.
+ */
+import { TILE_QC } from "./tile-qc-config.ts";
+import {
+  decodeJpegDataUri,
+  encodeJpegDataUri,
+  scoreTileRaster,
+  type CarBox,
+  type Raster,
+} from "./tile-pixels.ts";
+import { loadStudioTemplate, renderStudioTemplate } from "./studio-template.ts";
+
+export type MatteResult = {
+  raster: Raster;
+  box: CarBox;
+  fill: number;
+  minMargin: number;
+};
+
+export function compositeStudioTileDataUri(dataUri: string): string | null {
+  const src = decodeJpegDataUri(dataUri);
+  if (!src) return null;
+  const placed = compositeStudioTile(src);
+  if (!placed) return null;
+  return encodeJpegDataUri(placed.raster, 90);
+}
+
+export function compositeStudioTile(src: Raster, template?: Raster): MatteResult | null {
+  const studio = template || safeTemplate(src.width);
+  const alpha = matteCar(src);
+  if (!alpha) return null;
+  const box = alphaBox(alpha, src.width, src.height, 0.45);
+  if (!box) return null;
+  const side = TILE_QC.outputSide;
+  const long = Math.max(box.maxX - box.minX + 1, box.maxY - box.minY + 1);
+  let scale = (TILE_QC.targetFill * side) / long;
+  const maxLong = side * (1 - 2 * TILE_QC.minMargin);
+  if (long * scale > maxLong) scale = maxLong / long;
+  const srcCx = (box.minX + box.maxX) / 2;
+  const srcCy = (box.minY + box.maxY) / 2;
+  const out = scaleTemplate(studio, side);
+  paintContactShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale);
+  blitMattedCar(out, src, alpha, srcCx, srcCy, scale);
+  const measured = scoreTileRaster(out);
+  if (measured.minMargin < TILE_QC.minMargin || measured.fill > TILE_QC.targetFill + TILE_QC.fillTolerance) {
+    const shrink = Math.min(
+      TILE_QC.targetFill / Math.max(0.01, measured.fill),
+      (1 - 2 * TILE_QC.minMargin) / Math.max(0.01, measured.fill),
+    );
+    if (shrink < 0.999) {
+      scale *= shrink;
+      const retry = scaleTemplate(studio, side);
+      paintContactShadow(retry, alpha, src.width, src.height, srcCx, srcCy, scale);
+      blitMattedCar(retry, src, alpha, srcCx, srcCy, scale);
+      return finishPlaced(retry);
+    }
+  }
+  return finishPlaced(out);
+}
+
+function finishPlaced(out: Raster): MatteResult | null {
+  const score = scoreTileRaster(out);
+  if (!score.box) return null;
+  return { raster: out, box: score.box, fill: score.fill, minMargin: score.minMargin };
+}
+
+/**
+ * Soft alpha in 0..1.
+ * Coloured cars are grown from paint and dark trim, then the dealer-floor
+ * halo is peeled. Pale cars keep a closed outline so white bodywork stays.
+ */
+export function matteCar(src: Raster): Float32Array | null {
+  const { width: w, height: h, data } = src;
+  const model = localFloorModel(src);
+  const res = residualMap(src, model);
+  const grad = gradientMag(src);
+  let chromaSeeds = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (chromaAt(data, p * 4) > floorChroma(model, p) + 22) chromaSeeds += 1;
+  }
+  // White and silver paint sits close to the floor. The outline has to stay closed
+  // or the flood leaks through the roof.
+  const pale = chromaSeeds < w * h * 0.035;
+  const fg = pale ? paleBodyMask(src, model, grad) : colourBodyMask(src, model, res, grad);
+  peelFringe(fg, src, model, res, grad, pale);
+  peelContactShadow(fg, src, model);
+  if (!pale) {
+    growBrightPanels(fg, src, model);
+    peelDarkHalo(fg, src, model);
+  }
+  keepLargestMask(fg, w, h);
+  fillMaskHoles(fg, w, h);
+  recoverEdge(fg, src, model, pale);
+
+  let kept = 0;
+  for (let p = 0; p < fg.length; p++) if (fg[p]) kept += 1;
+  if (kept < w * h * 0.02) return null;
+
+  return softAlpha(fg, src, model, res, pale);
+}
+
+/** Paint and dark glass/tyres seed the car. The grey cut-out halo is not a seed. */
+function colourBodyMask(src: Raster, model: Float32Array, res: Float32Array, grad: Float32Array): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const seed = new Uint8Array(w * h);
+  for (let p = 0; p < seed.length; p++) {
+    const i = p * 4;
+    const floorLum = lumAt(model, p * 3);
+    // Mid-grey contact shadow is not a seed. Glass and tyres are darker, or sit next to paint.
+    if (chromaAt(data, i) > floorChroma(model, p) + 16 || lumAt(data, i) < Math.min(78, floorLum - 90)) seed[p] = 1;
+  }
+  const fg = dilate(seed, w, h, 1);
+  for (let p = 0; p < fg.length; p++) {
+    if (!fg[p]) continue;
+    const i = p * 4;
+    if (res[p]! < 14 && chromaAt(data, i) <= floorChroma(model, p) + 10 && grad[p]! < 8) fg[p] = 0;
+  }
+  fillMaskHoles(fg, w, h);
+  keepLargestMask(fg, w, h);
+  // Dark trim that touches paint belongs to the car. Mid-grey contact shadow stays out.
+  const dark = new Uint8Array(w * h);
+  for (let p = 0; p < dark.length; p++) {
+    if (lumAt(data, p * 4) < Math.min(78, lumAt(model, p * 3) - 90)) dark[p] = 1;
+  }
+  for (let iter = 0; iter < 10; iter++) {
+    const add: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (fg[p] || !dark[p]) continue;
+        if (fg[p - 1] || fg[p + 1] || fg[p - w] || fg[p + w]) add.push(p);
+      }
+    }
+    if (!add.length) break;
+    for (const p of add) fg[p] = 1;
+  }
+  keepLargestMask(fg, w, h);
+  fillMaskHoles(fg, w, h);
+  return fg;
+}
+
+/**
+ * Close the dark body outline and fill the pale panels.
+ * Soft contact shadow stays walkable so it is not treated as bodywork.
+ */
+function paleBodyMask(src: Raster, model: Float32Array, grad: Float32Array): Uint8Array {
+  const { width: w, height: h, data } = src;
+  const barrier = new Uint8Array(w * h);
+  for (let p = 0; p < barrier.length; p++) {
+    const i = p * 4;
+    if (grad[p]! > 5.5 || lumAt(data, i) < 110 || chromaAt(data, i) > floorChroma(model, p) + 16) barrier[p] = 1;
+  }
+  const closed = dilate(barrier, w, h, 3);
+  const bg = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (bg[p] || closed[p]) return;
+    bg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+  const fg = new Uint8Array(w * h);
+  for (let p = 0; p < fg.length; p++) fg[p] = bg[p] ? 0 : 1;
+  fillMaskHoles(fg, w, h);
+  keepLargestMask(fg, w, h);
+  return fg;
+}
+
+function recoverEdge(fg: Uint8Array, src: Raster, model: Float32Array, pale: boolean) {
+  const { width: w, height: h, data } = src;
+  const add: number[] = [];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      if (fg[p]) continue;
+      if (!fg[p - 1] && !fg[p + 1] && !fg[p - w] && !fg[p + w]) continue;
+      const i = p * 4;
+      if (pale) {
+        const floorLum = lumAt(model, p * 3);
+        const L = lumAt(data, i);
+        // Recover a pale panel edge. Soft floor shadow stays out.
+        const edge =
+          Math.abs(lumAt(data, i) - lumAt(data, i + 4)) + Math.abs(lumAt(data, i) - lumAt(data, i + w * 4));
+        if (L < floorLum - 8 && edge > 8) add.push(p);
+        else if (L > floorLum + 8) add.push(p);
+        continue;
+      }
+      if (chromaAt(data, i) > floorChroma(model, p) + 12 || lumAt(data, i) > lumAt(model, p * 3) + 10) add.push(p);
+    }
+  }
+  for (const p of add) fg[p] = 1;
+}
+
+function softAlpha(
+  fg: Uint8Array,
+  src: Raster,
+  model: Float32Array,
+  res: Float32Array,
+  pale: boolean,
+): Float32Array {
+  const { width: w, height: h, data } = src;
+  const blurred = blurMask(fg, w, h, 2);
+  const alpha = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const i = p * 4;
+      const floorLike =
+        res[p]! < 13 &&
+        chromaAt(data, i) <= floorChroma(model, p) + 8 &&
+        lumAt(data, i) > lumAt(model, p * 3) - 16;
+      if (floorLike && !fg[p]) continue;
+      if (fg[p] && blurred[p]! >= 0.92) {
+        alpha[p] = 1;
+        continue;
+      }
+      const cover = blurred[p]!;
+      if (cover <= 0.05 && !fg[p]) continue;
+      if (!pale && !floorLike) {
+        const estimated = colourAlpha(src, model, fg, x, y);
+        if (estimated != null) {
+          alpha[p] = estimated;
+          continue;
+        }
+      }
+      if (floorLike) continue;
+      alpha[p] = fg[p] ? Math.max(cover, 0.78) : cover * 0.8;
+    }
+  }
+  return alpha;
+}
+
+/** Partial coverage from the local floor and the nearest solid body colour. */
+function colourAlpha(src: Raster, model: Float32Array, fg: Uint8Array, x: number, y: number): number | null {
+  const { width: w, height: h, data } = src;
+  const p = y * w + x;
+  let fr = 0;
+  let fgC = 0;
+  let fb = 0;
+  let fn = 0;
+  let br = 0;
+  let bg = 0;
+  let bb = 0;
+  let bn = 0;
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const q = yy * w + xx;
+      const qi = q * 4;
+      if (!fg[q]) {
+        fr += data[qi]!;
+        fgC += data[qi + 1]!;
+        fb += data[qi + 2]!;
+        fn += 1;
+      } else if (chromaAt(data, qi) > floorChroma(model, q) + 18 || lumAt(data, qi) < lumAt(model, q * 3) - 50) {
+        br += data[qi]!;
+        bg += data[qi + 1]!;
+        bb += data[qi + 2]!;
+        bn += 1;
+      }
+    }
+  }
+  if (fn < 3 || bn < 3) return null;
+  const Br = fr / fn;
+  const Bg = fgC / fn;
+  const Bb = fb / fn;
+  const Fr = br / bn;
+  const Fg = bg / bn;
+  const Fb = bb / bn;
+  const i = p * 4;
+  const vr = Fr - Br;
+  const vg = Fg - Bg;
+  const vb = Fb - Bb;
+  const denom = vr * vr + vg * vg + vb * vb;
+  if (denom < 80) return null;
+  const alpha = ((data[i]! - Br) * vr + (data[i + 1]! - Bg) * vg + (data[i + 2]! - Bb) * vb) / denom;
+  return Math.max(0, Math.min(1, alpha));
+}
+
+function fillMaskHoles(fg: Uint8Array, w: number, h: number) {
+  const outside = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (outside[p] || fg[p]) return;
+    outside[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+  for (let p = 0; p < fg.length; p++) if (!outside[p]) fg[p] = 1;
+}
+
+function keepLargestMask(fg: Uint8Array, w: number, h: number) {
+  const seen = new Uint8Array(w * h);
+  let best: number[] = [];
+  for (let start = 0; start < fg.length; start++) {
+    if (seen[start] || !fg[start]) continue;
+    const stack = [start];
+    const blob: number[] = [];
+    seen[start] = 1;
+    while (stack.length) {
+      const p = stack.pop()!;
+      blob.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const q = yy * w + xx;
+        if (seen[q] || !fg[q]) continue;
+        seen[q] = 1;
+        stack.push(q);
+      }
+    }
+    if (blob.length > best.length) best = blob;
+  }
+  fg.fill(0);
+  for (const p of best) fg[p] = 1;
+}
+
+/** Drop a mid-grey contact-shadow fringe. Our own shadow is painted after the matte. */
+function peelContactShadow(fg: Uint8Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 10; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > floorChroma(model, p) + 12) continue;
+        const L = lumAt(data, i);
+        const floorLum = lumAt(model, p * 3);
+        if (L < 78 || L > floorLum - 18) continue;
+        drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+}
+
+/** White splitters and pale badges touch the painted body but are not chroma seeds. */
+function growBrightPanels(fg: Uint8Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  for (let pass = 0; pass < 18; pass++) {
+    const add: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (fg[p]) continue;
+        if (!fg[p - 1] && !fg[p + 1] && !fg[p - w] && !fg[p + w]) continue;
+        const i = p * 4;
+        const floorLum = lumAt(model, p * 3);
+        if (lumAt(data, i) > floorLum + 12 && chromaAt(data, i) < 24) add.push(p);
+      }
+    }
+    if (!add.length) break;
+    for (const p of add) fg[p] = 1;
+  }
+}
+
+/**
+ * Peel a mid-grey cut-out fringe that sits directly outside a bright panel.
+ * A black splitter stays: its inward neighbour is more black trim, not a white panel.
+ */
+function peelDarkHalo(fg: Uint8Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 12; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > floorChroma(model, p) + 14) continue;
+        const L = lumAt(data, i);
+        if (L < 56 || L > 175) continue;
+        let againstBrightPanel = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const q = yy * w + xx;
+          if (!fg[q]) continue;
+          const qi = q * 4;
+          if (lumAt(data, qi) > 200 && chromaAt(data, qi) < 30) {
+            againstBrightPanel = true;
+            break;
+          }
+        }
+        if (againstBrightPanel) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+  // The white panel can sit one pixel outside the black lip. Put that edge back.
+  for (let pass = 0; pass < 4; pass++) {
+    const add: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (fg[p]) continue;
+        if (!fg[p - 1] && !fg[p + 1] && !fg[p - w] && !fg[p + w]) continue;
+        const i = p * 4;
+        if (lumAt(data, i) > 200 && chromaAt(data, i) < 30) add.push(p);
+      }
+    }
+    if (!add.length) break;
+    for (const p of add) fg[p] = 1;
+  }
+}
+
+/** Remove a low-chroma cut-out fringe. Pale bodywork stays because it is enclosed, not a floor fringe. */
+function peelFringe(
+  fg: Uint8Array,
+  src: Raster,
+  model: Float32Array,
+  res: Float32Array,
+  grad: Float32Array,
+  pale: boolean,
+) {
+  const { width: w, height: h, data } = src;
+  for (let iter = 0; iter < 18; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (!fg[p]) continue;
+        if (fg[p - 1] && fg[p + 1] && fg[p - w] && fg[p + w]) continue;
+        const i = p * 4;
+        const c = chromaAt(data, i);
+        const L = lumAt(data, i);
+        if (c > floorChroma(model, p) + 14) continue;
+        if (L < 70) continue;
+        if (pale) {
+          // Lift only dealer floor and soft shadow. White paint stays.
+          const floorLum = lumAt(model, p * 3);
+          const softShadow = L > 140 && L < floorLum - 8 && grad[p]! < 6;
+          if (!softShadow && (L < floorLum - 10 || res[p]! > 16 || grad[p]! > 7)) continue;
+          drop.push(p);
+          continue;
+        }
+        let br = 0;
+        let bg = 0;
+        let bb = 0;
+        let bn = 0;
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            const q = yy * w + xx;
+            if (!fg[q]) continue;
+            const qi = q * 4;
+            if (chromaAt(data, qi) < floorChroma(model, q) + 18 && lumAt(data, qi) > 72) continue;
+            br += data[qi]!;
+            bg += data[qi + 1]!;
+            bb += data[qi + 2]!;
+            bn += 1;
+          }
+        }
+        if (!bn) {
+          drop.push(p);
+          continue;
+        }
+        const toBody = Math.hypot(data[i]! - br / bn, data[i + 1]! - bg / bn, data[i + 2]! - bb / bn);
+        const floorLum = lumAt(model, p * 3);
+        const greyFringe = c <= floorChroma(model, p) + 12 && L < floorLum - 18 && L > 90;
+        if (res[p]! + 2 < toBody || greyFringe) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) fg[p] = 0;
+  }
+}
+
+function smoothMask(fg: Uint8Array, src: Raster, model: Float32Array, pale: boolean) {
+  const { width: w, height: h, data } = src;
+  const blurred = blurMask(fg, w, h, 1);
+  const next = new Uint8Array(w * h);
+  for (let p = 0; p < fg.length; p++) {
+    const i = p * 4;
+    const seed =
+      chromaAt(data, i) > floorChroma(model, p) + 20 || lumAt(data, i) < lumAt(model, p * 3) - 70;
+    if (blurred[p]! >= 0.5 || (seed && fg[p] && !pale)) next[p] = 1;
+    else if (pale && blurred[p]! >= 0.46) next[p] = 1;
+  }
+  fg.set(next);
+  keepLargestMask(fg, w, h);
+  fillMaskHoles(fg, w, h);
+}
+
+function blurMask(fg: Uint8Array, w: number, h: number, radius: number): Float32Array {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      let n = 0;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          sum += fg[yy * w + xx]!;
+          n += 1;
+        }
+      }
+      out[y * w + x] = n ? sum / n : 0;
+    }
+  }
+  return out;
+}
+
+const floorCache = new WeakMap<Raster, { r: number; g: number; b: number }>();
+
+function despill(sample: number[], alpha: number, src: Raster, sx: number, sy: number) {
+  let floor = floorCache.get(src);
+  if (!floor) {
+    floor = cornerFloor(src);
+    floorCache.set(src, floor);
+  }
+  // Pull the dealer floor back out of a partial edge pixel.
+  const x = Math.min(src.width - 1, Math.max(0, Math.round(sx)));
+  const y = Math.min(src.height - 1, Math.max(0, Math.round(sy)));
+  const i = (y * src.width + x) * 4;
+  const local = {
+    r: src.data[i]!,
+    g: src.data[i + 1]!,
+    b: src.data[i + 2]!,
+  };
+  const floorDist = Math.hypot(local.r - floor.r, local.g - floor.g, local.b - floor.b);
+  if (floorDist > 42) return;
+  for (let c = 0; c < 3; c++) {
+    const observed = sample[c]!;
+    const bg = c === 0 ? floor.r : c === 1 ? floor.g : floor.b;
+    const fg = (observed - (1 - alpha) * bg) / Math.max(alpha, 0.2);
+    sample[c] = Math.max(0, Math.min(255, fg));
+  }
+}
+
+function cornerFloor(src: Raster): { r: number; g: number; b: number } {
+  const { width: w, height: h, data } = src;
+  const patch = Math.max(4, Math.round(Math.min(w, h) * 0.03));
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  const take = (x0: number, y0: number) => {
+    for (let y = y0; y < y0 + patch && y < h; y++) {
+      for (let x = x0; x < x0 + patch && x < w; x++) {
+        const i = (y * w + x) * 4;
+        rs.push(data[i]!);
+        gs.push(data[i + 1]!);
+        bs.push(data[i + 2]!);
+      }
+    }
+  };
+  take(0, 0);
+  take(Math.max(0, w - patch), 0);
+  take(0, Math.max(0, h - patch));
+  take(Math.max(0, w - patch), Math.max(0, h - patch));
+  return { r: median(rs), g: median(gs), b: median(bs) };
+}
+
+function safeTemplate(side: number): Raster {
+  try {
+    return loadStudioTemplate();
+  } catch {
+    return renderStudioTemplate(side >= 64 ? 1024 : side);
+  }
+}
+
+function scaleTemplate(src: Raster, side: number): Raster {
+  if (src.width === side && src.height === side) {
+    return { width: side, height: side, data: new Uint8Array(src.data) };
+  }
+  const out = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    const sy = ((y + 0.5) / side) * src.height - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = ((x + 0.5) / side) * src.width - 0.5;
+      sampleBilinear(src, sx, sy, out, (y * side + x) * 4);
+    }
+  }
+  return { width: side, height: side, data: out };
+}
+
+function paintContactShadow(
+  out: Raster,
+  alpha: Float32Array,
+  srcW: number,
+  srcH: number,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+) {
+  const side = out.width;
+  const shadow = new Float32Array(side * side);
+  for (let y = 0; y < side; y++) {
+    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
+      shadow[y * side + x] = sampleAlpha(alpha, srcW, srcH, sx, sy - 10 / scale);
+    }
+  }
+  const blurred = blurAlpha(shadow, side, 10);
+  for (let p = 0; p < blurred.length; p++) {
+    const a = Math.min(0.14, blurred[p]! * 0.18);
+    if (a <= 0.01) continue;
+    const i = p * 4;
+    out.data[i] = Math.round(out.data[i]! * (1 - a));
+    out.data[i + 1] = Math.round(out.data[i + 1]! * (1 - a));
+    out.data[i + 2] = Math.round(out.data[i + 2]! * (1 - a));
+  }
+}
+
+function blitMattedCar(
+  out: Raster,
+  src: Raster,
+  alpha: Float32Array,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+) {
+  const side = out.width;
+  for (let y = 0; y < side; y++) {
+    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
+    for (let x = 0; x < side; x++) {
+      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
+      const a = sampleAlpha(alpha, src.width, src.height, sx, sy);
+      if (a <= 0.01) continue;
+      const i = (y * side + x) * 4;
+      const sample = [0, 0, 0];
+      sampleRgb(src, sx, sy, sample);
+      if (a < 0.98) despill(sample, a, src, sx, sy);
+      out.data[i] = Math.round(sample[0]! * a + out.data[i]! * (1 - a));
+      out.data[i + 1] = Math.round(sample[1]! * a + out.data[i + 1]! * (1 - a));
+      out.data[i + 2] = Math.round(sample[2]! * a + out.data[i + 2]! * (1 - a));
+      out.data[i + 3] = 255;
+    }
+  }
+}
+
+function alphaBox(alpha: Float32Array, w: number, h: number, minA: number): CarBox | null {
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (alpha[y * w + x]! < minA) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < minX || maxY < minY) return null;
+  return { minX, minY, maxX, maxY };
+}
+
+/** Smooth floor estimate from the frame, so a lit studio is not treated as bodywork. */
+function localFloorModel(src: Raster): Float32Array {
+  const { width: w, height: h, data } = src;
+  const band = Math.max(4, Math.round(Math.min(w, h) * 0.035));
+  const left: number[][] = [];
+  const right: number[][] = [];
+  const top: number[][] = [];
+  const bot: number[][] = [];
+  for (let y = 0; y < h; y++) {
+    left.push(medianBand(data, w, 0, y, band, 1, 0));
+    right.push(medianBand(data, w, w - band, y, band, 1, 0));
+  }
+  for (let x = 0; x < w; x++) {
+    top.push(medianBand(data, w, x, 0, band, 0, 1));
+    bot.push(medianBand(data, w, x, h - band, band, 0, 1));
+  }
+  const model = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    const ty = h === 1 ? 0 : y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const tx = w === 1 ? 0 : x / (w - 1);
+      const i = (y * w + x) * 3;
+      for (let c = 0; c < 3; c++) {
+        const horiz = left[y]![c]! * (1 - tx) + right[y]![c]! * tx;
+        const vert = top[x]![c]! * (1 - ty) + bot[x]![c]! * ty;
+        model[i + c] = (horiz + vert) / 2;
+      }
+    }
+  }
+  return model;
+}
+
+function medianBand(
+  data: Uint8Array,
+  w: number,
+  x0: number,
+  y0: number,
+  band: number,
+  dx: number,
+  dy: number,
+): number[] {
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  for (let k = 0; k < band; k++) {
+    const i = ((y0 + dy * k) * w + (x0 + dx * k)) * 4;
+    rs.push(data[i]!);
+    gs.push(data[i + 1]!);
+    bs.push(data[i + 2]!);
+  }
+  return [median(rs), median(gs), median(bs)];
+}
+
+function median(vals: number[]): number {
+  const sorted = [...vals].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] || 0;
+}
+
+function residualMap(src: Raster, model: Float32Array): Float32Array {
+  const out = new Float32Array(src.width * src.height);
+  for (let p = 0; p < out.length; p++) {
+    const i = p * 4;
+    const m = p * 3;
+    out[p] = Math.hypot(src.data[i]! - model[m]!, src.data[i + 1]! - model[m + 1]!, src.data[i + 2]! - model[m + 2]!);
+  }
+  return out;
+}
+
+function floorChroma(model: Float32Array, p: number): number {
+  const i = p * 3;
+  return Math.max(model[i]!, model[i + 1]!, model[i + 2]!) - Math.min(model[i]!, model[i + 1]!, model[i + 2]!);
+}
+
+function dilate(src: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  const out = new Uint8Array(src);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!src[y * w + x]) continue;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          out[yy * w + xx] = 1;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function flood(bg: Uint8Array, w: number, h: number, allow: (p: number) => boolean) {
+  const stack: number[] = [];
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (bg[p] || !allow(p)) return;
+    bg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
+  for (let p = 0; p < bg.length; p++) if (bg[p]) stack.push(p);
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    const y = (p - x) / w;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+}
+
+/** Peel a low-chroma fringe left by the old flat fill. Grey stripes stay because they are interior. */
+function peelHalo(alpha: Float32Array, src: Raster, model: Float32Array) {
+  const { width: w, height: h, data } = src;
+  let chromaPixels = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (alpha[p]! >= 1 && chromaAt(data, p * 4) > floorChroma(model, p) + 24) chromaPixels += 1;
+  }
+  if (chromaPixels < 400) return;
+  for (let iter = 0; iter < 14; iter++) {
+    const drop: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (alpha[p]! < 1) continue;
+        const i = p * 4;
+        if (chromaAt(data, i) > floorChroma(model, p) + 16) continue;
+        if (lumAt(data, i) < 72) continue;
+        if (alpha[p - 1]! < 1 || alpha[p + 1]! < 1 || alpha[p - w]! < 1 || alpha[p + w]! < 1) drop.push(p);
+      }
+    }
+    if (!drop.length) break;
+    for (const p of drop) alpha[p] = 0;
+  }
+}
+
+function keepLargest(alpha: Float32Array, w: number, h: number) {
+  const seen = new Uint8Array(w * h);
+  let best: number[] = [];
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || alpha[start]! < 1) continue;
+    const stack = [start];
+    const blob: number[] = [];
+    seen[start] = 1;
+    while (stack.length) {
+      const p = stack.pop()!;
+      blob.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const q = yy * w + xx;
+        if (seen[q] || alpha[q]! < 1) continue;
+        seen[q] = 1;
+        stack.push(q);
+      }
+    }
+    if (blob.length > best.length) best = blob;
+  }
+  const keep = new Uint8Array(w * h);
+  for (const p of best) keep[p] = 1;
+  for (let p = 0; p < w * h; p++) if (!keep[p]) alpha[p] = 0;
+}
+
+function gradientMag(src: Raster): Float32Array {
+  const { width: w, height: h, data } = src;
+  const out = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      const ix = (y * w + x + 1) * 4;
+      const iy = ((y + 1) * w + x) * 4;
+      out[y * w + x] = Math.hypot(lumAt(data, ix) - lumAt(data, i), lumAt(data, iy) - lumAt(data, i));
+    }
+  }
+  return out;
+}
+
+function blurAlpha(src: Float32Array, side: number, radius: number): Float32Array {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      let s = 0;
+      let n = 0;
+      for (let dx = -radius; dx <= radius; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= side) continue;
+        s += src[y * side + xx]!;
+        n += 1;
+      }
+      tmp[y * side + x] = n ? s / n : 0;
+    }
+  }
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      let s = 0;
+      let n = 0;
+      for (let dy = -radius; dy <= radius; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= side) continue;
+        s += tmp[yy * side + x]!;
+        n += 1;
+      }
+      out[y * side + x] = n ? s / n : 0;
+    }
+  }
+  return out;
+}
+
+function sampleAlpha(alpha: Float32Array, w: number, h: number, x: number, y: number): number {
+  if (x < 0 || y < 0 || x > w - 1 || y > h - 1) return 0;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = Math.min(w - 1, x0 + 1);
+  const y1 = Math.min(h - 1, y0 + 1);
+  const tx = x - x0;
+  const ty = y - y0;
+  const a00 = alpha[y0 * w + x0]!;
+  const a10 = alpha[y0 * w + x1]!;
+  const a01 = alpha[y1 * w + x0]!;
+  const a11 = alpha[y1 * w + x1]!;
+  return a00 * (1 - tx) * (1 - ty) + a10 * tx * (1 - ty) + a01 * (1 - tx) * ty + a11 * tx * ty;
+}
+
+function sampleRgb(src: Raster, x: number, y: number, out: number[]) {
+  const w = src.width;
+  const h = src.height;
+  const xx = Math.min(w - 1, Math.max(0, x));
+  const yy = Math.min(h - 1, Math.max(0, y));
+  const x0 = Math.floor(xx);
+  const y0 = Math.floor(yy);
+  const x1 = Math.min(w - 1, x0 + 1);
+  const y1 = Math.min(h - 1, y0 + 1);
+  const tx = xx - x0;
+  const ty = yy - y0;
+  for (let c = 0; c < 3; c++) {
+    const i00 = (y0 * w + x0) * 4 + c;
+    const i10 = (y0 * w + x1) * 4 + c;
+    const i01 = (y1 * w + x0) * 4 + c;
+    const i11 = (y1 * w + x1) * 4 + c;
+    const v0 = src.data[i00]! * (1 - tx) + src.data[i10]! * tx;
+    const v1 = src.data[i01]! * (1 - tx) + src.data[i11]! * tx;
+    out[c] = v0 * (1 - ty) + v1 * ty;
+  }
+}
+
+function sampleBilinear(src: Raster, fx: number, fy: number, out: Uint8Array, di: number) {
+  const rgb = [0, 0, 0];
+  sampleRgb(src, fx, fy, rgb);
+  out[di] = Math.round(rgb[0]!);
+  out[di + 1] = Math.round(rgb[1]!);
+  out[di + 2] = Math.round(rgb[2]!);
+  out[di + 3] = 255;
+}
+
+function lumAt(data: Uint8Array | Float32Array, i: number): number {
+  return (data[i]! * 299 + data[i + 1]! * 587 + data[i + 2]! * 114) / 1000;
+}
+
+function chromaAt(data: Uint8Array, i: number): number {
+  return Math.max(data[i]!, data[i + 1]!, data[i + 2]!) - Math.min(data[i]!, data[i + 1]!, data[i + 2]!);
+}
