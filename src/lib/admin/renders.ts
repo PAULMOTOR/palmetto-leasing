@@ -37,6 +37,9 @@ export type AdminRenderRow = {
   tileQcReason: string;
   tileQcAction: string;
   tileQcAttempt: string;
+  preview34Url: string;
+  preview34Qc: string;
+  preview34Reason: string;
   tileNeeds: string;
   gallery: string[];
   picks: {
@@ -47,6 +50,16 @@ export type AdminRenderRow = {
     seats?: { url: string; confidence: number; quality: number; band: string; source: string; reason?: string };
   } | null;
 };
+
+function previewField(raw: string | undefined, key: "qc" | "reason" | "updatedAt"): string {
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw) as { qc?: string; reason?: string; updatedAt?: string };
+    return String(parsed[key] || "");
+  } catch {
+    return "";
+  }
+}
 
 export const listAdminRenders = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ token: z.string().min(1) }).parse(input))
@@ -120,6 +133,11 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         tileQcReason: specs.tileQcReason || "",
         tileQcAction: specs.tileQcAction || "",
         tileQcAttempt: specs.tileQcAttempt || "",
+        preview34Url: specs.preview34
+          ? `/api/admin/preview-34?id=${encodeURIComponent(r.id)}&token=admin-ok&v=${encodeURIComponent(previewField(specs.preview34, "updatedAt"))}`
+          : "",
+        preview34Qc: previewField(specs.preview34, "qc"),
+        preview34Reason: previewField(specs.preview34, "reason"),
         tileNeeds: specs.tileNeeds || "",
         gallery: normalizeGalleryUrls(parsePhotos(r.photo_urls || "")).slice(0, 24),
         picks: parseTilePicks(specs.tilePickJson),

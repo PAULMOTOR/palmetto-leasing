@@ -18,7 +18,14 @@ export type TileQa = {
   rearWing: boolean;
   unavailable: boolean;
   reason: string;
+  noseLowerLeft?: boolean;
+  elevatedThreeQuarter?: boolean;
+  sideVisible?: boolean;
+  wheelsVisible?: boolean;
+  fasciaReadable?: boolean;
 };
+
+export type TilePose = "overhead" | "three-quarter-v2";
 
 const QA_TIMEOUT_MS = 25_000;
 const QA_MODELS = ["grok-4.5", "grok-4.7"] as const;
@@ -41,6 +48,7 @@ export async function reviewStudioTile(opts: {
   tileDataUri: string;
   car: ThumbSubject;
   apiKey: string;
+  pose?: TilePose;
 }): Promise<TileQa> {
   const preview = shrinkForQa(opts.tileDataUri);
   if (!preview) {
@@ -78,8 +86,9 @@ export async function reviewStudioTile(opts: {
                 content: [
                   {
                     type: "text",
-                    text:
-                      `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
+                    text: opts.pose === "three-quarter-v2"
+                      ? threeQuarterQaPrompt(label, cabinQa)
+                      : `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
                       `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
                       `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
                       `If the listed car is a 911, coupe, spider, or sports car, reject any SUV/crossover including a Lamborghini Urus. ` +
@@ -142,6 +151,40 @@ export async function reviewStudioTile(opts: {
           });
           continue;
         }
+        if (opts.pose === "three-quarter-v2") {
+          const noseLowerLeft = parsed.noseLowerLeft === true;
+          const elevatedThreeQuarter = parsed.elevatedThreeQuarter === true;
+          const sideVisible = parsed.sideVisible === true;
+          const wheelsVisible = parsed.wheelsVisible === true;
+          const fasciaReadable = parsed.fasciaReadable === true;
+          const wrongBody = parsed.wrongBody === true;
+          const inverted = parsed.inverted === true;
+          const ok =
+            parsed.ok !== false &&
+            noseLowerLeft &&
+            elevatedThreeQuarter &&
+            sideVisible &&
+            wheelsVisible &&
+            fasciaReadable &&
+            !wrongBody &&
+            !inverted;
+          return {
+            ok,
+            inverted,
+            notOverhead: !elevatedThreeQuarter,
+            wrongBody,
+            noseDown: noseLowerLeft,
+            slightFront: fasciaReadable,
+            rearWing: parsed.rearWing === true,
+            unavailable: false,
+            noseLowerLeft,
+            elevatedThreeQuarter,
+            sideVisible,
+            wheelsVisible,
+            fasciaReadable,
+            reason: String(parsed.reason || (ok ? "pass" : "pose mismatch")).slice(0, 180),
+          };
+        }
         const inverted = parsed.inverted === true || parsed.noseDown === false;
         const notOverhead = parsed.notOverhead === true || parsed.slightFront === false;
         const wrongBody = parsed.wrongBody === true;
@@ -177,6 +220,19 @@ export async function reviewStudioTile(opts: {
     message: lastMessage,
   });
   return unavailable("qa-unavailable");
+}
+
+function threeQuarterQaPrompt(label: string, cabinQa: string): string {
+  return (
+    `QA a Palmetto studio tile of this exact ${label}. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
+    `Camera 32 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
+    `The long axis runs on a diagonal of about 40 degrees from vertical. The nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. ` +
+    `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
+    `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
+    cabinQa +
+    `Say whether a RAISED rear wing is visible. A small lip is not a raised wing. ` +
+    `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"reason":string}`
+  );
 }
 
 /** 384px jpeg so vision stays cheap. */

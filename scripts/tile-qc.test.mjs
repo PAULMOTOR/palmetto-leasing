@@ -197,6 +197,14 @@ test("a dark slab at the tail reads as a rear wing", () => {
   assert.equal(rearWingLikely(winged), true);
 });
 
+test("three-quarter v2 composites only when the background check fails", () => {
+  const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
+  assert.match(qc, /pose === "three-quarter-v2"/);
+  assert.match(qc, /backgroundFailed = pixel\.backgroundUniform === false/);
+  assert.match(qc, /if \(!threeQuarter \|\| backgroundFailed\)/);
+  assert.match(qc, /cutoff, fill, margin|backgroundUniform/);
+});
+
 test("failed QC hides a tile from the shopper grid", () => {
   const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");

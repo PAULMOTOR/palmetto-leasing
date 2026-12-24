@@ -251,6 +251,32 @@ export function RendersPanel({
     }
   }
 
+  async function postPreview34(row: AdminRenderRow, action: "render" | "clear") {
+    setBusyId(row.id);
+    try {
+      const res = await fetch("/api/admin/preview-34", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, vehicleId: row.id, action }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; previewReason?: string };
+      if (!res.ok || (action === "render" && data.ok === false && !data.previewReason)) {
+        toast.error(data.error || "3/4 preview failed");
+      } else if (action === "clear") {
+        toast.success("Preview cleared", { description: row.title });
+      } else if (data.ok) {
+        toast.success("3/4 preview ready", { description: row.title });
+      } else {
+        toast.message(data.previewReason || data.error || "3/4 preview failed QC", { description: row.title });
+      }
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "3/4 preview failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function postPick(vehicleId: string, body: Record<string, string>) {
     const res = await fetch("/api/admin/tile-picks", {
       method: "POST",
@@ -409,7 +435,8 @@ export function RendersPanel({
                 key={r.id}
                 className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface"
               >
-                <div className="relative aspect-square bg-white">
+                <div className={r.preview34Url ? "grid grid-cols-2 gap-px bg-border" : "relative aspect-square bg-white"}>
+                  <div className="relative aspect-square bg-white">
                   <TilePreview url={r.tileUrl} hasStudio={r.hasStudio} />
                   {!r.hasStudio && r.hasListingPhoto && (
                     <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
@@ -431,6 +458,15 @@ export function RendersPanel({
                       Needs redo
                     </span>
                   )}
+                  </div>
+                  {r.preview34Url ? (
+                    <div className="relative aspect-square bg-white">
+                      <TilePreview url={r.preview34Url} hasStudio />
+                      <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+                        3/4 preview
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="space-y-2 p-3">
                   <p className="text-[9px] tracking-[0.18em] text-fg-subtle uppercase">
@@ -459,6 +495,33 @@ export function RendersPanel({
                     <p className="text-[11px] leading-snug text-fg-muted">Last render failed · {r.tileQcAttempt}</p>
                   ) : null}
                   {r.tileNeeds ? <p className="text-[11px] text-fg">{r.tileNeeds}</p> : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full"
+                    disabled={busy || identifying || batching}
+                    onClick={() => void postPreview34(r, "render")}
+                  >
+                    {busy ? <Loader2 className="animate-spin" /> : null}
+                    Try 3/4 view
+                  </Button>
+                  {r.preview34Url ? (
+                    <>
+                      <p className="text-[11px] leading-snug text-fg-muted">
+                        3/4 QC {r.preview34Qc || "unchecked"}
+                        {r.preview34Reason ? ` · ${r.preview34Reason}` : ""}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="w-full"
+                        disabled={busy || identifying || batching}
+                        onClick={() => void postPreview34(r, "clear")}
+                      >
+                        Clear preview
+                      </Button>
+                    </>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="secondary"

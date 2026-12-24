@@ -20,12 +20,16 @@ export type MatteResult = {
 };
 
 /** directional paints a left-key shadow. generated keeps Imagine's own shadow and nearby floor. */
-export type ShadowMode = "directional" | "generated";
+export type ShadowMode = "directional" | "generated" | "three-quarter";
 
-export function compositeStudioTileDataUri(dataUri: string, mode: ShadowMode = "directional"): string | null {
+export function compositeStudioTileDataUri(
+  dataUri: string,
+  mode: ShadowMode = "directional",
+  template?: Raster,
+): string | null {
   const src = decodeJpegDataUri(dataUri);
   if (!src) return null;
-  const placed = compositeStudioTile(src, undefined, mode);
+  const placed = compositeStudioTile(src, template, mode);
   if (!placed) return null;
   return encodeJpegDataUri(placed.raster, 90);
 }
@@ -44,11 +48,7 @@ export function compositeStudioTile(src: Raster, template?: Raster, mode: Shadow
   const srcCx = (box.minX + box.maxX) / 2;
   const srcCy = (box.minY + box.maxY) / 2;
   const out = scaleTemplate(studio, side);
-  if (mode === "generated") {
-    blitGeneratedGround(out, src, alpha, srcCx, srcCy, scale);
-  } else {
-    paintDirectionalShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale);
-  }
+  paintGround(out, src, alpha, srcCx, srcCy, scale, mode);
   blitMattedCar(out, src, alpha, srcCx, srcCy, scale);
   const measured = scoreTileRaster(out);
   if (measured.minMargin < TILE_QC.minMargin + 0.004 || measured.fill > TILE_QC.targetFill + TILE_QC.fillTolerance) {
@@ -59,11 +59,7 @@ export function compositeStudioTile(src: Raster, template?: Raster, mode: Shadow
     if (shrink < 0.999) {
       scale *= shrink;
       const retry = scaleTemplate(studio, side);
-      if (mode === "generated") {
-        blitGeneratedGround(retry, src, alpha, srcCx, srcCy, scale);
-      } else {
-        paintDirectionalShadow(retry, alpha, src.width, src.height, srcCx, srcCy, scale);
-      }
+      paintGround(retry, src, alpha, srcCx, srcCy, scale, mode);
       blitMattedCar(retry, src, alpha, srcCx, srcCy, scale);
       return finishPlaced(retry);
     }
@@ -743,6 +739,22 @@ function scaleTemplate(src: Raster, side: number): Raster {
  * Left-key studio shadow. Contact darkening hugs the body.
  * The soft cast falls to the right and slightly toward the bottom. No symmetric halo.
  */
+function paintGround(
+  out: Raster,
+  src: Raster,
+  alpha: Float32Array,
+  srcCx: number,
+  srcCy: number,
+  scale: number,
+  mode: ShadowMode,
+) {
+  if (mode === "generated") {
+    blitGeneratedGround(out, src, alpha, srcCx, srcCy, scale);
+    return;
+  }
+  paintDirectionalShadow(out, alpha, src.width, src.height, srcCx, srcCy, scale, mode === "three-quarter");
+}
+
 function paintDirectionalShadow(
   out: Raster,
   alpha: Float32Array,
@@ -751,14 +763,16 @@ function paintDirectionalShadow(
   srcCx: number,
   srcCy: number,
   scale: number,
+  threeQuarter = false,
 ) {
   const side = out.width;
   const contact = new Float32Array(side * side);
   const cast = new Float32Array(side * side);
   const contactShiftX = 3;
   const contactShiftY = 4;
-  const castShiftX = Math.max(14, Math.round(side * 0.034));
-  const castShiftY = Math.max(8, Math.round(side * 0.02));
+  // Three-quarter camera sits lower, so the cast shadow reaches farther right and down.
+  const castShiftX = Math.max(14, Math.round(side * (threeQuarter ? 0.048 : 0.034)));
+  const castShiftY = Math.max(8, Math.round(side * (threeQuarter ? 0.03 : 0.02)));
   for (let y = 0; y < side; y++) {
     const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
     for (let x = 0; x < side; x++) {
