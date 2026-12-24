@@ -45,7 +45,9 @@ write("types.mjs", "src/lib/leasing/types.ts", (s) => s.replaceAll('from "./gall
 write("thumb-source.mjs", "src/lib/imagine/thumb-source.ts", (s) =>
   s
     .replaceAll('from "@/lib/leasing/gallery"', 'from "./gallery.mjs"')
-    .replaceAll('from "@/lib/leasing/types"', 'from "./types.mjs"'),
+    .replaceAll('from "@/lib/leasing/types"', 'from "./types.mjs"')
+    .replaceAll('from "../leasing/gallery.ts"', 'from "./gallery.mjs"')
+    .replaceAll('from "../leasing/types.ts"', 'from "./types.mjs"'),
 );
 write("tile-qc-policy.mjs", "src/lib/imagine/tile-qc-policy.ts");
 write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>

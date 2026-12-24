@@ -101,15 +101,16 @@ test("desk polls CRM files every 60s and only captures", () => {
   const list = read("src/routes/desk/$slug/deals.tsx");
   const card = read("src/routes/desk/$slug/deals_.$id.tsx");
   const neu = read("src/routes/desk/$slug/new.tsx");
-  for (const src of [home, list, card]) {
+  for (const src of [list, card]) {
     assert.match(src, /60_000/);
   }
+  assert.match(home, /\/desk\/\$slug\/new/);
   assert.match(neu, /deskStartDeal/);
-  assert.match(neu, /deskCreditLink/);
-  assert.match(card, /Send credit link/);
-  assert.match(card, /Submit quote/);
+  assert.match(card, /deskCreditLink/);
+  assert.match(card, /Start credit/);
+  assert.match(card, /deskSaveQuote/);
   assert.doesNotMatch(card, /Equifax|void cheque|Approve GSM|write stage/i);
-  assert.match(partnerPollSafe(home), /deskBoard/);
+  assert.match(partnerPollSafe(list), /deskBoard/);
 });
 
 function partnerPollSafe(src) {

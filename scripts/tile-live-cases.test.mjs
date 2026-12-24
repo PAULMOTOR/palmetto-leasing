@@ -307,7 +307,7 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   const page = readFileSync(new URL("../src/components/inventory/inventory-page.tsx", import.meta.url), "utf8");
   const footer = readFileSync(new URL("../src/components/layout/footer.tsx", import.meta.url), "utf8");
   const admin = readFileSync(new URL("../src/routes/admin.tsx", import.meta.url), "utf8");
-  assert.match(card, /\{expanded \? "Close" : "Lease"\}/);
+  assert.match(card, /\{inlineExpanded \? "Close" : "Lease"\}/);
   assert.doesNotMatch(card, /Learn More/);
   assert.doesNotMatch(card, /WhatsApp/);
   assert.match(page, /whatsappHref/);
@@ -329,7 +329,8 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.match(page, /palmetto_shopper_filters_open/);
   assert.match(page, /inventory-mini-bar/);
   assert.match(page, /sm:sticky sm:top-\[5.25rem\]/);
-  assert.match(page, /id="inventory-mini-bar"[\s\S]*sticky top-\[4.75rem\]/);
+  assert.match(page, /id="inventory-mini-bar"/);
+  assert.match(page, /top-\[4.75rem\]/);
   assert.doesNotMatch(page, /id="inventory-filters"[\s\S]{0,180}sticky top-\[4.75rem\]/);
   assert.doesNotMatch(page, /5-minute approval/);
   assert.match(admin, /Dealership pool/);

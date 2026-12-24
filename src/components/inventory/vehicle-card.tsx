@@ -124,12 +124,14 @@ export function VehicleCard({
   expanded,
   onToggleLease,
   quoteSettings,
+  sheetMode = false,
 }: {
   vehicle: VehicleCardType;
   index?: number;
   expanded: boolean;
   onToggleLease: () => void;
   quoteSettings?: QuoteSettings;
+  sheetMode?: boolean;
 }) {
   const title = vehicleDisplayTitle(vehicle);
   const delay = index < 3 ? 0 : Math.min(index, 12) * 35;
@@ -139,10 +141,12 @@ export function VehicleCard({
   const dealerLabel = (vehicle.dealer_name || "Partner dealer").toUpperCase();
   const monthlyFrom = vehicle.monthly_payment_cents;
 
+  const inlineExpanded = expanded && !sheetMode;
+
   useEffect(() => {
     const el = articleRef.current;
     if (!el) return;
-    if (!expanded) {
+    if (!inlineExpanded) {
       el.style.maxHeight = "";
       return;
     }
@@ -166,15 +170,16 @@ export function VehicleCard({
     };
     const frame = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(frame);
-  }, [expanded]);
+  }, [inlineExpanded]);
 
   return (
     <article
       ref={articleRef}
       data-vehicle-slug={vehicle.slug}
+      data-lease-expanded={inlineExpanded ? "true" : undefined}
       className={cn(
         "stagger-item group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border/80 bg-surface shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-[var(--motion-fast)] ease-[var(--ease-smooth-out)]",
-        expanded
+        inlineExpanded
           ? "z-20 col-span-full flex min-h-0 w-full min-w-0 flex-col overflow-hidden border-accent/40 shadow-[var(--shadow-card-hover)]"
           : "hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)]",
       )}
@@ -183,12 +188,12 @@ export function VehicleCard({
       <div
         className={cn(
           "grid",
-          expanded
+          inlineExpanded
             ? "min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[minmax(0,36%)_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[minmax(0,34%)_minmax(0,1fr)]"
             : "grid-cols-1",
         )}
       >
-        <div className={cn("flex h-full min-h-0 min-w-0 flex-col", expanded && "overflow-hidden")}>
+        <div className={cn("flex h-full min-h-0 min-w-0 flex-col", inlineExpanded && "overflow-hidden")}>
           {/* Square stage — click the car to open the lease quote */}
           <button
             type="button"
@@ -197,7 +202,7 @@ export function VehicleCard({
             aria-label={expanded ? `Close lease quote for ${title}` : `Open lease quote for ${title}`}
             className={cn(
               "relative w-full cursor-pointer overflow-hidden bg-white text-left",
-              expanded
+              inlineExpanded
                 ? "h-[22vh] max-h-40 shrink-0 md:h-auto md:max-h-none md:min-h-0 md:flex-1"
                 : "aspect-square",
             )}
@@ -205,7 +210,7 @@ export function VehicleCard({
             <TileThumb vehicle={vehicle} title={title} priority={index < 3} />
           </button>
 
-          <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", expanded && "shrink-0")}>
+          <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", inlineExpanded && "shrink-0")}>
             <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
               {dealerLabel}
             </p>
@@ -230,19 +235,22 @@ export function VehicleCard({
                 onClick={onToggleLease}
                 className={cn(
                   "inline-flex h-9 min-w-[5.5rem] items-center justify-center rounded-full border px-5 text-[13px] font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
-                  expanded
+                  inlineExpanded
                     ? "border-fg bg-fg text-primary-fg"
                     : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
                 )}
               >
-                {expanded ? "Close" : "Lease"}
+                {inlineExpanded ? "Close" : "Lease"}
               </button>
             </div>
           </div>
         </div>
 
-        {expanded && (
-          <div className="h-full min-h-0 min-w-0 overflow-hidden border-t border-border bg-surface-2/40 md:border-t-0 md:border-l">
+        {inlineExpanded && (
+          <div
+            data-shopper-inline-quote=""
+            className="h-full min-h-0 min-w-0 overflow-hidden border-t border-border bg-surface-2/40 md:border-t-0 md:border-l"
+          >
             <VehicleQuotePanel vehicle={vehicle} baseSettings={settings} onClose={onToggleLease} />
           </div>
         )}
@@ -255,10 +263,12 @@ export function VehicleQuotePanel({
   vehicle,
   baseSettings,
   onClose,
+  presentation = "inline",
 }: {
   vehicle: VehicleCardType;
   baseSettings: QuoteSettings;
   onClose: () => void;
+  presentation?: "inline" | "sheet";
 }) {
   const minDown = minDownRateForPrice(vehicle.price_cents);
   const [termMonths, setTermMonths] = useState(
@@ -313,6 +323,9 @@ export function VehicleQuotePanel({
   );
   const [galleryLoading, setGalleryLoading] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const sheet = presentation === "sheet";
+  const title = vehicleDisplayTitle(vehicle);
 
   const quote = useMemo(
     () =>
@@ -472,242 +485,202 @@ export function VehicleQuotePanel({
     ["VIN", vehicle.vin ? `…${vehicle.vin.slice(-6)}` : "—"],
   ].filter(([, v]) => v && v !== "—") as [string, string][];
 
-  return (
-    <div
-      id={`quote-panel-${vehicle.id}`}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-5 lg:p-6"
-    >
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Est. monthly</p>
-          <p
-            key={quote.monthlyPaymentCents}
-            className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 lg:text-4xl"
-          >
-            {formatCadExact(quote.monthlyPaymentCents)}
-            <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
-          </p>
-          {taxQuote ? (
-            <>
-              <p className="text-[11px] text-fg-subtle">
-                Before tax · {PLUS_APPLICABLE_TAX}
-              </p>
-              <p className="mt-1 text-[12px] tabular-nums text-fg-muted">
-                Tax ({taxQuote.taxLabel}){" "}
-                <span className="font-medium text-fg">{formatCadExact(taxQuote.monthlyTaxCents)}</span>
-                /mo
-              </p>
-              <p className="text-[13px] font-medium tabular-nums text-fg">
-                {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
-              </p>
-            </>
-          ) : (
-            <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
-          )}
-          <div className="mt-2 max-w-xs">
-            <ProvinceSelect
-              value={province}
-              onChange={setProvince}
-              placeholder="Select your province to see tax"
-            />
-          </div>
-          <p className="mt-0.5 text-[11px] text-fg-subtle">
-            {quote.termMonths} mo · {(quote.downRate * 100).toFixed(0)}% down ·{" "}
-            {(quote.residualRate * 100).toFixed(1)}% residual · {aprPct}% APR ·{" "}
-            {formatNumber(quote.kmPerYear)} km/yr
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full p-1.5 text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg"
-          aria-label="Close quote"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-
-      <div className="mb-4 space-y-3">
-        <div>
-          <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Term</p>
-          <div className="flex flex-wrap gap-1.5">
-            {TERM_OPTIONS.map((t) => (
-              <Chip
-                key={t}
-                active={termMonths === t}
-                onClick={() => setTermMonths(t)}
-                label={`${t} mo`}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-        <div className="min-w-0">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Cash down</p>
-            <p className="text-[13px] font-medium tabular-nums text-fg">
-              {(downRate * 100).toFixed(0)}%
-            </p>
-          </div>
-          <input
-            type="range"
-            min={Math.round(minDown * 100)}
-            max={Math.round(MAX_DOWN_RATE * 100)}
-            step={1}
-            value={Math.round(downRate * 100)}
-            onChange={(e) => setDownRate(Number(e.target.value) / 100)}
-            className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
-            aria-label="Down payment percent"
-          />
-          <div className="mt-1 flex justify-between text-[10px] text-fg-subtle">
-            <span>Min {(minDown * 100).toFixed(0)}%</span>
-            <span>Max {(MAX_DOWN_RATE * 100).toFixed(0)}%</span>
-          </div>
-          {minDown >= 0.3 ? (
-            <p className="mt-1 text-[10px] text-fg-subtle">
-              $1M+ vehicles require at least 30% down
-            </p>
-          ) : minDown >= 0.2 ? (
-            <p className="mt-1 text-[10px] text-fg-subtle">
-              $300k+ vehicles require at least 20% down
-            </p>
-          ) : null}
-          <p className="mt-1.5 text-[11px] leading-relaxed tabular-nums text-fg-muted">
-            Down payment{" "}
-            <span className="font-medium text-fg">{formatCad(quote.downPaymentCents)}</span>
-            <span className="mx-1 text-fg-subtle">·</span>
-            Residual{" "}
-            <span className="font-medium text-fg">
-              {formatCad(quote.residualCents)}
-            </span>{" "}
-            <span className="text-fg-subtle">
-              ({(quote.residualRate * 100).toFixed(quote.kmSliderClicks > 0 ? 1 : 0)}%)
-            </span>
-          </p>
-          {quote.residualReducedByDown ? (
-            <p className="mt-1 text-[10px] leading-snug text-fg-subtle">
-              High cash down reduced residual from{" "}
-              {(quote.scheduledResidualRate * 100).toFixed(1)}% so financed amount stays
-              non-negative
-            </p>
-          ) : null}
-        </div>
-        <div className="min-w-0">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">
-              Annual kilometres
-            </p>
-            <p className="text-[13px] font-medium tabular-nums text-fg">
-              {formatNumber(kmPerYear)} km/yr
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Decrease annual kilometres"
-              disabled={kmPerYear <= BASE_KM_PER_YEAR}
-              onClick={() => setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP))}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg disabled:opacity-30"
-            >
-              −
-            </button>
-            <input
-              type="range"
-              min={BASE_KM_PER_YEAR}
-              max={Math.max(40_000, kmPerYear)}
-              step={KM_STEP}
-              value={kmPerYear}
-              onChange={(e) => setKmPerYear(Number(e.target.value))}
-              className="box-border h-1.5 min-w-0 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
-              aria-label="Annual kilometre allowance"
-            />
-            <button
-              type="button"
-              aria-label="Increase annual kilometres"
-              onClick={() => setKmPerYear((k) => k + KM_STEP)}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg"
-            >
-              +
-            </button>
-          </div>
-          <div className="mt-1 flex justify-between text-[10px] text-fg-subtle">
-            <span>{formatNumber(BASE_KM_PER_YEAR)} included</span>
-            <span>+{formatNumber(KM_STEP)} km steps</span>
-          </div>
-          {quote.kmSliderClicks > 0 ? (
-            <p className="mt-1 text-[10px] leading-snug text-fg-subtle">
-              Extra {formatNumber(quote.kmSliderClicks * KM_STEP)} km/yr lowers residual by{" "}
-              {(quote.kmSliderClicks * rvDeductionPerClick(termMonths) * 100).toFixed(2)} pp
-              (base {(quote.programResidualRate * 100).toFixed(0)}% →{" "}
-              {(quote.scheduledResidualRate * 100).toFixed(1)}%)
-            </p>
-          ) : (
-            <p className="mt-1 text-[10px] leading-snug text-fg-subtle">
-              {formatNumber(BASE_KM_PER_YEAR)} km/yr included. Each extra {formatNumber(KM_STEP)}{" "}
-              km/yr lowers residual.
-            </p>
-          )}
-        </div>
-        </div>
-      </div>
-
-      <dl className="mb-4 grid grid-cols-1 gap-y-2 border-b border-border/70 pb-3 text-[12px] sm:grid-cols-3 sm:gap-x-3 sm:gap-y-1.5">
-        <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-stretch sm:justify-start sm:gap-0.5">
-          <dt className="shrink-0 text-fg-muted">Price</dt>
-          <dd className="min-w-0 text-right tabular-nums text-fg sm:text-left">
-            {formatCad(quote.priceCents)}
-          </dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-stretch sm:justify-start sm:gap-0.5">
-          <dt className="shrink-0 text-fg-muted">Financed amount</dt>
-          <dd className="min-w-0 text-right tabular-nums text-fg sm:text-left">
-            {formatCad(quote.capCostCents)}
-          </dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-stretch sm:justify-start sm:gap-0.5">
-          <dt className="shrink-0 text-fg-muted">Finance / mo</dt>
-          <dd className="min-w-0 text-right tabular-nums text-fg sm:text-left">
-            {formatCadExact(quote.financeChargeCents)}
-          </dd>
-        </div>
-      </dl>
-      <p className="mb-4 text-[12px] tabular-nums text-fg-muted">
-        Excess Kilometre Penalty:{" "}
-        <span className="font-medium text-fg">
-          {new Intl.NumberFormat("en-CA", {
-            style: "currency",
-            currency: "CAD",
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }).format(quote.excessKmPenaltyPerKm)}
-        </span>{" "}
-        per extra km
+  const monthlyBlock = (
+    <div>
+      <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Est. monthly</p>
+      <p
+        key={quote.monthlyPaymentCents}
+        className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 lg:text-4xl short:text-2xl"
+      >
+        {formatCadExact(quote.monthlyPaymentCents)}
+        <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
       </p>
-
-      {step === "quote" && (
+      {taxQuote ? (
         <>
-          <div className="mb-3">
-            <p className="mb-2 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Vehicle</p>
-            <div className="grid grid-cols-1 gap-y-1 text-[11px] xs:grid-cols-2 sm:grid-cols-3 sm:gap-x-3 sm:gap-y-1.5 sm:text-[12px]">
-              {specRows.map(([k, v]) => (
-                <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
-                  <span className="shrink-0 text-fg-muted">{k}</span>
-                  <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
-                </div>
-              ))}
-              <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-                <span className="text-fg-muted">Mileage</span>
-                <span className="tabular-nums font-medium text-fg">
-                  {formatNumber(vehicle.mileage)} km
-                </span>
+          <p className="text-[11px] text-fg-subtle">Before tax · {PLUS_APPLICABLE_TAX}</p>
+          <p className="mt-0.5 text-[13px] font-medium tabular-nums text-fg">
+            {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
+          </p>
+        </>
+      ) : (
+        <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+      )}
+    </div>
+  );
+
+  const termBlock = (
+    <div>
+      <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Term</p>
+      <div className="flex flex-wrap gap-1.5">
+        {TERM_OPTIONS.map((t) => (
+          <Chip key={t} active={termMonths === t} onClick={() => setTermMonths(t)} label={`${t} mo`} />
+        ))}
+      </div>
+    </div>
+  );
+
+  const downBlock = (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Cash down</p>
+        <p className="text-[13px] font-medium tabular-nums text-fg">{(downRate * 100).toFixed(0)}%</p>
+      </div>
+      <input
+        type="range"
+        min={Math.round(minDown * 100)}
+        max={Math.round(MAX_DOWN_RATE * 100)}
+        step={1}
+        value={Math.round(downRate * 100)}
+        onChange={(e) => setDownRate(Number(e.target.value) / 100)}
+        className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
+        aria-label="Down payment percent"
+      />
+      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden">
+        <span>Min {(minDown * 100).toFixed(0)}%</span>
+        <span>Max {(MAX_DOWN_RATE * 100).toFixed(0)}%</span>
+      </div>
+      {minDown >= 0.3 ? (
+        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">$1M+ vehicles require at least 30% down</p>
+      ) : minDown >= 0.2 ? (
+        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">$300k+ vehicles require at least 20% down</p>
+      ) : null}
+    </div>
+  );
+
+  const kmBlock = (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Annual kilometres</p>
+        <p className="text-[13px] font-medium tabular-nums text-fg">{formatNumber(kmPerYear)} km/yr</p>
+      </div>
+      <div className="flex items-center gap-2">
+        {!sheet ? (
+          <button
+            type="button"
+            aria-label="Decrease annual kilometres"
+            disabled={kmPerYear <= BASE_KM_PER_YEAR}
+            onClick={() => setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP))}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg disabled:opacity-30"
+          >
+            −
+          </button>
+        ) : null}
+        <input
+          type="range"
+          min={BASE_KM_PER_YEAR}
+          max={Math.max(40_000, kmPerYear)}
+          step={KM_STEP}
+          value={kmPerYear}
+          onChange={(e) => setKmPerYear(Number(e.target.value))}
+          className="box-border h-1.5 min-w-0 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
+          aria-label="Annual kilometre allowance"
+        />
+        {!sheet ? (
+          <button
+            type="button"
+            aria-label="Increase annual kilometres"
+            onClick={() => setKmPerYear((k) => k + KM_STEP)}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg"
+          >
+            +
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden">
+        <span>{formatNumber(BASE_KM_PER_YEAR)} included</span>
+        <span>+{formatNumber(KM_STEP)} km steps</span>
+      </div>
+    </div>
+  );
+
+  const provinceBlock = (
+    <div className="max-w-xs short:max-w-none">
+      <ProvinceSelect
+        value={province}
+        onChange={setProvince}
+        placeholder="Select your province to see tax"
+      />
+    </div>
+  );
+
+  const summaryBlock = (
+    <dl className="grid grid-cols-3 gap-2 rounded-[var(--radius-lg)] bg-surface-2/70 px-2.5 py-2 text-center">
+      <div>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Down payment</dt>
+        <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">{formatCad(quote.downPaymentCents)}</dd>
+      </div>
+      <div>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Residual</dt>
+        <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">{formatCad(quote.residualCents)}</dd>
+      </div>
+      <div>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Total with tax</dt>
+        <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">
+          {taxQuote ? `${formatCadExact(taxQuote.monthlyAllInCents)}/mo` : "—"}
+        </dd>
+      </div>
+    </dl>
+  );
+
+  const detailsBlock = (
+    <div className="border-t border-border/70 pt-2" data-vehicle-details="">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between py-1.5 text-left text-[12px] font-medium text-fg"
+        aria-expanded={detailsOpen}
+        onClick={() => setDetailsOpen((o) => !o)}
+      >
+        Vehicle details
+        <span className="text-fg-subtle">{detailsOpen ? "Hide" : "Show"}</span>
+      </button>
+      {detailsOpen ? (
+        <div className="space-y-3 pb-2">
+          <div className="grid grid-cols-1 gap-y-1 text-[11px] sm:grid-cols-2 sm:gap-x-3 sm:text-[12px]">
+            {specRows.map(([k, v]) => (
+              <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
+                <span className="shrink-0 text-fg-muted">{k}</span>
+                <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
               </div>
-              <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-                <span className="text-fg-muted">Dealer</span>
-                <span className="truncate text-right font-medium text-fg">{vehicle.dealer_name}</span>
-              </div>
+            ))}
+            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
+              <span className="text-fg-muted">Mileage</span>
+              <span className="tabular-nums font-medium text-fg">{formatNumber(vehicle.mileage)} km</span>
+            </div>
+            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
+              <span className="text-fg-muted">Dealer</span>
+              <span className="truncate text-right font-medium text-fg">{vehicle.dealer_name}</span>
+            </div>
+            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
+              <span className="text-fg-muted">Financed amount</span>
+              <span className="tabular-nums font-medium text-fg">{formatCad(quote.capCostCents)}</span>
+            </div>
+            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
+              <span className="text-fg-muted">Finance / mo</span>
+              <span className="tabular-nums font-medium text-fg">{formatCadExact(quote.financeChargeCents)}</span>
+            </div>
+            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
+              <span className="text-fg-muted">APR</span>
+              <span className="tabular-nums font-medium text-fg">{aprPct}%</span>
             </div>
           </div>
-
+          <p className="text-[12px] tabular-nums text-fg-muted">
+            Excess Kilometre Penalty:{" "}
+            <span className="font-medium text-fg">
+              {new Intl.NumberFormat("en-CA", {
+                style: "currency",
+                currency: "CAD",
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }).format(quote.excessKmPenaltyPerKm)}
+            </span>{" "}
+            per extra km
+          </p>
+          {quote.kmSliderClicks > 0 ? (
+            <p className="text-[10px] leading-snug text-fg-subtle">
+              Extra {formatNumber(quote.kmSliderClicks * KM_STEP)} km/yr lowers residual by{" "}
+              {(quote.kmSliderClicks * rvDeductionPerClick(termMonths) * 100).toFixed(2)} pp
+            </p>
+          ) : null}
           {galleryAllowed ? (
             <ListingGallery
               photos={gallery}
@@ -716,116 +689,192 @@ export function VehicleQuotePanel({
               onPhotosChange={setGallery}
             />
           ) : null}
-        </>
-      )}
+        </div>
+      ) : null}
+    </div>
+  );
 
-      {step === "done" && leadId != null ? (
-        <div className="mt-auto flex items-start gap-2 rounded-[var(--radius-lg)] bg-surface p-3 text-sm">
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
-          <div>
-            <p className="font-medium">Application #{leadId}</p>
-            <p className="mt-0.5 text-xs text-fg-muted">We will follow up by email shortly.</p>
+  const applyForm = (
+    <form onSubmit={onApply} className="space-y-2.5">
+      <p className="text-[11px] text-fg-muted">
+        Quote locked at{" "}
+        <span className="font-medium text-fg">{formatCadExact(quote.monthlyPaymentCents)}/mo</span>
+        <span className="text-fg-subtle"> · {PLUS_APPLICABLE_TAX}</span>
+        {taxQuote ? (
+          <span className="text-fg-subtle"> · {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax</span>
+        ) : null}
+        {" · "}
+        {termMonths} mo · {(downRate * 100).toFixed(0)}% down · {formatNumber(kmPerYear)} km/yr
+      </p>
+      <p className="text-[11px] text-fg-muted">Legal name as it appears on your ID.</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="First name" value={firstName} onChange={setFirstName} required />
+        <Field label="Last name" value={lastName} onChange={setLastName} required />
+        <Field label="Email" value={email} onChange={setEmail} type="email" required />
+        <Field label="Phone" value={phone} onChange={setPhone} type="tel" />
+        <Field label="Annual income" value={annualIncome} onChange={setAnnualIncome} placeholder="$" />
+        <Field label="Address" value={address} onChange={setAddress} className="sm:col-span-2" />
+        <Field label="City" value={city} onChange={setCity} />
+        <ProvinceSelect value={province} onChange={setProvince} placeholder="Select your province" required />
+        <Field label="Postal" value={postalCode} onChange={setPostalCode} />
+        <Field label="Employer" value={employer} onChange={setEmployer} />
+        <Field label="Occupation" value={occupation} onChange={setOccupation} className="sm:col-span-2" />
+      </div>
+      <label className="flex items-start gap-2 text-[11px] text-fg-muted">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          className="mt-0.5 size-3.5 rounded border-border"
+          required
+        />
+        I consent to a credit check for this lease application.
+      </label>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setStep("quote")}
+          className="h-10 flex-1 rounded-full border border-border text-sm text-fg-muted transition-colors hover:bg-surface"
+        >
+          Back
+        </button>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex h-10 flex-[2] items-center justify-center gap-2 rounded-full bg-accent text-sm font-medium text-accent-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
+        >
+          {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+          Submit application
+        </button>
+      </div>
+    </form>
+  );
+
+  const doneBlock =
+    step === "done" && leadId != null ? (
+      <div className="flex items-start gap-2 rounded-[var(--radius-lg)] bg-surface p-3 text-sm">
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
+        <div>
+          <p className="font-medium">Application #{leadId}</p>
+          <p className="mt-0.5 text-xs text-fg-muted">We will follow up by email shortly.</p>
+        </div>
+      </div>
+    ) : null;
+
+  const applyButton = (
+    <button
+      type="button"
+      onClick={() => setStep("apply")}
+      className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]"
+    >
+      Apply now
+    </button>
+  );
+
+  return (
+    <div
+      id={`quote-panel-${vehicle.id}`}
+      className={cn(
+        "flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden",
+        sheet ? "bg-surface" : "p-3 sm:p-5 lg:p-6",
+      )}
+    >
+      {sheet ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden short:flex-row">
+          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-3 py-2 short:w-[38%] short:flex-col short:items-stretch short:overflow-hidden short:border-r short:border-b-0 short:px-3 short:py-2">
+            <div
+              data-quote-strip-thumb=""
+              className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[92px] short:w-full short:rounded-[var(--radius-lg)]"
+            >
+              {vehicle.thumbnail_url ? (
+                <img src={vehicle.thumbnail_url} alt="" className="h-full w-full object-cover object-center" />
+              ) : null}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-medium tracking-wide text-fg">{title}</p>
+              <p className="text-[13px] font-medium tabular-nums text-price">{formatCad(vehicle.price_cents)}</p>
+              <div className="mt-1.5 hidden short:block">{monthlyBlock}</div>
+              <div className="mt-1.5 hidden short:block">{summaryBlock}</div>
+            </div>
+          </div>
+
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              detailsOpen || step !== "quote" ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+            )}
+          >
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-2 pb-2 short:gap-2 short:px-4 short:pt-2">
+              {step === "quote" ? (
+                <>
+                  <div className="short:hidden">{monthlyBlock}</div>
+                  {termBlock}
+                  {downBlock}
+                  {kmBlock}
+                  {provinceBlock}
+                  <div className="short:hidden">{summaryBlock}</div>
+                  {detailsBlock}
+                </>
+              ) : step === "apply" ? (
+                applyForm
+              ) : (
+                doneBlock
+              )}
+            </div>
           </div>
         </div>
-      ) : step === "quote" ? (
-        <div className="mt-auto space-y-2 pt-1">
+      ) : (
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-3",
+            detailsOpen || step !== "quote" ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+          )}
+        >
+          {step === "quote" ? (
+            <>
+              {monthlyBlock}
+              {termBlock}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                {downBlock}
+                {kmBlock}
+              </div>
+              {provinceBlock}
+              {summaryBlock}
+              {detailsBlock}
+            </>
+          ) : step === "apply" ? (
+            applyForm
+          ) : (
+            doneBlock
+          )}
+        </div>
+      )}
+
+      {step === "quote" ? (
+        <div
+          className={cn(
+            "shrink-0 border-t border-border/70 bg-surface px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] short:pt-1.5 short:pb-1.5",
+            !sheet && "mt-3 border-t-0 px-0 pb-0",
+          )}
+        >
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-border px-5 text-sm font-medium text-fg-muted transition-[background-color,color,transform] duration-[var(--motion-quick)] hover:bg-surface hover:text-fg active:scale-[0.98]"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep("apply")}
-              className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]"
-            >
-              Apply now
-            </button>
+            {sheet ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                aria-label="Close quote"
+              >
+                <X className="size-4" />
+              </button>
+            ) : null}
+            {applyButton}
           </div>
-          <p className="text-center text-[10px] text-fg-subtle">
+          <p className="mt-1.5 text-center text-[10px] text-fg-subtle short:hidden">
             Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
           </p>
         </div>
-      ) : (
-        <form onSubmit={onApply} className="mt-auto space-y-2.5">
-          <p className="text-[11px] text-fg-muted">
-            Quote locked at{" "}
-            <span className="font-medium text-fg">
-              {formatCadExact(quote.monthlyPaymentCents)}/mo
-            </span>
-            <span className="text-fg-subtle"> · {PLUS_APPLICABLE_TAX}</span>
-            {taxQuote ? (
-              <span className="text-fg-subtle">
-                {" "}
-                · {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
-              </span>
-            ) : null}
-            {" · "}
-            {termMonths} mo · {(downRate * 100).toFixed(0)}% down · {formatNumber(kmPerYear)} km/yr
-          </p>
-          <p className="text-[11px] text-fg-muted">
-            Legal name as it appears on your ID.
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="First name" value={firstName} onChange={setFirstName} required />
-            <Field label="Last name" value={lastName} onChange={setLastName} required />
-            <Field label="Email" value={email} onChange={setEmail} type="email" required />
-            <Field label="Phone" value={phone} onChange={setPhone} type="tel" />
-            <Field
-              label="Annual income"
-              value={annualIncome}
-              onChange={setAnnualIncome}
-              placeholder="$"
-            />
-            <Field label="Address" value={address} onChange={setAddress} className="sm:col-span-2" />
-            <Field label="City" value={city} onChange={setCity} />
-            <ProvinceSelect
-              value={province}
-              onChange={setProvince}
-              placeholder="Select your province"
-              required
-            />
-            <Field label="Postal" value={postalCode} onChange={setPostalCode} />
-            <Field label="Employer" value={employer} onChange={setEmployer} />
-            <Field
-              label="Occupation"
-              value={occupation}
-              onChange={setOccupation}
-              className="sm:col-span-2"
-            />
-          </div>
-          <label className="flex items-start gap-2 text-[11px] text-fg-muted">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 size-3.5 rounded border-border"
-              required
-            />
-            I consent to a credit check for this lease application.
-          </label>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setStep("quote")}
-              className="h-10 flex-1 rounded-full border border-border text-sm text-fg-muted transition-colors hover:bg-surface"
-            >
-              Back
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex h-10 flex-[2] items-center justify-center gap-2 rounded-full bg-accent text-sm font-medium text-accent-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Submit application
-            </button>
-          </div>
-        </form>
-      )}
+      ) : null}
 
       {lightboxIndex != null && gallery[lightboxIndex] && (
         <GalleryLightbox
