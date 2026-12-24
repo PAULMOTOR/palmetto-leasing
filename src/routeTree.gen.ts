@@ -13,16 +13,26 @@ import { Route as ShopperRouteImport } from './routes/_shopper'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CrmRouteImport } from './routes/crm'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FrRouteImport } from './routes/fr'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as WhyLeaseRouteImport } from './routes/why-lease'
 import { Route as ShopperIndexRouteImport } from './routes/_shopper.index'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
 import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
+import { Route as FrShopperRouteImport } from './routes/fr._shopper'
+import { Route as FrConditionsRouteImport } from './routes/fr.conditions'
+import { Route as FrConfidentialiteRouteImport } from './routes/fr.confidentialite'
+import { Route as FrContactRouteImport } from './routes/fr.contact'
+import { Route as FrFaqRouteImport } from './routes/fr.faq'
+import { Route as FrPourquoiLeCreditBailRouteImport } from './routes/fr.pourquoi-le-credit-bail'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
+import { Route as LpHeritageRouteImport } from './routes/lp.heritage'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
 import { Route as PortalDealerRouteImport } from './routes/portal/dealer'
 import { Route as ShopperVehicleSlugRouteImport } from './routes/_shopper.vehicle.$slug'
@@ -44,7 +54,11 @@ import { Route as DeskSlugIndexRouteImport } from './routes/desk/$slug/index'
 import { Route as DeskSlugDealsRouteImport } from './routes/desk/$slug/deals'
 import { Route as DeskSlugNewRouteImport } from './routes/desk/$slug/new'
 import { Route as DeskSlugPeopleRouteImport } from './routes/desk/$slug/people'
+import { Route as FrShopperIndexRouteImport } from './routes/fr._shopper.index'
+import { Route as FrLpHeritageRouteImport } from './routes/fr.lp.heritage'
+import { Route as FrVehiculeSlugRouteImport } from './routes/fr.vehicule.$slug'
 import { Route as DeskSlugDealsIdRouteImport } from './routes/desk/$slug/deals_.$id'
+import { Route as FrShopperVehicleSlugRouteImport } from './routes/fr._shopper.vehicle.$slug'
 
 const ShopperRoute = ShopperRouteImport.update({
   id: '/_shopper',
@@ -63,6 +77,16 @@ const ContactRoute = ContactRouteImport.update({
 const CrmRoute = CrmRouteImport.update({
   id: '/crm',
   path: '/crm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FrRoute = FrRouteImport.update({
+  id: '/fr',
+  path: '/fr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -95,6 +119,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WhyLeaseRoute = WhyLeaseRouteImport.update({
+  id: '/why-lease',
+  path: '/why-lease',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopperIndexRoute = ShopperIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -110,9 +139,43 @@ const DeskSlugRoute = DeskSlugRouteImport.update({
   path: '/desk/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FrShopperRoute = FrShopperRouteImport.update({
+  id: '/_shopper',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrConditionsRoute = FrConditionsRouteImport.update({
+  id: '/conditions',
+  path: '/conditions',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrConfidentialiteRoute = FrConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrContactRoute = FrContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrFaqRoute = FrFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrPourquoiLeCreditBailRoute = FrPourquoiLeCreditBailRouteImport.update({
+  id: '/pourquoi-le-credit-bail',
+  path: '/pourquoi-le-credit-bail',
+  getParentRoute: () => FrRoute,
+} as any)
 const LeaseSlugRoute = LeaseSlugRouteImport.update({
   id: '/lease/$slug',
   path: '/lease/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LpHeritageRoute = LpHeritageRouteImport.update({
+  id: '/lp/heritage',
+  path: '/lp/heritage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalClientRoute = PortalClientRouteImport.update({
@@ -220,10 +283,30 @@ const DeskSlugPeopleRoute = DeskSlugPeopleRouteImport.update({
   path: '/people',
   getParentRoute: () => DeskSlugRoute,
 } as any)
+const FrShopperIndexRoute = FrShopperIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FrShopperRoute,
+} as any)
+const FrLpHeritageRoute = FrLpHeritageRouteImport.update({
+  id: '/lp/heritage',
+  path: '/lp/heritage',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrVehiculeSlugRoute = FrVehiculeSlugRouteImport.update({
+  id: '/vehicule/$slug',
+  path: '/vehicule/$slug',
+  getParentRoute: () => FrRoute,
+} as any)
 const DeskSlugDealsIdRoute = DeskSlugDealsIdRouteImport.update({
   id: '/deals_/$id',
   path: '/deals/$id',
   getParentRoute: () => DeskSlugRoute,
+} as any)
+const FrShopperVehicleSlugRoute = FrShopperVehicleSlugRouteImport.update({
+  id: '/vehicle/$slug',
+  path: '/vehicle/$slug',
+  getParentRoute: () => FrShopperRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -231,15 +314,24 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/faq': typeof FaqRoute
+  '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
+  '/fr/conditions': typeof FrConditionsRoute
+  '/fr/confidentialite': typeof FrConfidentialiteRoute
+  '/fr/contact': typeof FrContactRoute
+  '/fr/faq': typeof FrFaqRoute
+  '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
+  '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
   '/vehicle/$slug': typeof ShopperVehicleSlugRoute
@@ -260,21 +352,34 @@ export interface FileRoutesByFullPath {
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
   '/desk/$slug/new': typeof DeskSlugNewRoute
   '/desk/$slug/people': typeof DeskSlugPeopleRoute
+  '/fr/lp/heritage': typeof FrLpHeritageRoute
+  '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
   '/desk/$slug/': typeof DeskSlugIndexRoute
+  '/fr/': typeof FrShopperIndexRoute
   '/desk/$slug/deals/$id': typeof DeskSlugDealsIdRoute
+  '/fr/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/faq': typeof FaqRoute
+  '/fr': typeof FrShopperIndexRoute
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
+  '/fr/conditions': typeof FrConditionsRoute
+  '/fr/confidentialite': typeof FrConfidentialiteRoute
+  '/fr/contact': typeof FrContactRoute
+  '/fr/faq': typeof FrFaqRoute
+  '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
+  '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
   '/': typeof ShopperIndexRoute
@@ -296,8 +401,11 @@ export interface FileRoutesByTo {
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
   '/desk/$slug/new': typeof DeskSlugNewRoute
   '/desk/$slug/people': typeof DeskSlugPeopleRoute
+  '/fr/lp/heritage': typeof FrLpHeritageRoute
+  '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
   '/desk/$slug': typeof DeskSlugIndexRoute
   '/desk/$slug/deals/$id': typeof DeskSlugDealsIdRoute
+  '/fr/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -305,15 +413,25 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/faq': typeof FaqRoute
+  '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
+  '/fr/_shopper': typeof FrShopperRouteWithChildren
+  '/fr/conditions': typeof FrConditionsRoute
+  '/fr/confidentialite': typeof FrConfidentialiteRoute
+  '/fr/contact': typeof FrContactRoute
+  '/fr/faq': typeof FrFaqRoute
+  '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
+  '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
   '/_shopper/': typeof ShopperIndexRoute
@@ -335,8 +453,12 @@ export interface FileRoutesById {
   '/desk/$slug/deals': typeof DeskSlugDealsRoute
   '/desk/$slug/new': typeof DeskSlugNewRoute
   '/desk/$slug/people': typeof DeskSlugPeopleRoute
+  '/fr/lp/heritage': typeof FrLpHeritageRoute
+  '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
   '/desk/$slug/': typeof DeskSlugIndexRoute
+  '/fr/_shopper/': typeof FrShopperIndexRoute
   '/desk/$slug/deals_/$id': typeof DeskSlugDealsIdRoute
+  '/fr/_shopper/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -345,15 +467,24 @@ export interface FileRouteTypes {
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/faq'
+    | '/fr'
     | '/how-it-works'
     | '/inventory'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-lease'
     | '/api/track'
     | '/desk/$slug'
+    | '/fr/conditions'
+    | '/fr/confidentialite'
+    | '/fr/contact'
+    | '/fr/faq'
+    | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
+    | '/lp/heritage'
     | '/portal/client'
     | '/portal/dealer'
     | '/vehicle/$slug'
@@ -374,21 +505,34 @@ export interface FileRouteTypes {
     | '/desk/$slug/deals'
     | '/desk/$slug/new'
     | '/desk/$slug/people'
+    | '/fr/lp/heritage'
+    | '/fr/vehicule/$slug'
     | '/desk/$slug/'
+    | '/fr/'
     | '/desk/$slug/deals/$id'
+    | '/fr/vehicle/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/faq'
+    | '/fr'
     | '/how-it-works'
     | '/inventory'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-lease'
     | '/api/track'
+    | '/fr/conditions'
+    | '/fr/confidentialite'
+    | '/fr/contact'
+    | '/fr/faq'
+    | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
+    | '/lp/heritage'
     | '/portal/client'
     | '/portal/dealer'
     | '/'
@@ -410,23 +554,36 @@ export interface FileRouteTypes {
     | '/desk/$slug/deals'
     | '/desk/$slug/new'
     | '/desk/$slug/people'
+    | '/fr/lp/heritage'
+    | '/fr/vehicule/$slug'
     | '/desk/$slug'
     | '/desk/$slug/deals/$id'
+    | '/fr/vehicle/$slug'
   id:
     | '__root__'
     | '/_shopper'
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/faq'
+    | '/fr'
     | '/how-it-works'
     | '/inventory'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-lease'
     | '/api/track'
     | '/desk/$slug'
+    | '/fr/_shopper'
+    | '/fr/conditions'
+    | '/fr/confidentialite'
+    | '/fr/contact'
+    | '/fr/faq'
+    | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
+    | '/lp/heritage'
     | '/portal/client'
     | '/portal/dealer'
     | '/_shopper/'
@@ -448,8 +605,12 @@ export interface FileRouteTypes {
     | '/desk/$slug/deals'
     | '/desk/$slug/new'
     | '/desk/$slug/people'
+    | '/fr/lp/heritage'
+    | '/fr/vehicule/$slug'
     | '/desk/$slug/'
+    | '/fr/_shopper/'
     | '/desk/$slug/deals_/$id'
+    | '/fr/_shopper/vehicle/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -457,15 +618,19 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ContactRoute: typeof ContactRoute
   CrmRoute: typeof CrmRoute
+  FaqRoute: typeof FaqRoute
+  FrRoute: typeof FrRouteWithChildren
   HowItWorksRoute: typeof HowItWorksRoute
   InventoryRoute: typeof InventoryRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  WhyLeaseRoute: typeof WhyLeaseRoute
   ApiTrackRoute: typeof ApiTrackRoute
   DeskSlugRoute: typeof DeskSlugRouteWithChildren
   LeaseSlugRoute: typeof LeaseSlugRoute
+  LpHeritageRoute: typeof LpHeritageRoute
   PortalClientRoute: typeof PortalClientRoute
   PortalDealerRoute: typeof PortalDealerRoute
   ApiAdminCrawlRoute: typeof ApiAdminCrawlRoute
@@ -514,6 +679,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fr': {
+      id: '/fr'
+      path: '/fr'
+      fullPath: '/fr'
+      preLoaderRoute: typeof FrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/how-it-works': {
       id: '/how-it-works'
       path: '/how-it-works'
@@ -556,6 +735,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/why-lease': {
+      id: '/why-lease'
+      path: '/why-lease'
+      fullPath: '/why-lease'
+      preLoaderRoute: typeof WhyLeaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_shopper/': {
       id: '/_shopper/'
       path: '/'
@@ -577,11 +763,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/fr/_shopper': {
+      id: '/fr/_shopper'
+      path: ''
+      fullPath: '/fr'
+      preLoaderRoute: typeof FrShopperRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/conditions': {
+      id: '/fr/conditions'
+      path: '/conditions'
+      fullPath: '/fr/conditions'
+      preLoaderRoute: typeof FrConditionsRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/confidentialite': {
+      id: '/fr/confidentialite'
+      path: '/confidentialite'
+      fullPath: '/fr/confidentialite'
+      preLoaderRoute: typeof FrConfidentialiteRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/contact': {
+      id: '/fr/contact'
+      path: '/contact'
+      fullPath: '/fr/contact'
+      preLoaderRoute: typeof FrContactRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/faq': {
+      id: '/fr/faq'
+      path: '/faq'
+      fullPath: '/fr/faq'
+      preLoaderRoute: typeof FrFaqRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/pourquoi-le-credit-bail': {
+      id: '/fr/pourquoi-le-credit-bail'
+      path: '/pourquoi-le-credit-bail'
+      fullPath: '/fr/pourquoi-le-credit-bail'
+      preLoaderRoute: typeof FrPourquoiLeCreditBailRouteImport
+      parentRoute: typeof FrRoute
+    }
     '/lease/$slug': {
       id: '/lease/$slug'
       path: '/lease/$slug'
       fullPath: '/lease/$slug'
       preLoaderRoute: typeof LeaseSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lp/heritage': {
+      id: '/lp/heritage'
+      path: '/lp/heritage'
+      fullPath: '/lp/heritage'
+      preLoaderRoute: typeof LpHeritageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/client': {
@@ -731,12 +966,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskSlugPeopleRouteImport
       parentRoute: typeof DeskSlugRoute
     }
+    '/fr/_shopper/': {
+      id: '/fr/_shopper/'
+      path: '/'
+      fullPath: '/fr/'
+      preLoaderRoute: typeof FrShopperIndexRouteImport
+      parentRoute: typeof FrShopperRoute
+    }
+    '/fr/lp/heritage': {
+      id: '/fr/lp/heritage'
+      path: '/lp/heritage'
+      fullPath: '/fr/lp/heritage'
+      preLoaderRoute: typeof FrLpHeritageRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/vehicule/$slug': {
+      id: '/fr/vehicule/$slug'
+      path: '/vehicule/$slug'
+      fullPath: '/fr/vehicule/$slug'
+      preLoaderRoute: typeof FrVehiculeSlugRouteImport
+      parentRoute: typeof FrRoute
+    }
     '/desk/$slug/deals_/$id': {
       id: '/desk/$slug/deals_/$id'
       path: '/deals/$id'
       fullPath: '/desk/$slug/deals/$id'
       preLoaderRoute: typeof DeskSlugDealsIdRouteImport
       parentRoute: typeof DeskSlugRoute
+    }
+    '/fr/_shopper/vehicle/$slug': {
+      id: '/fr/_shopper/vehicle/$slug'
+      path: '/vehicle/$slug'
+      fullPath: '/fr/vehicle/$slug'
+      preLoaderRoute: typeof FrShopperVehicleSlugRouteImport
+      parentRoute: typeof FrShopperRoute
     }
   }
 }
@@ -753,6 +1016,44 @@ const ShopperRouteChildren: ShopperRouteChildren = {
 
 const ShopperRouteWithChildren =
   ShopperRoute._addFileChildren(ShopperRouteChildren)
+
+interface FrShopperRouteChildren {
+  FrShopperIndexRoute: typeof FrShopperIndexRoute
+  FrShopperVehicleSlugRoute: typeof FrShopperVehicleSlugRoute
+}
+
+const FrShopperRouteChildren: FrShopperRouteChildren = {
+  FrShopperIndexRoute: FrShopperIndexRoute,
+  FrShopperVehicleSlugRoute: FrShopperVehicleSlugRoute,
+}
+
+const FrShopperRouteWithChildren = FrShopperRoute._addFileChildren(
+  FrShopperRouteChildren,
+)
+
+interface FrRouteChildren {
+  FrShopperRoute: typeof FrShopperRouteWithChildren
+  FrConditionsRoute: typeof FrConditionsRoute
+  FrConfidentialiteRoute: typeof FrConfidentialiteRoute
+  FrContactRoute: typeof FrContactRoute
+  FrFaqRoute: typeof FrFaqRoute
+  FrPourquoiLeCreditBailRoute: typeof FrPourquoiLeCreditBailRoute
+  FrLpHeritageRoute: typeof FrLpHeritageRoute
+  FrVehiculeSlugRoute: typeof FrVehiculeSlugRoute
+}
+
+const FrRouteChildren: FrRouteChildren = {
+  FrShopperRoute: FrShopperRouteWithChildren,
+  FrConditionsRoute: FrConditionsRoute,
+  FrConfidentialiteRoute: FrConfidentialiteRoute,
+  FrContactRoute: FrContactRoute,
+  FrFaqRoute: FrFaqRoute,
+  FrPourquoiLeCreditBailRoute: FrPourquoiLeCreditBailRoute,
+  FrLpHeritageRoute: FrLpHeritageRoute,
+  FrVehiculeSlugRoute: FrVehiculeSlugRoute,
+}
+
+const FrRouteWithChildren = FrRoute._addFileChildren(FrRouteChildren)
 
 interface DeskSlugRouteChildren {
   DeskSlugDealsRoute: typeof DeskSlugDealsRoute
@@ -779,15 +1080,19 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ContactRoute: ContactRoute,
   CrmRoute: CrmRoute,
+  FaqRoute: FaqRoute,
+  FrRoute: FrRouteWithChildren,
   HowItWorksRoute: HowItWorksRoute,
   InventoryRoute: InventoryRoute,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  WhyLeaseRoute: WhyLeaseRoute,
   ApiTrackRoute: ApiTrackRoute,
   DeskSlugRoute: DeskSlugRouteWithChildren,
   LeaseSlugRoute: LeaseSlugRoute,
+  LpHeritageRoute: LpHeritageRoute,
   PortalClientRoute: PortalClientRoute,
   PortalDealerRoute: PortalDealerRoute,
   ApiAdminCrawlRoute: ApiAdminCrawlRoute,

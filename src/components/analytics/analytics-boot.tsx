@@ -5,6 +5,8 @@ import { loadAnalyticsTags, updateAnalyticsConsent } from "@/lib/analytics/load-
 import { trackCallClick, trackWhatsappClick } from "@/lib/analytics/events";
 import { enqueueAdEvent, rememberAbandonField, startAdTrackingLifecycle } from "@/lib/analytics/beacon";
 import { sanitizeFieldName } from "@/lib/ads/session";
+import { rememberLandingVariant } from "@/lib/analytics/variant";
+import { slugFromVehiclePath } from "@/lib/leasing/vehicle-path";
 import { useConsent } from "@/lib/consent/context";
 
 export function AnalyticsBoot() {
@@ -13,11 +15,12 @@ export function AnalyticsBoot() {
 
   useEffect(() => {
     captureLandingAttribution();
+    rememberLandingVariant(window.location.pathname);
     return startAdTrackingLifecycle();
   }, []);
 
   useEffect(() => {
-    const vehicle = pathname.startsWith("/vehicle/") ? decodeURIComponent(pathname.slice(9)) : "";
+    const vehicle = slugFromVehiclePath(pathname) || "";
     enqueueAdEvent({
       name: vehicle ? "vehicle_view" : "page_view",
       path: pathname,

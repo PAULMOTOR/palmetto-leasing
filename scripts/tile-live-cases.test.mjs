@@ -307,25 +307,25 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   const page = readFileSync(new URL("../src/components/inventory/inventory-page.tsx", import.meta.url), "utf8");
   const footer = readFileSync(new URL("../src/components/layout/footer.tsx", import.meta.url), "utf8");
   const admin = readFileSync(new URL("../src/routes/admin.tsx", import.meta.url), "utf8");
-  assert.match(card, /\{inlineExpanded \? "Close" : "Lease"\}/);
+  assert.match(card, /inlineExpanded \? t\("closeLease"\) : t\("leaseCta"\)/);
   assert.doesNotMatch(card, /Learn More/);
   assert.doesNotMatch(card, /WhatsApp/);
   assert.match(page, /whatsappHref/);
   assert.match(footer, /WhatsApp/);
-  assert.match(page, /Available Vehicle/);
-  assert.match(page, /label="Per page"/);
-  assert.match(page, /Try Ferrari 812, Porsche GT3, G-Wagon/);
-  assert.match(page, /Find a car · Tap Lease · Apply in minutes/);
-  assert.match(page, /Not sure where to start\?/);
-  assert.match(page, /an advisor/);
+  assert.match(page, /availableVehicle/);
+  assert.match(page, /t\("perPage"\)/);
+  assert.match(page, /searchPlaceholder/);
+  assert.match(page, /welcomeHint/);
+  assert.match(page, /notSure/);
+  assert.match(page, /anAdvisor/);
   assert.doesNotMatch(page, /smsHref/);
   assert.doesNotMatch(page, /sms:/);
   const contact = readFileSync(new URL("../src/lib/leasing/contact.ts", import.meta.url), "utf8");
   assert.doesNotMatch(contact, /smsHref/);
   assert.doesNotMatch(contact, /sms:/);
-  assert.match(page, /Collector cars/);
-  assert.match(page, /Under \$5,000\/mo/);
-  assert.match(page, /Hide filters/);
+  assert.match(page, /collectorCars/);
+  assert.match(page, /under5000/);
+  assert.match(page, /hideFilters/);
   assert.match(page, /palmetto_shopper_filters_open/);
   assert.match(page, /inventory-mini-bar/);
   assert.match(page, /sm:sticky sm:top-\[5.25rem\]/);
@@ -343,7 +343,7 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.doesNotMatch(header, /5-minute approval/);
   assert.doesNotMatch(root, /5-minute approval/);
   assert.doesNotMatch(how, /5-minute approval/);
-  assert.match(page, /Fast credit review/);
+  assert.match(page, /heroKicker/);
 });
 
 test("three-quarter v2 is the live recipe and cards stay simple", () => {

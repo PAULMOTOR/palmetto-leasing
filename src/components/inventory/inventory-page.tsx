@@ -24,6 +24,7 @@ import {
 } from "@/lib/leasing/inventory-search";
 import type { InventoryChipFlags, InventoryFacets } from "@/lib/leasing/shopper-inventory";
 import { captureLandingAttribution, readAdSession } from "@/lib/analytics/attribution";
+import { useI18n } from "@/lib/i18n/context";
 /** Cards per page. The server returns only this page of the catalog. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
@@ -45,8 +46,17 @@ type QuickChip = {
   apply: () => void;
 };
 
-export function InventoryPage() {
+export function InventoryPage({
+  landing = "home",
+  gridPathname,
+}: {
+  landing?: "home" | "heritage";
+  gridPathname?: string;
+}) {
   const navigate = useNavigate();
+  const { t, locale, homePath: localeHome } = useI18n();
+  const homePath = gridPathname || localeHome;
+  const vehicleTo = locale === "fr" ? "/fr/vehicle/$slug" : "/vehicle/$slug";
   const search = useSearch({ strict: false }) as InventorySearch;
   const params = useParams({ strict: false }) as { slug?: string };
   const openSlug = params.slug || null;
@@ -104,7 +114,7 @@ export function InventoryPage() {
     const nextSearch = inventorySearchParams(next);
     if (openSlug && resetPage) {
       void navigate({
-        to: "/",
+        to: homePath,
         search: nextSearch as never,
         replace: true,
         resetScroll: false,
@@ -246,7 +256,7 @@ export function InventoryPage() {
     }
     if (!openSlug) return;
     void navigate({
-      to: "/",
+      to: homePath,
       search: inventorySearchParams({
         dealer: dealer || undefined,
         make: make || undefined,
@@ -283,7 +293,7 @@ export function InventoryPage() {
       if (slugInCatalog && (dealer || year || make || model || monthly || q || tier)) {
         revealSlug.current = openSlug;
         void navigate({
-          to: "/vehicle/$slug",
+          to: vehicleTo,
           params: { slug: openSlug },
           search: {} as never,
           replace: true,
@@ -296,7 +306,7 @@ export function InventoryPage() {
     if (pageNeeded !== currentPage) {
       revealSlug.current = openSlug;
       void navigate({
-        to: "/vehicle/$slug",
+        to: vehicleTo,
         params: { slug: openSlug },
         search: inventorySearchParams({ ...currentSearch, page: pageNeeded > 1 ? pageNeeded : undefined }) as never,
         replace: true,
@@ -328,7 +338,7 @@ export function InventoryPage() {
     const tile = document.querySelector(`[data-vehicle-slug="${CSS.escape(vehicle.slug)}"] img`);
     originRectRef.current = tile instanceof HTMLElement ? tile.getBoundingClientRect() : null;
     void navigate({
-      to: "/vehicle/$slug",
+      to: vehicleTo,
       params: { slug: vehicle.slug },
       search: currentSearch as never,
       resetScroll: false,
@@ -337,7 +347,7 @@ export function InventoryPage() {
 
   const closeVehicle = () => {
     void navigate({
-      to: "/",
+      to: homePath,
       search: currentSearch as never,
       replace: true,
       resetScroll: false,
@@ -348,7 +358,7 @@ export function InventoryPage() {
     const clamped = Math.min(Math.max(1, next), pageCount);
     if (clamped === currentPage) return;
     void navigate({
-      to: "/",
+      to: homePath,
       search: inventorySearchParams({
         ...currentSearch,
         page: clamped > 1 ? clamped : undefined,
@@ -409,7 +419,7 @@ export function InventoryPage() {
     if (chipFlags.collector) {
       next.push({
         id: "collector",
-        label: "Collector cars",
+        label: t("collectorCars"),
         active: tier === "A",
         apply: () => patchSearch({ tier: tier === "A" ? undefined : "A", make: undefined, model: undefined, q: undefined }),
       });
@@ -417,7 +427,7 @@ export function InventoryPage() {
     if (chipFlags.under5000) {
       next.push({
         id: "under-5000",
-        label: "Under $5,000/mo",
+        label: t("under5000"),
         active: monthly === "under-5000",
         apply: () => patchSearch({ monthly: monthly === "under-5000" ? undefined : "under-5000" }),
       });
@@ -440,7 +450,7 @@ export function InventoryPage() {
   const advisorWhatsApp = whatsappHref();
   const clearFilters = () => {
     setQueryDraft("");
-    void navigate({ to: "/", search: {} as never, replace: true, resetScroll: false });
+    void navigate({ to: homePath, search: {} as never, replace: true, resetScroll: false });
   };
 
   const setFiltersOpenAndRemember = (open: boolean) => {
@@ -466,36 +476,37 @@ export function InventoryPage() {
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
 
+      {landing === "home" ? (
       <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3 short:pt-2 short:pb-2">
         <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase short:hidden">
-          Secure application · Fast credit review · Canada-wide leasing
+          {t("heroKicker")}
         </p>
         <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl short:mt-0 short:text-xl">
-          Lease a luxury, exotic, or collector car in Canada.
+          {t("heroTitle")}
         </h1>
         {welcomeOpen ? (
           <div className="mt-2 flex items-start gap-2">
             <p className="min-w-0 flex-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
-              Find a car · Tap Lease · Apply in minutes
+              {t("welcomeHint")}
             </p>
             <button
               type="button"
               onClick={dismissWelcome}
               className="shrink-0 rounded-full p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
-              aria-label="Dismiss welcome"
+              aria-label={t("dismissWelcome")}
             >
               <X className="size-3.5" />
             </button>
           </div>
         ) : null}
         <p className="mt-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
-          Not sure where to start?{" "}
+          {t("notSure")}{" "}
           <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
-            Call
+            {t("call")}
           </a>
           {advisorWhatsApp ? (
             <>
-              {" or "}
+              {` ${t("or")} `}
               <a
                 href={advisorWhatsApp}
                 target="_blank"
@@ -506,9 +517,10 @@ export function InventoryPage() {
               </a>
             </>
           ) : null}
-          {" an advisor"}
+          {` ${t("anAdvisor")}`}
         </p>
       </section>
+      ) : null}
 
       <div
         id="inventory-filters"
@@ -531,9 +543,9 @@ export function InventoryPage() {
                 patchSearch({ q: queryDraft.trim() || undefined });
               }
             }}
-            placeholder="Try Ferrari 812, Porsche GT3, G-Wagon…"
+            placeholder={t("searchPlaceholder")}
             className="h-full w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
-            aria-label="Search inventory"
+            aria-label={t("searchInventory")}
           />
         </label>
 
@@ -566,10 +578,10 @@ export function InventoryPage() {
         <div ref={gridHeaderRef} id="inventory-grid-header" className="mt-2 flex items-center justify-between gap-3">
           <p className="text-[13px] text-fg-muted">
             {loading
-              ? "Loading…"
-              : `${filteredCount} Available Vehicle${filteredCount === 1 ? "" : "s"}`}
+              ? t("loading")
+              : `${filteredCount} ${filteredCount === 1 ? t("availableVehicle") : t("availableVehicles")}`}
             {hasFilters && catalogCount > 0 && filteredCount !== catalogCount ? (
-              <span className="text-fg-subtle"> · of {catalogCount}</span>
+              <span className="text-fg-subtle"> · {t("ofCatalog", { n: catalogCount })}</span>
             ) : null}
             {!loading && filteredCount > pageSize ? (
               <span className="text-fg-subtle">
@@ -580,12 +592,12 @@ export function InventoryPage() {
             {!loading ? (
               <span className={cn("ml-2 hidden align-baseline", !viewport.short && "sm:inline-flex")}>
                 <FilterSelect
-                  label="Per page"
+                  label={t("perPage")}
                   value={String(pageSize)}
                   onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
                   options={PAGE_SIZE_OPTIONS.map((n) => ({
                     value: String(n),
-                    label: `${n} per page`,
+                    label: t("nPerPage", { n }),
                   }))}
                   allowEmpty={false}
                 />
@@ -602,7 +614,7 @@ export function InventoryPage() {
             onClick={() => setFiltersOpenAndRemember(!filtersOpen)}
           >
             <SlidersHorizontal className="size-3.5" aria-hidden />
-            {filtersOpen ? "Hide filters" : "Filters"}
+            {filtersOpen ? t("hideFilters") : t("filters")}
             {activeFilterCount ? (
               <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
                 {activeFilterCount}
@@ -620,7 +632,7 @@ export function InventoryPage() {
           )}
         >
           <FilterSelect
-            label="Dealer"
+            label={t("dealer")}
             value={dealer}
             onChange={(v) =>
               patchSearch({ dealer: v || undefined, year: undefined, make: undefined, model: undefined })
@@ -628,44 +640,68 @@ export function InventoryPage() {
             options={dealers}
           />
           <FilterSelect
-            label="Year"
+            label={t("year")}
             value={year}
             onChange={(v) => patchSearch({ year: v || undefined })}
             options={years.map((y) => ({ value: String(y), label: String(y) }))}
           />
           <FilterSelect
-            label="Make"
+            label={t("make")}
             value={make}
             onChange={(v) => patchSearch({ make: v || undefined, model: undefined })}
             options={makes.map((m) => ({ value: m, label: m }))}
           />
           <FilterSelect
-            label="Model"
+            label={t("model")}
             value={model}
             onChange={(v) => patchSearch({ model: v || undefined })}
             options={models.map((m) => ({ value: m, label: m }))}
           />
           <FilterSelect
-            label="Monthly Pmnt"
+            label={t("monthlyPmnt")}
             value={monthly}
             onChange={(v) => patchSearch({ monthly: (v as MonthlyRangeId) || undefined })}
-            options={MONTHLY_RANGES.map((r) => ({ value: r.id, label: r.label }))}
+            options={MONTHLY_RANGES.map((r) => ({
+              value: r.id,
+              label:
+                r.id === "under-5000"
+                  ? t("monthlyUnder5000")
+                  : r.id === "1000-1999"
+                    ? t("monthly1000")
+                    : r.id === "2000-2999"
+                      ? t("monthly2000")
+                      : r.id === "3000-3999"
+                        ? t("monthly3000")
+                        : r.id === "4000-4999"
+                          ? t("monthly4000")
+                          : t("monthly5000"),
+            }))}
           />
           <FilterSelect
-            label="Sort"
+            label={t("sort")}
             value={sort}
             onChange={(v) => patchSearch({ sort: (v as SortId) || "price_desc" })}
-            options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
+            options={SORT_OPTIONS.map((s) => ({
+              value: s.value,
+              label:
+                s.value === "price_desc"
+                  ? t("sortPriceDesc")
+                  : s.value === "price_asc"
+                    ? t("sortPriceAsc")
+                    : s.value === "newest"
+                      ? t("sortNewest")
+                      : t("sortMonthly"),
+            }))}
             allowEmpty={false}
           />
           <span className={viewport.short ? undefined : "sm:hidden"}>
             <FilterSelect
-              label="Per page"
+              label={t("perPage")}
               value={String(pageSize)}
               onChange={(v) => setPageSize(Number(v) || DEFAULT_PAGE_SIZE)}
               options={PAGE_SIZE_OPTIONS.map((n) => ({
                 value: String(n),
-                label: `${n} per page`,
+                label: t("nPerPage", { n }),
               }))}
               allowEmpty={false}
             />
@@ -677,7 +713,7 @@ export function InventoryPage() {
               className="inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors hover:text-fg"
             >
               <X className="size-3.5" />
-              Clear
+              {t("clear")}
             </button>
           )}
         </div>
@@ -696,7 +732,7 @@ export function InventoryPage() {
               type="button"
               onClick={focusSearchFromMiniBar}
               className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-surface text-fg"
-              aria-label="Search inventory"
+              aria-label={t("searchInventory")}
             >
               <Search className="size-4" aria-hidden />
             </button>
@@ -707,7 +743,7 @@ export function InventoryPage() {
               onClick={openFiltersFromMiniBar}
             >
               <SlidersHorizontal className="size-3.5" aria-hidden />
-              Filters
+              {t("filters")}
               {activeFilterCount ? (
                 <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
                   {activeFilterCount}
@@ -726,14 +762,14 @@ export function InventoryPage() {
           </div>
         ) : filteredCount === 0 ? (
           <div className="rounded-[var(--radius-xl)] border border-border bg-surface px-6 py-16 text-center">
-            <p className="text-sm text-fg-muted">No vehicles match these filters.</p>
+            <p className="text-sm text-fg-muted">{t("noMatch")}</p>
             {hasFilters && (
               <button
                 type="button"
                 onClick={clearFilters}
                 className="mt-4 text-sm font-medium text-accent hover:underline"
               >
-                Clear filters
+                {t("clearFilters")}
               </button>
             )}
           </div>
@@ -772,6 +808,7 @@ export function InventoryPage() {
               to={rangeTo}
               total={filteredCount}
               onPage={goToPage}
+              t={t}
             />
           </div>
         )}
@@ -793,9 +830,9 @@ export function InventoryPage() {
         : null}
 
       <p className="mt-8 text-center text-[12px] text-fg-subtle">
-        New to leasing?{" "}
+        {t("newToLeasing")}{" "}
         <Link to="/how-it-works" className="text-fg-muted underline-offset-2 hover:underline">
-          See how it works
+          {t("seeHowItWorks")}
         </Link>
       </p>
     </div>
@@ -838,6 +875,7 @@ function InventoryPager({
   to,
   total,
   onPage,
+  t,
 }: {
   page: number;
   pageCount: number;
@@ -845,16 +883,17 @@ function InventoryPager({
   to: number;
   total: number;
   onPage: (n: number) => void;
+  t: (key: "inventoryPages" | "rangeOf" | "previousPage" | "nextPage" | "pageOf" | "pageN", vars?: Record<string, string | number>) => string;
 }) {
   const items = paginationItems(page, pageCount);
   return (
     <nav
       className="mt-8 flex flex-col items-center gap-3 sm:mt-10"
-      aria-label="Inventory pages"
+      aria-label={t("inventoryPages")}
     >
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <p className="text-[13px] text-fg-muted">
-          {from}–{to} of {total}
+          {t("rangeOf", { from, to, total })}
         </p>
       </div>
       {pageCount > 1 ? (
@@ -863,14 +902,14 @@ function InventoryPager({
           type="button"
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}
-          aria-label="Previous page"
+          aria-label={t("previousPage")}
           className="inline-flex size-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronLeft className="size-4" />
         </button>
 
         <p className="min-w-[7.5rem] text-center text-[13px] text-fg sm:hidden">
-          Page {page} of {pageCount}
+          {t("pageOf", { page, pageCount })}
         </p>
 
         <div className="hidden items-center gap-0.5 sm:flex">
@@ -888,7 +927,7 @@ function InventoryPager({
                 key={item}
                 type="button"
                 onClick={() => onPage(item)}
-                aria-label={`Page ${item}`}
+                aria-label={t("pageN", { n: item })}
                 aria-current={item === page ? "page" : undefined}
                 className={cn(
                   "inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-[13px] transition-colors",
@@ -907,7 +946,7 @@ function InventoryPager({
           type="button"
           onClick={() => onPage(page + 1)}
           disabled={page >= pageCount}
-          aria-label="Next page"
+          aria-label={t("nextPage")}
           className="inline-flex size-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronRight className="size-4" />

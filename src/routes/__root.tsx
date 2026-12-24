@@ -7,6 +7,9 @@ import { ConsentBanner } from "@/components/consent/consent-banner";
 import { AnalyticsBoot } from "@/components/analytics/analytics-boot";
 import { ConsentProvider } from "@/lib/consent/context";
 import { getVisitorConsentRegion } from "@/lib/consent/region.functions";
+import { I18nProvider, useI18n } from "@/lib/i18n/context";
+import { htmlLang } from "@/lib/i18n/locale";
+import { hreflangLinks } from "@/lib/i18n/head";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Palmetto";
@@ -45,6 +48,7 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap",
       },
+      ...hreflangLinks("/", "/fr"),
     ],
   }),
   component: RootComponent,
@@ -53,7 +57,16 @@ export const Route = createRootRoute({
 function RootComponent() {
   const region = Route.useLoaderData();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <I18nProvider>
+      <RootDocument region={region} />
+    </I18nProvider>
+  );
+}
+
+function RootDocument({ region }: { region: ReturnType<typeof Route.useLoaderData> }) {
+  const { locale } = useI18n();
+  return (
+    <html lang={htmlLang(locale)} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

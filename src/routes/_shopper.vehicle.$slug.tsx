@@ -6,6 +6,7 @@ import { getAdSafeVehicleGate, getVehicleBySlug } from "@/lib/leasing/queries";
 import type { VehicleCard } from "@/lib/leasing/types";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { formatCadExact } from "@/lib/utils";
+import { hreflangLinks } from "@/lib/i18n/head";
 
 function vehicleCanonical(slug: string) {
   return `${SITE_ORIGIN}/vehicle/${slug}`;
@@ -48,7 +49,10 @@ export const Route = createFileRoute("/_shopper/vehicle/$slug")({
         { name: "twitter:title", content: `${title} | Palmetto Leasing` },
         { name: "twitter:description", content: description },
       ],
-      links: [{ rel: "canonical", href: url }],
+      links: [
+        { rel: "canonical", href: url },
+        ...hreflangLinks(`/vehicle/${loaderData.slug}`, `/fr/vehicle/${loaderData.slug}`),
+      ],
     };
   },
   component: () => null,

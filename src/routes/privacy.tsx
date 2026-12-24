@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
 import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
 import { telHref } from "@/lib/leasing/contact";
+import { hreflangLinks } from "@/lib/i18n/head";
 
 export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/privacy")({
         content: "How Paul Motor Leasing collects and uses information on palmettoleasing.com.",
       },
     ],
+    links: hreflangLinks("/privacy", "/fr/confidentialite"),
   }),
 });
 

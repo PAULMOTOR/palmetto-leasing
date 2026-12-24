@@ -14,7 +14,7 @@ import {
   type QuoteSettings,
   DEFAULT_QUOTE_SETTINGS,
 } from "@/lib/leasing/calc";
-import { calculatePublicLease, PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
+import { calculatePublicLease } from "@/lib/leasing/public-quote";
 import { publicTaxOnMonthly } from "@/lib/leasing/public-tax";
 import {
   isLeaseProvince,
@@ -30,10 +30,11 @@ import {
   upgradeImageUrl,
   isLikelyJunk,
 } from "@/lib/leasing/gallery";
-import { formatCad, formatCadExact, formatNumber, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
+import { useI18n } from "@/lib/i18n/context";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
   trackApplyStart,
@@ -145,12 +146,13 @@ export function VehicleCard({
   quoteSettings?: QuoteSettings;
   sheetMode?: boolean;
 }) {
+  const { t, formatCad, formatCadExact, formatNumber } = useI18n();
   const title = vehicleDisplayTitle(vehicle);
   const delay = index < 3 ? 0 : Math.min(index, 12) * 35;
   const settings = quoteSettings ?? DEFAULT_QUOTE_SETTINGS;
   const articleRef = useRef<HTMLElement>(null);
 
-  const dealerLabel = (vehicle.dealer_name || "Partner dealer").toUpperCase();
+  const dealerLabel = (vehicle.dealer_name || t("partnerDealer")).toUpperCase();
   const monthlyFrom = vehicle.monthly_payment_cents;
 
   const inlineExpanded = expanded && !sheetMode;
@@ -211,7 +213,7 @@ export function VehicleCard({
             type="button"
             onClick={onToggleLease}
             aria-expanded={expanded}
-            aria-label={expanded ? `Close lease quote for ${title}` : `Open lease quote for ${title}`}
+            aria-label={expanded ? t("closeLeaseQuote", { title }) : t("openLeaseQuote", { title })}
             className={cn(
               "relative w-full cursor-pointer overflow-hidden bg-white text-left",
               inlineExpanded
@@ -235,13 +237,13 @@ export function VehicleCard({
               {formatCad(vehicle.price_cents)}
               {usdCadPriceSuffix(vehicle)}
               <span className="mx-1.5 text-fg-subtle">-</span>
-              <span className="tabular-nums">{formatNumber(vehicle.mileage)} KM</span>
+              <span className="tabular-nums">{formatNumber(vehicle.mileage)} km</span>
             </p>
             <UsdCadNote vehicle={vehicle} className="px-2 text-center" />
             <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-fg sm:text-sm">
-              From {formatCadExact(monthlyFrom)}/mo
+              {t("fromPrice", { price: formatCadExact(monthlyFrom) })}
             </p>
-            <p className="text-[10px] tracking-wide text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+            <p className="text-[10px] tracking-wide text-fg-subtle">{t("plusApplicableTax")}</p>
 
             <div className="mt-3 flex w-full items-center justify-center">
               <button
@@ -254,7 +256,7 @@ export function VehicleCard({
                     : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
                 )}
               >
-                {inlineExpanded ? "Close" : "Lease"}
+                {inlineExpanded ? t("closeLease") : t("leaseCta")}
               </button>
             </div>
           </div>
@@ -342,6 +344,9 @@ export function VehicleQuotePanel({
   const sheet = presentation === "sheet";
   const title = vehicleDisplayTitle(vehicle);
   const { consent: cookieConsent, region } = useConsent();
+  const { t, locale, formatCad, formatCadExact, formatNumber } = useI18n();
+  const taxLine = t("plusApplicableTax");
+  const disclosure = locale === "fr" ? t("quoteDisclosure") : QUOTE_DISCLOSURE;
 
   useEffect(() => {
     trackQuoteOpen({
@@ -447,15 +452,15 @@ export function VehicleQuotePanel({
     const first = firstName.trim();
     const last = lastName.trim();
     if (!first || !last) {
-      toast.error("Enter your legal first and last name as they appear on ID");
+      toast.error(t("enterLegalName"));
       return;
     }
     if (!isLeaseProvince(province)) {
-      toast.error("Select your province");
+      toast.error(t("selectProvince"));
       return;
     }
     if (!consent) {
-      toast.error("Credit consent required");
+      toast.error(t("creditConsentRequired"));
       return;
     }
     setSubmitting(true);
@@ -501,33 +506,41 @@ export function VehicleQuotePanel({
           decided: cookieConsent.decided,
         }),
       });
-      toast.success("Application submitted", {
-        description: `Reference #${result.leadId}`,
+      toast.success(t("applicationSubmitted"), {
+        description: t("referenceN", { id: result.leadId }),
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not submit");
+      const message = err instanceof Error ? err.message : "";
+      toast.error(
+        message === "Legal first and last name are required"
+          ? t("legalNameRequired")
+          : message === "Select your province"
+            ? t("selectProvince")
+            : message || t("couldNotSubmit"),
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   const aprPct = (quote.baseInterestRate * 100).toFixed(2);
+  const aprLabel = locale === "fr" ? `${aprPct.replace(".", ",")} %` : `${aprPct}%`;
   const specs = vehicle.specs || {};
   const specRows: [string, string][] = [
-    ["Body", vehicle.body_style],
-    ["Exterior", vehicle.exterior_color],
-    ["Interior", vehicle.interior_color],
-    ["Engine", specs.engine || "—"],
-    ["Power", specs.horsepower || "—"],
-    ["Drivetrain", specs.drivetrain || "—"],
-    ["Trans", specs.transmission || "—"],
-    ["Fuel", specs.fuel || "—"],
-    ["Seats", specs.seats || "—"],
-    ["VIN", vehicle.vin ? `…${vehicle.vin.slice(-6)}` : "—"],
+    [t("body"), vehicle.body_style],
+    [t("exterior"), vehicle.exterior_color],
+    [t("interior"), vehicle.interior_color],
+    [t("engine"), specs.engine || "—"],
+    [t("power"), specs.horsepower || "—"],
+    [t("drivetrain"), specs.drivetrain || "—"],
+    [t("trans"), specs.transmission || "—"],
+    [t("fuel"), specs.fuel || "—"],
+    [t("seats"), specs.seats || "—"],
+    [t("vin"), vehicle.vin ? `…${vehicle.vin.slice(-6)}` : "—"],
   ].filter(([, v]) => v && v !== "—") as [string, string][];
 
   const openProvincePicker = () => {
-    const visible = [...document.querySelectorAll<HTMLSelectElement>('select[aria-label="Province"]')].find(
+    const visible = [...document.querySelectorAll<HTMLSelectElement>(`select[aria-label="${t("province")}"]`)].find(
       (node) => node.getClientRects().length > 0 && !node.closest("form"),
     );
     const el = visible ?? provinceSelectRef.current;
@@ -548,43 +561,43 @@ export function VehicleQuotePanel({
     <div>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Est. monthly</p>
+          <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("estMonthly")}</p>
           <p
             key={quote.monthlyPaymentCents}
             className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 short:text-2xl"
           >
             {formatCadExact(quote.monthlyPaymentCents)}
-            <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
+            <span className="ml-1 text-sm font-normal text-fg-muted">{t("perMo")}</span>
           </p>
         </div>
         <ProvincePill value={province} onChange={setProvince} selectRef={provinceSelectRef} />
       </div>
       {taxQuote ? (
         <>
-          <p className="text-[11px] text-fg-subtle">Before tax · {PLUS_APPLICABLE_TAX}</p>
+          <p className="text-[11px] text-fg-subtle">{t("beforeTax", { tax: taxLine })}</p>
           <p className="mt-0.5 text-[13px] font-medium tabular-nums text-fg">
-            {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax
+            {t("withTax", { price: formatCadExact(taxQuote.monthlyAllInCents) })}
           </p>
         </>
       ) : (
-        <p className="text-[11px] text-fg-subtle">{PLUS_APPLICABLE_TAX}</p>
+        <p className="text-[11px] text-fg-subtle">{taxLine}</p>
       )}
     </div>
   );
 
   const termBlock = (
     <div>
-      <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Term</p>
+      <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("term")}</p>
       <div className="flex flex-wrap gap-1.5">
-        {TERM_OPTIONS.map((t) => (
+        {TERM_OPTIONS.map((months) => (
           <Chip
-            key={t}
-            active={termMonths === t}
+            key={months}
+            active={termMonths === months}
             onClick={() => {
-              setTermMonths(t);
+              setTermMonths(months);
               trackQuoteAdjust("term");
             }}
-            label={`${t} mo`}
+            label={t("termMo", { n: months })}
           />
         ))}
       </div>
@@ -594,7 +607,7 @@ export function VehicleQuotePanel({
   const downBlock = (
     <div className="min-w-0">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Cash down</p>
+        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("cashDown")}</p>
         <p className="text-[13px] font-medium tabular-nums text-fg">{(downRate * 100).toFixed(0)}%</p>
       </div>
       <input
@@ -608,16 +621,16 @@ export function VehicleQuotePanel({
           trackQuoteAdjust("down");
         }}
         className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
-        aria-label="Down payment percent"
+        aria-label={t("downPaymentPercent")}
       />
       <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden lg:hidden">
-        <span>Min {(minDown * 100).toFixed(0)}%</span>
-        <span>Max {(MAX_DOWN_RATE * 100).toFixed(0)}%</span>
+        <span>{t("minPct", { n: (minDown * 100).toFixed(0) })}</span>
+        <span>{t("maxPct", { n: (MAX_DOWN_RATE * 100).toFixed(0) })}</span>
       </div>
       {minDown >= 0.3 ? (
-        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">$1M+ vehicles require at least 30% down</p>
+        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">{t("minDown1m")}</p>
       ) : minDown >= 0.2 ? (
-        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">$300k+ vehicles require at least 20% down</p>
+        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">{t("minDown300k")}</p>
       ) : null}
     </div>
   );
@@ -625,14 +638,14 @@ export function VehicleQuotePanel({
   const kmBlock = (
     <div className="min-w-0">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Annual kilometres</p>
-        <p className="text-[13px] font-medium tabular-nums text-fg">{formatNumber(kmPerYear)} km/yr</p>
+        <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("annualKm")}</p>
+        <p className="text-[13px] font-medium tabular-nums text-fg">{t("kmPerYr", { n: formatNumber(kmPerYear) })}</p>
       </div>
       <div className="flex items-center gap-2">
         {!sheet ? (
           <button
             type="button"
-            aria-label="Decrease annual kilometres"
+            aria-label={t("decreaseKm")}
             disabled={kmPerYear <= BASE_KM_PER_YEAR}
             onClick={() => {
               setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP));
@@ -654,12 +667,12 @@ export function VehicleQuotePanel({
             trackQuoteAdjust("km");
           }}
           className="box-border h-1.5 min-w-0 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
-          aria-label="Annual kilometre allowance"
+          aria-label={t("kmAllowance")}
         />
         {!sheet ? (
           <button
             type="button"
-            aria-label="Increase annual kilometres"
+            aria-label={t("increaseKm")}
             onClick={() => {
               setKmPerYear((k) => k + KM_STEP);
               trackQuoteAdjust("km");
@@ -671,8 +684,8 @@ export function VehicleQuotePanel({
         ) : null}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden lg:hidden">
-        <span>{formatNumber(BASE_KM_PER_YEAR)} included</span>
-        <span>+{formatNumber(KM_STEP)} km steps</span>
+        <span>{t("kmIncluded", { n: formatNumber(BASE_KM_PER_YEAR) })}</span>
+        <span>{t("kmSteps", { n: formatNumber(KM_STEP) })}</span>
       </div>
     </div>
   );
@@ -680,25 +693,25 @@ export function VehicleQuotePanel({
   const summaryBlock = (
     <dl className="grid grid-cols-3 gap-2 rounded-[var(--radius-lg)] bg-surface-2/70 px-2.5 py-2 text-center">
       <div>
-        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Down payment</dt>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">{t("downPayment")}</dt>
         <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">{formatCad(quote.downPaymentCents)}</dd>
       </div>
       <div>
-        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Residual</dt>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">{t("residual")}</dt>
         <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">{formatCad(quote.residualCents)}</dd>
       </div>
       <div>
-        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Total with tax</dt>
+        <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">{t("totalWithTax")}</dt>
         <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">
           {taxQuote ? (
-            `${formatCadExact(taxQuote.monthlyAllInCents)}/mo`
+            t("withTax", { price: formatCadExact(taxQuote.monthlyAllInCents) })
           ) : (
             <button
               type="button"
               onClick={openProvincePicker}
               className="font-medium text-accent underline-offset-2 hover:underline"
             >
-              Pick province
+              {t("pickProvince")}
             </button>
           )}
         </dd>
@@ -706,7 +719,7 @@ export function VehicleQuotePanel({
     </dl>
   );
 
-  const stripMeta = `${formatNumber(vehicle.mileage)} km · ${vehicle.dealer_name || "Partner dealer"}`;
+  const stripMeta = `${formatNumber(vehicle.mileage)} km · ${vehicle.dealer_name || t("partnerDealer")}`;
 
   const galleryStrip = galleryAllowed ? (
     <ListingGallery
@@ -726,7 +739,7 @@ export function VehicleQuotePanel({
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((o) => !o)}
       >
-        <span>Vehicle details</span>
+        <span>{t("vehicleDetails")}</span>
         <ChevronDown
           className={cn(
             "size-4 shrink-0 text-fg-muted transition-transform duration-[var(--motion-quick)]",
@@ -734,13 +747,13 @@ export function VehicleQuotePanel({
           )}
           aria-hidden
         />
-        <span className="text-fg-muted">{detailsOpen ? "Hide details" : "Show details"}</span>
+        <span className="text-fg-muted">{detailsOpen ? t("hideDetails") : t("showDetails")}</span>
       </button>
       {detailsOpen ? (
         <div className="space-y-3 pb-2">
           <div className="grid grid-cols-1 gap-y-1 text-[11px] sm:grid-cols-2 sm:gap-x-3 sm:text-[12px]">
             {specRows
-              .filter(([k]) => k === "Body")
+              .filter(([k]) => k === t("body"))
               .map(([k, v]) => (
                 <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
                   <span className="shrink-0 text-fg-muted">{k}</span>
@@ -748,29 +761,24 @@ export function VehicleQuotePanel({
                 </div>
               ))}
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-              <span className="text-fg-muted">Financed amount</span>
+              <span className="text-fg-muted">{t("financedAmount")}</span>
               <span className="tabular-nums font-medium text-fg">{formatCad(quote.capCostCents)}</span>
             </div>
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-              <span className="text-fg-muted">Finance / mo</span>
+              <span className="text-fg-muted">{t("financePerMo")}</span>
               <span className="tabular-nums font-medium text-fg">{formatCadExact(quote.financeChargeCents)}</span>
             </div>
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-              <span className="text-fg-muted">APR</span>
-              <span className="tabular-nums font-medium text-fg">{aprPct}%</span>
+              <span className="text-fg-muted">{t("apr")}</span>
+              <span className="tabular-nums font-medium text-fg">{aprLabel}</span>
             </div>
           </div>
           <p className="text-[12px] tabular-nums text-fg-muted">
-            Excess Kilometre Penalty:{" "}
+            {t("excessKm")}{" "}
             <span className="font-medium text-fg">
-              {new Intl.NumberFormat("en-CA", {
-                style: "currency",
-                currency: "CAD",
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }).format(quote.excessKmPenaltyPerKm)}
+              {formatCadExact(Math.round(quote.excessKmPenaltyPerKm * 100))}
             </span>{" "}
-            per extra km
+            {t("perExtraKm")}
           </p>
         </div>
       ) : null}
@@ -780,28 +788,31 @@ export function VehicleQuotePanel({
   const applyForm = (
     <form onSubmit={onApply} className="space-y-2.5">
       <p className="text-[11px] text-fg-muted">
-        Quote locked at{" "}
-        <span className="font-medium text-fg">{formatCadExact(quote.monthlyPaymentCents)}/mo</span>
-        <span className="text-fg-subtle"> · {PLUS_APPLICABLE_TAX}</span>
+        {t("quoteLocked")}{" "}
+        <span className="font-medium text-fg">
+          {formatCadExact(quote.monthlyPaymentCents)}
+          {t("perMo")}
+        </span>
+        <span className="text-fg-subtle"> · {taxLine}</span>
         {taxQuote ? (
-          <span className="text-fg-subtle"> · {formatCadExact(taxQuote.monthlyAllInCents)}/mo with tax</span>
+          <span className="text-fg-subtle"> · {t("withTax", { price: formatCadExact(taxQuote.monthlyAllInCents) })}</span>
         ) : null}
         {" · "}
-        {termMonths} mo · {(downRate * 100).toFixed(0)}% down · {formatNumber(kmPerYear)} km/yr
+        {t("termMo", { n: termMonths })} · {(downRate * 100).toFixed(0)}% · {t("kmPerYr", { n: formatNumber(kmPerYear) })}
       </p>
-      <p className="text-[11px] text-fg-muted">Legal name as it appears on your ID.</p>
+      <p className="text-[11px] text-fg-muted">{t("legalNameHint")}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="First name" value={firstName} onChange={setFirstName} required />
-        <Field label="Last name" value={lastName} onChange={setLastName} required />
-        <Field label="Email" value={email} onChange={setEmail} type="email" required />
-        <Field label="Phone" value={phone} onChange={setPhone} type="tel" />
-        <Field label="Annual income" value={annualIncome} onChange={setAnnualIncome} placeholder="$" />
-        <Field label="Address" value={address} onChange={setAddress} className="sm:col-span-2" />
-        <Field label="City" value={city} onChange={setCity} />
-        <ProvinceSelect value={province} onChange={setProvince} placeholder="Select your province" required />
-        <Field label="Postal" value={postalCode} onChange={setPostalCode} />
-        <Field label="Employer" value={employer} onChange={setEmployer} />
-        <Field label="Occupation" value={occupation} onChange={setOccupation} className="sm:col-span-2" />
+        <Field label={t("firstName")} value={firstName} onChange={setFirstName} required />
+        <Field label={t("lastName")} value={lastName} onChange={setLastName} required />
+        <Field label={t("email")} value={email} onChange={setEmail} type="email" required />
+        <Field label={t("phone")} value={phone} onChange={setPhone} type="tel" />
+        <Field label={t("annualIncome")} value={annualIncome} onChange={setAnnualIncome} placeholder="$" />
+        <Field label={t("address")} value={address} onChange={setAddress} className="sm:col-span-2" />
+        <Field label={t("city")} value={city} onChange={setCity} />
+        <ProvinceSelect value={province} onChange={setProvince} placeholder={t("selectProvince")} required />
+        <Field label={t("postal")} value={postalCode} onChange={setPostalCode} />
+        <Field label={t("employer")} value={employer} onChange={setEmployer} />
+        <Field label={t("occupation")} value={occupation} onChange={setOccupation} className="sm:col-span-2" />
       </div>
       <label className="flex items-start gap-2 text-[11px] text-fg-muted">
         <input
@@ -811,7 +822,7 @@ export function VehicleQuotePanel({
           className="mt-0.5 size-3.5 rounded border-border"
           required
         />
-        I consent to a credit check for this lease application.
+        {t("creditConsent")}
       </label>
       <div className="flex gap-2">
         <button
@@ -819,7 +830,7 @@ export function VehicleQuotePanel({
           onClick={() => setStep("quote")}
           className="h-10 flex-1 rounded-full border border-border text-sm text-fg-muted transition-colors hover:bg-surface"
         >
-          Back
+          {t("back")}
         </button>
         <button
           type="submit"
@@ -827,7 +838,7 @@ export function VehicleQuotePanel({
           className="inline-flex h-10 flex-[2] items-center justify-center gap-2 rounded-full bg-accent text-sm font-medium text-accent-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
         >
           {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-          Submit application
+          {t("submitApplication")}
         </button>
       </div>
     </form>
@@ -838,8 +849,8 @@ export function VehicleQuotePanel({
       <div className="flex items-start gap-2 rounded-[var(--radius-lg)] bg-surface p-3 text-sm">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
         <div>
-          <p className="font-medium">Application #{leadId}</p>
-          <p className="mt-0.5 text-xs text-fg-muted">We will follow up by email shortly.</p>
+          <p className="font-medium">{t("applicationN", { id: leadId })}</p>
+          <p className="mt-0.5 text-xs text-fg-muted">{t("followUpEmail")}</p>
         </div>
       </div>
     ) : null;
@@ -856,16 +867,16 @@ export function VehicleQuotePanel({
         heightClass,
       )}
     >
-      Apply now
+      {t("applyNow")}
     </button>
   );
 
   const applyCaption = (
     <div className="space-y-1 text-center">
       <p className="text-[10px] text-fg-subtle">
-        Apply online · Fast credit review · {PLUS_APPLICABLE_TAX}
+        {t("applyCaption", { tax: taxLine })}
       </p>
-      <p className="text-[10px] leading-snug text-fg-subtle">{QUOTE_DISCLOSURE}</p>
+      <p className="text-[10px] leading-snug text-fg-subtle">{disclosure}</p>
       <UsdCadNote vehicle={vehicle} className="text-center" />
     </div>
   );
@@ -875,12 +886,12 @@ export function VehicleQuotePanel({
       type="button"
       onClick={onClose}
       className="inline-flex h-11 min-w-11 shrink-0 items-center gap-0.5 rounded-full border border-fg/20 bg-surface px-2.5 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2"
-      aria-label="Back"
+      aria-label={t("back")}
     >
       <span aria-hidden className="text-base leading-none">
         ‹
       </span>
-      Back
+      {t("back")}
     </button>
   );
 
@@ -1074,6 +1085,7 @@ function ListingGallery({
   onPhotosChange: (next: string[]) => void;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   function rejectPhoto(src: string) {
     onPhotosChange(photos.filter((p) => p !== src));
   }
@@ -1125,7 +1137,7 @@ function ListingGallery({
       )}
 
       {count === 0 && !loading ? (
-        <p className="text-[12px] text-fg-subtle">No dealer photos available</p>
+        <p className="text-[12px] text-fg-subtle">{t("noDealerPhotos")}</p>
       ) : (
         <div className="relative min-w-0 max-w-full">
           {canLeft ? (
@@ -1137,7 +1149,7 @@ function ListingGallery({
           {canLeft ? (
             <button
               type="button"
-              aria-label="Previous photos"
+              aria-label={t("previousPhotos")}
               onClick={() => scrollByDir(-1)}
               className="absolute top-1/2 left-0 z-[2] hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-fg shadow-sm md:inline-flex"
             >
@@ -1147,7 +1159,7 @@ function ListingGallery({
           {canRight ? (
             <button
               type="button"
-              aria-label="More photos"
+              aria-label={t("morePhotos")}
               onClick={() => scrollByDir(1)}
               className="absolute top-1/2 right-0 z-[2] hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-fg shadow-sm md:inline-flex"
             >
@@ -1203,6 +1215,7 @@ function GalleryLightbox({
   onClose: () => void;
   onIndex: (i: number) => void;
 }) {
+  const { t } = useI18n();
   const count = photos.length;
   const src = photos[index] || "";
 
@@ -1229,7 +1242,7 @@ function GalleryLightbox({
         type="button"
         className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
         onClick={onClose}
-        aria-label="Close"
+        aria-label={t("close")}
       >
         <X className="size-5" />
       </button>
@@ -1243,7 +1256,7 @@ function GalleryLightbox({
               e.stopPropagation();
               onIndex((index - 1 + count) % count);
             }}
-            aria-label="Previous image"
+            aria-label={t("previousImage")}
           >
             <ChevronLeft className="size-6" />
           </button>
@@ -1254,7 +1267,7 @@ function GalleryLightbox({
               e.stopPropagation();
               onIndex((index + 1) % count);
             }}
-            aria-label="Next image"
+            aria-label={t("nextImage")}
           >
             <ChevronRight className="size-6" />
           </button>
