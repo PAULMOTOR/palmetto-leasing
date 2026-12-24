@@ -49,6 +49,7 @@ export async function reviewStudioTile(opts: {
   car: ThumbSubject;
   apiKey: string;
   pose?: TilePose;
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
 }): Promise<TileQa> {
   const preview = shrinkForQa(opts.tileDataUri);
   if (!preview) {
@@ -87,7 +88,7 @@ export async function reviewStudioTile(opts: {
                   {
                     type: "text",
                     text: opts.pose === "three-quarter-v2"
-                      ? threeQuarterQaPrompt(label, cabinQa)
+                      ? threeQuarterQaPrompt(label, cabinQa, opts.rearSpoiler)
                       : `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
                       `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
                       `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
@@ -96,7 +97,7 @@ export async function reviewStudioTile(opts: {
                       cabinQa +
                       `Reject if bumpers or mirrors are clipped off the square. ` +
                       `Also say whether the camera is a slight front angle with the front fascia, headlights, and bumper readable, not a pure top-down. slightFront must be true only when that fascia is readable. ` +
-                      `Say whether a RAISED rear wing is visible at the tail. A small integrated lip or ducktail is not a raised wing. ` +
+                      raisedWingQaRule(opts.rearSpoiler) +
                       `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"rearWing":boolean,"reason":string}`,
                   },
                   { type: "image_url", image_url: { url: preview, detail: "low" } },
@@ -222,7 +223,30 @@ export async function reviewStudioTile(opts: {
   return unavailable("qa-unavailable");
 }
 
-function threeQuarterQaPrompt(label: string, cabinQa: string): string {
+function raisedWingQaRule(
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
+): string {
+  const reading =
+    rearSpoiler === "lip"
+      ? ` The rear photo was classified as a factory lip or ducktail. `
+      : rearSpoiler === "none" || rearSpoiler === "no"
+        ? ` The rear photo was classified as having no raised wing. `
+        : rearSpoiler === "raised" || rearSpoiler === "yes"
+          ? ` The rear photo was classified as showing a raised wing on stalks. `
+          : ` `;
+  return (
+    reading +
+    `rearWing is true ONLY when a tall wing stands above the deck on visible uprights or stalks, with air between the wing plane and the body. ` +
+    `A factory integrated lip, ducktail, raised spoiler deck, or Competizione-style aero lip that sits on the body is NOT a raised wing — set rearWing false for those. ` +
+    `If you only see a lip or ducktail, rearWing must be false. `
+  );
+}
+
+function threeQuarterQaPrompt(
+  label: string,
+  cabinQa: string,
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
+): string {
   return (
     `QA a Palmetto studio tile of this exact ${label}. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
     `Camera 32 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
@@ -230,7 +254,7 @@ function threeQuarterQaPrompt(label: string, cabinQa: string): string {
     `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
     `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
     cabinQa +
-    `Say whether a RAISED rear wing is visible. A small lip is not a raised wing. ` +
+    raisedWingQaRule(rearSpoiler) +
     `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"reason":string}`
   );
 }

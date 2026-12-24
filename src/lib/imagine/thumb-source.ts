@@ -39,7 +39,7 @@ export function listingHasActualDealerPhotos(
   return true;
 }
 
-/** Shopper grid: Palmetto overhead of this VIN — never a dealer 3/4, never a guess. */
+/** Shopper grid: Palmetto studio tile of this VIN — never a dealer photo, never a guess. */
 export function isPhotographedStudioTile(row: {
   thumbnail_url?: string | null;
   thumbnail_source?: string | null;

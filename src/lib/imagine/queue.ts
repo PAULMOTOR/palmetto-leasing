@@ -58,6 +58,12 @@ export const IMAGINE_SPEC_KEYS = [
   "tileQcAction",
   "tileQcRev",
   "tileQcPending",
+  "tileQcAttempt",
+  "tilePickJson",
+  "tileNeeds",
+  "previousTileJson",
+  "preview34",
+  "tileRerender",
 ] as const;
 
 /** Crawl listing specs replace each run — keep Imagine progress on the row. */

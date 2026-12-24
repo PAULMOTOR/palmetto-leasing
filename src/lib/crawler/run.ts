@@ -24,6 +24,7 @@ import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { sweepDeadListings } from "./dead-listings";
 import { mergeListingSpecs, pickImagineBatch } from "@/lib/imagine/queue";
 import { imagineMaxPerCrawl } from "@/lib/imagine/tile-queue-rank";
+import { processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
 import { GTA_ROOFTOP_AT_IDS, parseAutoTraderDealerId } from "@/lib/admin/dealer-import";
 
 const PREMIUM_THRESHOLD_CENTS = PREMIUM_MIN_CENTS;
@@ -484,6 +485,17 @@ async function runInventoryCrawlInner(opts?: {
       notes.push(`Imagine tiles: ${imagined}/${batch.length} (Tier A, then price)`);
     } else if (wantThumbs) {
       notes.push("XAI_API_KEY unset — unpainted listings stay off the shopper grid");
+    }
+
+    try {
+      const live = await processLiveRerenderBatch();
+      if (live.attempted) {
+        notes.push(
+          `Live 3/4 re-render: ${live.succeeded} done, ${live.rejected} failed, ${live.remaining} remaining`,
+        );
+      }
+    } catch (err) {
+      notes.push(`Live 3/4 re-render: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // Remove stale vehicles. Partial crawls only touch the requested dealer(s).

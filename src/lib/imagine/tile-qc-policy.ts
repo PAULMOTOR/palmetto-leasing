@@ -5,9 +5,25 @@ export function tileQcBlocksShopper(specs: Record<string, string | undefined> | 
   return agreeingQcStatus(specs?.tileQc || "", specs?.tileQcReason || "") === "fail";
 }
 
+/** A measured pass string is not a failure, even when it includes fill and margin. */
+export function qcReasonLooksPassed(reason: string): boolean {
+  return /^(pixel pass\b|pass$|qa-pending$|kept previous tile$)/i.test((reason || "").trim());
+}
+
 /** A pass label cannot sit beside a failure reason. */
 export function qcReasonLooksFailed(reason: string): boolean {
-  return /cut off|fill \d|centre offset|background edge|segmentation|pixel-fail|no-car|margin \d/i.test(reason);
+  const text = (reason || "").trim();
+  if (!text || qcReasonLooksPassed(text)) return false;
+  return /cut off|fill \d|centre offset|background edge|segmentation|pixel-fail|no-car|margin \d|invented rear wing|nose not toward|camera angle|wrong body|vision rejected|studio-composite|unreadable-tile|composite-unreadable|copied lighting/i.test(
+    text,
+  );
+}
+
+/** Keep a real failure string. A passing metric is never stored as the failure reason. */
+export function realFailureReason(reason: string, fallback = "re-render failed"): string {
+  const text = (reason || "").replace(/^QA:\s*/i, "").replace(/^Failed:\s*/i, "").trim();
+  if (!text || qcReasonLooksPassed(text)) return fallback;
+  return text.slice(0, 180);
 }
 
 export function agreeingQcStatus(status: string, reason: string): string {

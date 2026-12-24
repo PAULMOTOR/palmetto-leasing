@@ -17,7 +17,7 @@ import { STUDIO_PROMPT_REV } from "./thumb-prompt";
 import { pickImagineBatch, pickOneDealerImagineBatch } from "./queue";
 import { imagineMaxPerCrawl } from "./tile-queue-rank";
 import { formatPixelFailure, scoreTileDataUri } from "./tile-pixels";
-import { qcReasonLooksFailed } from "./tile-qc-policy";
+import { qcReasonLooksFailed, realFailureReason } from "./tile-qc-policy";
 
 async function writeStudioTile(
   sql: Awaited<ReturnType<typeof getSql>>,
@@ -339,13 +339,16 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     body_style: string;
     slug: string;
     thumbnail_url: string;
+    thumbnail_source: string;
+    tile_rev: number | null;
     photo_urls: string;
     dealer_listing_url: string;
     specs_json: string;
     dealer_name: string;
   }>`
     select v.id, v.slug, v.year, v.make, v.model, v.trim, v.exterior_color, v.interior_color, v.body_style,
-           v.thumbnail_url, v.photo_urls, v.dealer_listing_url, v.specs_json, d.name as dealer_name
+           v.thumbnail_url, coalesce(v.thumbnail_source, '') as thumbnail_source, coalesce(v.tile_rev, 1) as tile_rev,
+           v.photo_urls, v.dealer_listing_url, v.specs_json, d.name as dealer_name
     from vehicles v
     join dealerships d on d.id = v.dealership_id
     where v.id = ${id} and v.status = 'active'
@@ -395,7 +398,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     vehicle: { id: r.id, slug: r.slug, dealer: r.dealer_name, listingUrl: r.dealer_listing_url },
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {
-    const reason = (imag.qa || imag.error || "re-render failed").slice(0, 180);
+    const reason = realFailureReason(imag.qa || imag.error || "re-render failed");
     const specs = stampFailedRerender(r.specs_json, r.thumbnail_url, reason, {
       ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
       ...(imag.tileNeeds ? { tileNeeds: imag.tileNeeds } : {}),
@@ -412,6 +415,8 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     tileQcReason: imag.tileQcReason || imag.qa || "pass",
     tileQcAction: imag.tileQcAction || "pass",
     tileQcPending: imag.tileQc === "pending" ? "1" : "",
+    previousTileJson: snapshotPreviousTile(r),
+    tileRerender: "",
     ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
   });
   const tileRev = await writeStudioTile(sql, {
@@ -476,9 +481,12 @@ export async function generateVehicleThumbFromUploads(
     interior_color: string;
     body_style: string;
     thumbnail_url: string;
+    thumbnail_source: string;
+    tile_rev: number | null;
     specs_json: string;
   }>`
-    select id, year, make, model, trim, exterior_color, interior_color, body_style, thumbnail_url, specs_json
+    select id, year, make, model, trim, exterior_color, interior_color, body_style, thumbnail_url,
+           coalesce(thumbnail_source, '') as thumbnail_source, coalesce(tile_rev, 1) as tile_rev, specs_json
     from vehicles
     where id = ${vehicleId.trim()} and status = 'active'
     limit 1
@@ -500,7 +508,7 @@ export async function generateVehicleThumbFromUploads(
     listingPhotosArePlaceholder: false,
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {
-    const reason = (imag.qa || imag.error || "re-render failed").slice(0, 180);
+    const reason = realFailureReason(imag.qa || imag.error || "re-render failed");
     const specs = stampFailedRerender(r.specs_json, r.thumbnail_url, reason);
     await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
     return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image", tileQc: "fail", tileQcReason: reason };
@@ -514,6 +522,8 @@ export async function generateVehicleThumbFromUploads(
     tileQcReason: imag.tileQcReason || imag.qa || "pass",
     tileQcAction: imag.tileQcAction || "pass",
     tileQcPending: imag.tileQc === "pending" ? "1" : "",
+    previousTileJson: snapshotPreviousTile(r),
+    tileRerender: "",
   });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,
@@ -541,17 +551,40 @@ export function stampFailedRerender(
 ): string {
   const prev = parseSpecs(raw || "{}");
   const pixel = thumbnailUrl.startsWith("data:image/") ? scoreTileDataUri(thumbnailUrl) : null;
-  const keptPass = Boolean(pixel?.ok);
+  const keptLive = prev.tileQc === "pass" || prev.tileQc === "pending" || Boolean(pixel?.ok);
   const previousPassReason =
     prev.tileQc === "pass" && prev.tileQcReason && !qcReasonLooksFailed(prev.tileQcReason)
       ? prev.tileQcReason
       : "kept previous tile";
+  const attempt = realFailureReason(attemptReason);
   return stampImagineSpecs(raw, {
     ...extra,
-    tileQc: keptPass ? "pass" : "fail",
-    tileQcReason: keptPass ? previousPassReason : pixel ? formatPixelFailure(pixel) : "kept tile failed QC",
-    tileQcAction: keptPass ? prev.tileQcAction || "pass" : "regenerate",
-    tileQcAttempt: attemptReason.slice(0, 180),
+    tileQc: keptLive ? (prev.tileQc === "pending" ? "pending" : "pass") : "fail",
+    tileQcReason: keptLive ? previousPassReason : pixel ? formatPixelFailure(pixel) : "kept tile failed QC",
+    tileQcAction: keptLive ? prev.tileQcAction || "pass" : "regenerate",
+    tileQcAttempt: attempt,
+  });
+}
+
+function snapshotPreviousTile(row: {
+  thumbnail_url: string;
+  thumbnail_source?: string;
+  tile_rev?: number | null;
+  specs_json: string;
+}): string {
+  if (!isStudioThumbUrl(row.thumbnail_url)) return "";
+  const prev = parseSpecs(row.specs_json || "{}");
+  return JSON.stringify({
+    thumbnail: row.thumbnail_url || "",
+    source: row.thumbnail_source || "",
+    tileRev: Math.max(1, Number(row.tile_rev) || 1),
+    imagineRev: prev.imagineRev || "",
+    imagineQa: prev.imagineQa || "",
+    tileQc: prev.tileQc || "",
+    tileQcReason: prev.tileQcReason || "",
+    tileQcAction: prev.tileQcAction || "",
+    tileQcRev: prev.tileQcRev || "",
+    tileQcPending: prev.tileQcPending || "",
   });
 }
 
@@ -567,6 +600,10 @@ function stampImagineSpecs(
     delete next.imagineQaFails;
     delete next.imagineSkip;
     delete next.tileQcAttempt;
+    delete next.tileRerender;
+    delete next.preview34;
   }
+  if (patch.tileRerender === "") delete next.tileRerender;
+  if (patch.previousTileJson === "") delete next.previousTileJson;
   return JSON.stringify(next);
 }

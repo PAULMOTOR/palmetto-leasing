@@ -2,7 +2,14 @@
  * Hero-shot studio tile: front 3/4, rear 3/4, and seats when accepted.
  * No camera plate. Front and rear are required.
  */
-import { buildThumbEditPrompt, buildThreeQuarterPrompt, STUDIO_PROMPT_REV, THREE_QUARTER_PROMPT_REV, type ThumbSubject } from "./thumb-prompt";
+import {
+  buildThumbEditPrompt,
+  buildThreeQuarterPrompt,
+  OVERHEAD_PROMPT_REV,
+  STUDIO_PROMPT_REV,
+  THREE_QUARTER_PROMPT_REV,
+  type ThumbSubject,
+} from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
 import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
@@ -11,7 +18,8 @@ import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
 import { slotReadyForRender, type TilePicks } from "./photo-pick";
 import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
-export { STUDIO_PROMPT_REV };
+export { OVERHEAD_PROMPT_REV, THREE_QUARTER_PROMPT_REV };
+export { STUDIO_PROMPT_REV } from "./thumb-prompt";
 
 export type ImagineThumbResult = {
   ok: boolean;
@@ -105,56 +113,88 @@ export async function generateVehicleThumbnail(opts: {
   }
 }
 
-/** Admin preview only. Does not write the live tile. */
+/** Kept for rollback. Not used by Render or the crawler. */
+export async function generateOverheadThumbnail(opts: {
+  car: ThumbSubject;
+  key: string;
+  front: string;
+  rear: string;
+  seats?: string;
+  spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  fromUploads: boolean;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+}): Promise<ImagineThumbResult> {
+  return paintOverhead(opts);
+}
+
+/** Unused by default. Kept so a stored preview can still be inspected. */
 export async function generateThreeQuarterPreview(opts: {
   car: ThumbSubject;
   referencePhotoUrls: string[];
   storedPicks?: string;
   vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
 }): Promise<ImagineThumbResult> {
-  const key = process.env.XAI_API_KEY?.trim();
-  if (!key) return { ok: false, mode: "skipped", error: "XAI_API_KEY not set" };
-  const photos = opts.referencePhotoUrls || [];
-  if (!photos.length) return { ok: false, mode: "error", error: "No listing photos to render from" };
-  const ensured = await ensureTilePicks({
-    photos,
-    stored: opts.storedPicks,
-    apiKey: key,
-    vehicle: opts.vehicle,
-  });
-  const picks = ensured.picks;
-  if (!slotReadyForRender(picks.front, "front") || !slotReadyForRender(picks.rear, "rear")) {
-    const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
-    return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: THREE_QUARTER_PROMPT_REV };
-  }
-  const front = galleryImageUrl(picks.front!.url, "render");
-  const rear = galleryImageUrl(picks.rear!.url, "render");
-  const seats =
-    slotReadyForRender(picks.seats, "seats") && picks.seats
-      ? galleryImageUrl(picks.seats.url, "render")
-      : undefined;
-  const studioIndex = seats ? 3 : 2;
+  return generateVehicleThumbnail(opts);
+}
+
+const asImg = (url: string) => ({ url, type: "image_url" as const, detail: "high" as const });
+
+async function downloadRenderPhotos(opts: {
+  front: string;
+  rear: string;
+  seats?: string;
+}): Promise<{ front: string; rear: string; seats?: string } | null> {
+  const front = await fetchListingImageDataUri(opts.front);
+  const rear = await fetchListingImageDataUri(opts.rear);
+  if (!front || !rear) return null;
+  const seats = opts.seats ? (await fetchListingImageDataUri(opts.seats)) || undefined : undefined;
+  return { front, rear, seats };
+}
+
+async function paintHero(opts: {
+  car: ThumbSubject;
+  key: string;
+  front: string;
+  rear: string;
+  seats?: string;
+  spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  fromUploads: boolean;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+}): Promise<ImagineThumbResult> {
+  return paintThreeQuarter(opts);
+}
+
+async function paintThreeQuarter(opts: {
+  car: ThumbSubject;
+  key: string;
+  front: string;
+  rear: string;
+  seats?: string;
+  spoiler: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  fromUploads: boolean;
+  vehicle?: { id?: string; slug?: string; dealer?: string; listingUrl?: string };
+}): Promise<ImagineThumbResult> {
+  const studioIndex = opts.seats ? 3 : 2;
   const prompt = buildThreeQuarterPrompt(opts.car, {
-    hasSeats: Boolean(seats),
+    hasSeats: Boolean(opts.seats),
     studioIndex,
-    spoiler: picks.spoiler || "unclear",
+    spoiler: opts.spoiler,
   });
-  let images = [asImg(front), asImg(rear)];
-  if (seats) images.push(asImg(seats));
+  let images = [asImg(opts.front), asImg(opts.rear)];
+  if (opts.seats) images.push(asImg(opts.seats));
   images.push(asImg(studioTemplate34DataUri()));
-  let imagePath = "remote-url";
-  let rearForQc = rear;
+  let imagePath = opts.front.startsWith("data:image/") ? "upload" : "remote-url";
+  let rearForQc = opts.rear;
   let lastError = "Imagine failed";
-  let lastPreview: ImagineThumbResult | null = null;
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
     const dual = await callXai(
       { model: MODEL, prompt, aspect_ratio: "1:1", response_format: "b64_json", images },
-      key,
+      opts.key,
     );
     if (!dual.ok) {
       lastError = dual.error || "Imagine failed";
       if (imagePath === "remote-url" && xaiImageFetchFailed(lastError)) {
-        const downloaded = await downloadRenderPhotos({ front, rear, seats });
+        const downloaded = await downloadRenderPhotos({ front: opts.front, rear: opts.rear, seats: opts.seats });
         if (downloaded) {
           imagePath = "download-fallback";
           rearForQc = downloaded.rear;
@@ -179,9 +219,9 @@ export async function generateThreeQuarterPreview(opts: {
     const qc = await qcNewStudioTile({
       dataUri: persisted.durableUrl,
       car: opts.car,
-      apiKey: key,
+      apiKey: opts.key,
       rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
-      rearSpoiler: picks.spoiler || "unclear",
+      rearSpoiler: opts.spoiler,
       pose: "three-quarter-v2",
     });
     console.info("[tile-render]", {
@@ -200,50 +240,32 @@ export async function generateThreeQuarterPreview(opts: {
       reason: qc.reason,
       fill: qc.pixel?.fill ?? null,
     });
-    lastPreview = {
-      ok: qc.ok,
+    if (!qc.ok) {
+      lastError = `QA: ${qc.reason}`;
+      continue;
+    }
+    return {
+      ok: true,
       url: qc.dataUri,
-      mode: qc.ok ? "edit" : "rejected",
+      mode: "edit",
       source: "photographed",
       qa: qc.reason,
       rev: THREE_QUARTER_PROMPT_REV,
       tileQc: qc.status,
       tileQcReason: qc.reason,
       tileQcAction: qc.action,
-      picks,
     };
-    if (!qc.ok) {
-      lastError = `QA: ${qc.reason}`;
-      continue;
-    }
-    return lastPreview;
   }
   return {
-    ...(lastPreview || {}),
     ok: false,
     mode: /QA:/i.test(lastError) ? "rejected" : "error",
     error: lastError,
     qa: lastError.replace(/^QA:\s*/i, ""),
     rev: THREE_QUARTER_PROMPT_REV,
-    picks,
   };
 }
 
-const asImg = (url: string) => ({ url, type: "image_url" as const, detail: "high" as const });
-
-async function downloadRenderPhotos(opts: {
-  front: string;
-  rear: string;
-  seats?: string;
-}): Promise<{ front: string; rear: string; seats?: string } | null> {
-  const front = await fetchListingImageDataUri(opts.front);
-  const rear = await fetchListingImageDataUri(opts.rear);
-  if (!front || !rear) return null;
-  const seats = opts.seats ? (await fetchListingImageDataUri(opts.seats)) || undefined : undefined;
-  return { front, rear, seats };
-}
-
-async function paintHero(opts: {
+async function paintOverhead(opts: {
   car: ThumbSubject;
   key: string;
   front: string;
@@ -335,7 +357,7 @@ async function paintHero(opts: {
       mode: "edit",
       source: "photographed",
       qa: qc.reason,
-      rev: STUDIO_PROMPT_REV,
+      rev: OVERHEAD_PROMPT_REV,
       tileQc: qc.status,
       tileQcReason: qc.reason,
       tileQcAction: qc.action,
@@ -346,7 +368,7 @@ async function paintHero(opts: {
     mode: /QA:/i.test(lastError) ? "rejected" : "error",
     error: lastError,
     qa: lastError.replace(/^QA:\s*/i, ""),
-    rev: STUDIO_PROMPT_REV,
+    rev: OVERHEAD_PROMPT_REV,
   };
 }
 

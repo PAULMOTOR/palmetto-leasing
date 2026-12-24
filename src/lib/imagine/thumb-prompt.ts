@@ -7,11 +7,14 @@
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { STUDIO_TEMPLATE_34_VERSION, STUDIO_TEMPLATE_VERSION } from "./studio-template";
 
-/** Candidate recipe. Not the live shopper-grid recipe. */
+/** Overhead recipe kept in code for rollback. Unused by default. */
+export const OVERHEAD_PROMPT_REV = "21";
+
+/** Live shopper-grid recipe. */
 export const THREE_QUARTER_PROMPT_REV = "34-v2";
 
-/** Bump when the recipe changes so dealer batches can skip already-good tiles. */
-export const STUDIO_PROMPT_REV = "21";
+/** Bump when the live recipe changes so dealer batches can skip already-good tiles. */
+export const STUDIO_PROMPT_REV = THREE_QUARTER_PROMPT_REV;
 
 export type ThumbSubject = {
   year: number;
@@ -100,8 +103,8 @@ export function buildThumbTextPrompt(car: ThumbSubject): string {
 }
 
 /**
- * Locked bird's-eye three-quarter pose. Candidate only.
- * Image order matches the live recipe: front, rear, optional seats, empty studio.
+ * Locked bird's-eye three-quarter pose. Live shopper-grid recipe.
+ * Image order: front, rear, optional seats, empty studio.
  */
 export function buildThreeQuarterPrompt(
   car: ThumbSubject,
