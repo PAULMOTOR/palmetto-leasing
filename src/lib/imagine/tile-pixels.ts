@@ -3,7 +3,7 @@
  * No model calls. JPEG in, metrics / corrected JPEG out.
  */
 import jpeg from "jpeg-js";
-import { TILE_QC } from "./tile-qc-config.ts";
+import { COVE_FAR_MIN, COVE_NEAR_MIN, TILE_QC } from "./tile-qc-config.ts";
 import { hardHorizonLikely, jaggedHaloLikely } from "./tile-defects.ts";
 
 export type Raster = { width: number; height: number; data: Uint8Array };
@@ -611,6 +611,38 @@ export function scoreTileRaster(src: Raster, opts?: { framing?: "three-quarter" 
     hardHorizon,
     jaggedHalo,
   };
+}
+
+/** Far-cove and near-floor medians, ignoring the car and its shadow. */
+export function measureCoveTone(dataUri: string): { far: number; near: number; dark: boolean } {
+  const src = decodeJpegDataUri(dataUri);
+  if (!src) return { far: 0, near: 0, dark: true };
+  const body = segmentCarAndShadow(src);
+  const far = coveBandMedian(src, 0.02, 0.08, body);
+  const near = coveBandMedian(src, 0.9, 0.98, body);
+  return { far, near, dark: far < COVE_FAR_MIN || near < COVE_NEAR_MIN };
+}
+
+function coveBandMedian(
+  src: Raster,
+  y0f: number,
+  y1f: number,
+  body: { mask: Uint8Array; shadow: Uint8Array } | null,
+): number {
+  const vals: number[] = [];
+  const y0 = Math.max(0, Math.round(src.height * y0f));
+  const y1 = Math.min(src.height - 1, Math.round(src.height * y1f));
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = 4; x < src.width - 4; x += 4) {
+      const p = y * src.width + x;
+      if (body && (body.mask[p] || body.shadow[p])) continue;
+      const i = p * 4;
+      vals.push((src.data[i]! * 299 + src.data[i + 1]! * 587 + src.data[i + 2]! * 114) / 1000);
+    }
+  }
+  if (!vals.length) return 0;
+  vals.sort((a, b) => a - b);
+  return vals[Math.floor(vals.length / 2)] || 0;
 }
 
 export function scoreTileDataUri(dataUri: string, opts?: { framing?: "three-quarter" }): TilePixelScore | null {

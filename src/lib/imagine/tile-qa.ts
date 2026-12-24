@@ -169,7 +169,11 @@ export async function reviewStudioTile(opts: {
         }
         if (opts.pose === "three-quarter-v2") {
           const noseLowerLeft = parsed.noseLowerLeft === true;
-          const elevatedThreeQuarter = parsed.elevatedThreeQuarter === true;
+          // A 35–45 degree elevated three-quarter still shows the fascia, flank, and wheels.
+          // Do not reject that view just because the model called it overhead.
+          const elevatedThreeQuarter =
+            parsed.elevatedThreeQuarter === true ||
+            (parsed.fasciaReadable === true && parsed.sideVisible === true && parsed.wheelsVisible === true && parsed.noseLowerLeft === true);
           const sideVisible = parsed.sideVisible === true;
           const wheelsVisible = parsed.wheelsVisible === true;
           const fasciaReadable = parsed.fasciaReadable === true;
@@ -327,9 +331,11 @@ function threeQuarterQaPrompt(
     : `No dealer photos were attached. Do not invent a mismatch from the listing title. Set photoMismatch false unless the render is obviously not this car. `;
   return (
     `QA a Palmetto studio tile. The listing title is ${label}, but the dealer photos decide identity. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
-    `Camera 32 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
+    `Camera about 32 to 45 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
     `The long axis runs on a diagonal of about 40 degrees from vertical. The nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. ` +
     `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
+    `elevatedThreeQuarter is true when the camera is about 35 to 45 degrees above the floor and the roof, hood, and front fascia are all visible. That view is not a pure top-down and not an overhead. ` +
+    `Set elevatedThreeQuarter false only for a straight-down roof view with no readable fascia, or an eye-level view. ` +
     `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
     `The background MUST be a seamless infinity cove: wall and floor blend in one smooth gradient. Set horizonLine true if you see a hard wall/floor line, horizon, or wall corner. ` +
     `Set jaggedHalo true if the car has a stair-stepped cut-out edge, a hard grey halo band, or a pasted-on shadow. The car must sit on the floor with a soft contact shadow. ` +

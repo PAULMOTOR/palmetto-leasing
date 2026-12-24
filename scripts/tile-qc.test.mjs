@@ -407,16 +407,86 @@ test("cove normalisation lifts a dark background and leaves paint alone", async 
   assert.equal(paint, 180);
 });
 
-test("three-quarter v2 composites only when the background check fails", () => {
+test("three-quarter v2 keeps the raw tile and retries a dark cove", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
-  assert.match(qc, /pose === "three-quarter-v2"/);
-  assert.match(qc, /pixel\.backgroundUniform === false \|\| pixel\.hardHorizon === true \|\| pixel\.jaggedHalo === true/);
-  assert.match(qc, /if \(!threeQuarter \|\| backgroundFailed\)/);
-  assert.match(qc, /compositeKeepsCar/);
-  assert.match(qc, /cove tone needs too much correction/);
-  assert.match(qc, /normaliseCoveTone/);
-  assert.match(qc, /framing: "three-quarter"/);
-  assert.match(qc, /cutoff, fill, margin|backgroundUniform/);
+  const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
+  const config = readFileSync(new URL("../src/lib/imagine/tile-qc-config.ts", import.meta.url), "utf8");
+  assert.match(config, /THREE_QUARTER_PIXEL_EDITS = false/);
+  assert.match(qc, /THREE_QUARTER_PIXEL_EDITS && backgroundFailed/);
+  assert.match(qc, /cove too dark/);
+  assert.match(qc, /qcThreeQuarterCompositeFallback/);
+  assert.match(qc, /compositeKeepsShadow/);
+  assert.match(gen, /accepted lighter cove/);
+  assert.match(gen, /bothBackground/);
+  assert.doesNotMatch(qc, /normaliseCoveTone/);
+});
+
+test("cove darkness fails the Senna-like raw and passes the lighter raws", async () => {
+  const { encodeJpegDataUri, measureCoveTone } = await import("../src/lib/imagine/tile-pixels.ts");
+  const tile = (far, near) => {
+    const side = 80;
+    const data = new Uint8Array(side * side * 4);
+    for (let y = 0; y < side; y++) {
+      const lum = y < side * 0.45 ? far : near;
+      for (let x = 0; x < side; x++) {
+        const i = (y * side + x) * 4;
+        data[i] = lum;
+        data[i + 1] = lum;
+        data[i + 2] = lum;
+        data[i + 3] = 255;
+      }
+    }
+    for (let y = 24; y < 56; y++) {
+      for (let x = 24; x < 56; x++) {
+        const i = (y * side + x) * 4;
+        data[i] = 40;
+        data[i + 1] = 40;
+        data[i + 2] = 180;
+      }
+    }
+    return encodeJpegDataUri({ width: side, height: side, data }, 92);
+  };
+  const senna = measureCoveTone(tile(151, 181));
+  const gt = measureCoveTone(tile(185, 206));
+  const ferrari = measureCoveTone(tile(194, 211));
+  assert.equal(senna.dark, true, `senna ${senna.far}/${senna.near}`);
+  assert.equal(gt.dark, false, `gt ${gt.far}/${gt.near}`);
+  assert.equal(ferrari.dark, false, `812 ${ferrari.far}/${ferrari.near}`);
+});
+
+test("a soft contact shadow does not fail the jagged halo check", () => {
+  const side = 180;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    const lum = Math.round(190 + (30 * y) / (side - 1));
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = lum;
+      data[i + 1] = lum;
+      data[i + 2] = lum;
+      data[i + 3] = 255;
+    }
+  }
+  for (let y = 36; y < 120; y++) {
+    for (let x = 40; x < 120; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = 32;
+      data[i + 1] = 32;
+      data[i + 2] = 32;
+    }
+  }
+  for (let y = 112; y < 150; y++) {
+    for (let x = 48; x < 150; x++) {
+      const fade = Math.min(1, Math.hypot((x - 90) / 50, (y - 128) / 20));
+      const lum = Math.round(120 + fade * 70);
+      const i = (y * side + x) * 4;
+      data[i] = Math.min(data[i], lum);
+      data[i + 1] = data[i];
+      data[i + 2] = data[i];
+    }
+  }
+  const score = scoreTileRaster({ width: side, height: side, data }, { framing: "three-quarter" });
+  assert.equal(score.jaggedHalo, false, score.reasons.join("; "));
 });
 
 test("live Senna tile fails the jagged halo check", () => {

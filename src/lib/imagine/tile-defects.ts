@@ -224,14 +224,14 @@ export function jaggedHaloLikely(src: Raster, box: CarBox | null, mask?: Uint8Ar
   const haloRatio = rows ? haloRows / rows : 0;
   const stairRatio = outerX.length > 8 ? stairRows / (outerX.length - 1) : 0;
   if (haloRatio > 0.2 && stairRatio > 0.35) return true;
-  return sideHaloBand(src, box);
+  return sideHaloBand(src, box, mask);
 }
 
 /**
  * A pasted composite leaves a grey band along the upper right silhouette.
  * Dark body paint is not a halo. A grounded shadow stays under the tyres.
  */
-function sideHaloBand(src: Raster, box: CarBox): boolean {
+function sideHaloBand(src: Raster, box: CarBox, mask?: Uint8Array | null): boolean {
   const { width: w, height: h, data } = src;
   // The pasted band sits on the upper flank. Contact shadow lives lower and must not fail this check.
   const y0 = box.minY + Math.round((box.maxY - box.minY) * 0.12);
@@ -243,6 +243,13 @@ function sideHaloBand(src: Raster, box: CarBox): boolean {
     let edge = -1;
     for (let x = Math.min(w - 2, box.maxX + 8); x >= box.minX; x--) {
       const i = (y * w + x) * 4;
+      if (mask && mask.length === w * h) {
+        if (mask[y * w + x]) {
+          edge = x;
+          break;
+        }
+        continue;
+      }
       // Dark grey paint stays body. A mid-grey cut-out band sits lighter than this.
       if (chromaAt(data, i) > 16 || lumAt(data, i) < 118) {
         edge = x;

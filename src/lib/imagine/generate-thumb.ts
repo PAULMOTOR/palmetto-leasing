@@ -11,7 +11,7 @@ import {
   type ThumbSubject,
 } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
-import { qcNewStudioTile } from "./tile-qc";
+import { qcNewStudioTile, qcThreeQuarterCompositeFallback, type TileQcVerdict } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
 import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
@@ -206,6 +206,17 @@ async function paintThreeQuarter(opts: {
   let imagePath = opts.front.startsWith("data:image/") ? "upload" : "remote-url";
   let rearForQc = opts.rear;
   let lastError = "Imagine failed";
+  const attempts: { rawDataUri: string; qc: TileQcVerdict }[] = [];
+  const qcOpts = () => ({
+    car: opts.car,
+    apiKey: opts.key,
+    rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
+    rearSpoiler: opts.spoiler,
+    pose: "three-quarter-v2" as const,
+    sourcePhotos: { front: opts.front, rear: rearForQc, roof: opts.roofPhoto },
+    topSurfaceFacts: opts.topSurface?.facts,
+    topSurface: opts.topSurface,
+  });
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
     const dual = await callXai(
       { model: MODEL, prompt, aspect_ratio: "1:1", response_format: "b64_json", images },
@@ -238,15 +249,9 @@ async function paintThreeQuarter(opts: {
     }
     const qc = await qcNewStudioTile({
       dataUri: persisted.durableUrl,
-      car: opts.car,
-      apiKey: opts.key,
-      rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
-      rearSpoiler: opts.spoiler,
-      pose: "three-quarter-v2",
-      sourcePhotos: { front: opts.front, rear: rearForQc, roof: opts.roofPhoto },
-      topSurfaceFacts: opts.topSurface?.facts,
-      topSurface: opts.topSurface,
+      ...qcOpts(),
     });
+    attempts.push({ rawDataUri: persisted.durableUrl, qc });
     opts.onAttempt?.({ attempt: attempt + 1, rawDataUri: persisted.durableUrl, qc });
     console.info("[tile-render]", {
       vehicleId: opts.vehicle?.id || "",
@@ -268,17 +273,23 @@ async function paintThreeQuarter(opts: {
       lastError = `QA: ${qc.reason}`;
       continue;
     }
-    return {
-      ok: true,
-      url: qc.dataUri,
-      mode: "edit",
-      source: "photographed",
-      qa: qc.reason,
-      rev: THREE_QUARTER_PROMPT_REV,
-      tileQc: qc.status,
-      tileQcReason: qc.reason,
-      tileQcAction: qc.action,
-    };
+    return acceptedTile(qc);
+  }
+  const darkButOtherwiseOk = attempts.filter((attempt) => coveOnlyFailure(attempt.qc));
+  if (darkButOtherwiseOk.length === attempts.length && darkButOtherwiseOk.length > 0) {
+    const lighter = darkButOtherwiseOk.slice().sort((a, b) => coveLightness(b.qc) - coveLightness(a.qc))[0]!;
+    return acceptedTile({ ...lighter.qc, ok: true, status: "pass", reason: `accepted lighter cove; ${lighter.qc.reason}` });
+  }
+  const bothBackground =
+    attempts.length === RENDER_ATTEMPTS && attempts.every((attempt) => attempt.qc.backgroundArtefact);
+  if (bothBackground) {
+    for (const attempt of attempts) {
+      const fallback = await qcThreeQuarterCompositeFallback({
+        dataUri: attempt.rawDataUri,
+        ...qcOpts(),
+      });
+      if (fallback?.ok) return acceptedTile(fallback);
+    }
   }
   return {
     ok: false,
@@ -286,6 +297,32 @@ async function paintThreeQuarter(opts: {
     error: lastError,
     qa: lastError.replace(/^QA:\s*/i, ""),
     rev: THREE_QUARTER_PROMPT_REV,
+  };
+}
+
+function coveOnlyFailure(qc: TileQcVerdict): boolean {
+  if (!qc.cove?.dark || !qc.vision?.ok || !qc.pixel) return false;
+  if (qc.pixel.cutoff || qc.pixel.hardHorizon || qc.pixel.jaggedHalo) return false;
+  if (qc.pixel.minMargin < 0.06 || qc.pixel.fill >= 0.97) return false;
+  if (Math.abs(qc.pixel.centroidOffset.x) > 0.06 || Math.abs(qc.pixel.centroidOffset.y) > 0.06) return false;
+  return qc.reason.startsWith("cove too dark");
+}
+
+function coveLightness(qc: TileQcVerdict): number {
+  return (qc.cove?.far || 0) + (qc.cove?.near || 0);
+}
+
+function acceptedTile(qc: TileQcVerdict): ImagineThumbResult {
+  return {
+    ok: true,
+    url: qc.dataUri,
+    mode: "edit",
+    source: "photographed",
+    qa: qc.reason,
+    rev: THREE_QUARTER_PROMPT_REV,
+    tileQc: qc.status,
+    tileQcReason: qc.reason,
+    tileQcAction: qc.action,
   };
 }
 

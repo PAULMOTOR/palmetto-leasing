@@ -11,13 +11,15 @@ import {
   decodeJpegBuffer,
   encodeJpegDataUri,
   findCarBox,
+  measureCoveTone,
+  segmentCarAndShadow,
   formatPixelFailure,
   scoreTileDataUri,
   type Raster,
   type TilePixelScore,
 } from "./tile-pixels";
-import { TILE_QC } from "./tile-qc-config";
-import { normaliseCoveTone, reframeThreeQuarterRaster } from "./tile-cove";
+import { THREE_QUARTER_PIXEL_EDITS, TILE_QC } from "./tile-qc-config";
+import { reframeThreeQuarterRaster } from "./tile-cove";
 import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
 import { inventedRearWing } from "./tile-wing";
@@ -37,6 +39,9 @@ export type TileQcVerdict = {
   /** Pixel score of the raw Imagine tile, before any composite or reframe. */
   rawPixel?: TilePixelScore | null;
   vision?: TileQa;
+  cove?: { far: number; near: number; dark: boolean };
+  /** True when the only background failures are horizon or halo. */
+  backgroundArtefact?: boolean;
 };
 
 async function visionOrSkip(opts: {
@@ -141,37 +146,14 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  if (threeQuarterPose) {
-    const raw = decodeJpegDataUri(dataUri);
-    if (raw) {
-      const toned = normaliseCoveTone(raw);
-      if (!toned.ok) {
-        return {
-          ok: false,
-          status: "fail",
-          action: "regenerate",
-          reason: "cove tone needs too much correction",
-          dataUri,
-          pixel,
-          rawPixel,
-        };
-      }
-      const encoded = encodeJpegDataUri(toned.raster, 90);
-      if (encoded) {
-        dataUri = encoded;
-        pixel = scoreTileDataUri(dataUri, { framing: "three-quarter" }) || pixel;
-      }
-    }
-  }
-
   // Live overhead tiles are always matted onto the studio. Background pixels come from the template.
-  // Three-quarter v2 keeps Imagine's raw floor and shadow unless a background flag fails.
+  // Three-quarter v2 keeps the raw Imagine tile. Pixel edits stay behind THREE_QUARTER_PIXEL_EDITS.
   let action: TileQcVerdict["action"] = "pass";
   const threeQuarter = opts.pose === "three-quarter-v2";
   const backgroundFailed =
-    pixel.backgroundUniform === false || pixel.hardHorizon === true || pixel.jaggedHalo === true;
+    pixel.hardHorizon === true || pixel.jaggedHalo === true;
   const rawDataUri = dataUri;
-  if (!threeQuarter || backgroundFailed) {
+  if (!threeQuarter || (THREE_QUARTER_PIXEL_EDITS && backgroundFailed)) {
     const placed = compositeStudioTileDataUri(
       dataUri,
       threeQuarter ? "three-quarter" : "directional",
@@ -207,13 +189,15 @@ export async function qcNewStudioTile(opts: {
     }
     // A three-quarter composite that drops the roof, wing, or stalks is discarded.
     // The raw attempt stays in QC.
-  } else if (threeQuarter && needsReframe(pixel)) {
+  } else if (threeQuarter && THREE_QUARTER_PIXEL_EDITS && needsReframe(pixel)) {
     const framed = reframeThreeQuarter(dataUri);
     if (framed) {
       dataUri = framed;
       pixel = scoreTileDataUri(dataUri, { framing: "three-quarter" }) || pixel;
     }
   }
+
+  const cove = threeQuarter ? measureCoveTone(dataUri) : undefined;
 
   const copiedEarly = copiedLightingReference(dataUri, opts.car);
   if (copiedEarly) {
@@ -228,14 +212,17 @@ export async function qcNewStudioTile(opts: {
   }
 
   if (opts.skipVision) {
-    const pixelOk = Boolean(pixel?.ok);
+    const pixelOk = threeQuarter ? threeQuarterRawOk(pixel, cove) : Boolean(pixel?.ok);
     return {
       ok: pixelOk,
       status: pixelOk ? "pass" : "fail",
       action: pixelOk ? action : "regenerate",
-      reason: pixelOk ? measuredReason(pixel, "pixel pass") : pixel ? formatPixelFailure(pixel) : "pixel-fail",
+      reason: pixelOk ? measuredReason(pixel, "pixel pass") : threeQuarter ? threeQuarterFailReason(pixel, cove) : pixel ? formatPixelFailure(pixel) : "pixel-fail",
       dataUri,
       pixel,
+      rawPixel,
+      cove,
+      backgroundArtefact: Boolean(pixel?.hardHorizon || pixel?.jaggedHalo),
     };
   }
 
@@ -273,7 +260,7 @@ export async function qcNewStudioTile(opts: {
   }
 
   if (vision.unavailable || vision.reason === "qa-unavailable") {
-    const pixelPass = Boolean(pixel?.ok);
+    const pixelPass = threeQuarter ? threeQuarterRawOk(pixel, cove) : Boolean(pixel?.ok);
     const decision = visionUnavailableKeepsTile({
       unavailable: true,
       pixelCutoff: false,
@@ -329,20 +316,22 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  const threeQuarterFrameOk = Boolean(
-    opts.pose === "three-quarter-v2" &&
-      pixel &&
-      !pixel.cutoff &&
-      !pixel.segmentationUncertain &&
-      pixel.backgroundUniform &&
-      !pixel.hardHorizon &&
-      !pixel.jaggedHalo &&
-      pixel.minMargin >= TILE_QC.minMargin &&
-      pixel.fill < 0.97 &&
-      Math.abs(pixel.centroidOffset.x) <= 0.06 &&
-      Math.abs(pixel.centroidOffset.y) <= 0.06,
-  );
-  if (!pixel?.ok && !pixel?.segmentationUncertain && !threeQuarterFrameOk) {
+  const threeQuarterFrameOk = threeQuarterRawOk(pixel, cove);
+  if (threeQuarter && !threeQuarterFrameOk) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: threeQuarterFailReason(pixel, cove),
+      dataUri,
+      pixel,
+      rawPixel,
+      vision,
+      cove,
+      backgroundArtefact: Boolean(pixel?.hardHorizon || pixel?.jaggedHalo),
+    };
+  }
+  if (!threeQuarter && !pixel?.ok && !pixel?.segmentationUncertain) {
     return {
       ok: false,
       status: "fail",
@@ -374,7 +363,66 @@ export async function qcNewStudioTile(opts: {
     pixel,
     rawPixel,
     vision,
+    cove,
   };
+}
+
+function threeQuarterRawOk(pixel: TilePixelScore | null, cove?: { dark: boolean }): boolean {
+  if (!pixel || pixel.cutoff || pixel.segmentationUncertain) return false;
+  if (pixel.hardHorizon || pixel.jaggedHalo) return false;
+  if (pixel.minMargin < TILE_QC.minMargin) return false;
+  if (pixel.fill >= 0.97) return false;
+  if (Math.abs(pixel.centroidOffset.x) > 0.06 || Math.abs(pixel.centroidOffset.y) > 0.06) return false;
+  if (cove?.dark) return false;
+  return true;
+}
+
+function threeQuarterFailReason(pixel: TilePixelScore | null, cove?: { far: number; near: number; dark: boolean }): string {
+  if (cove?.dark) return `cove too dark; far ${cove.far.toFixed(0)}; near ${cove.near.toFixed(0)}`;
+  return pixel ? formatPixelFailure(pixel) : "pixel-fail";
+}
+
+/**
+ * Last resort after both raw attempts fail on horizon or halo.
+ * The composite must keep the car and the shadow, then pass the same raw QC.
+ */
+export async function qcThreeQuarterCompositeFallback(opts: {
+  dataUri: string;
+  car: ThumbSubject;
+  apiKey?: string;
+  skipVision?: boolean;
+  review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
+  rearDataUri?: string;
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
+  sourcePhotos?: { front?: string; rear?: string; roof?: string };
+  topSurfaceFacts?: string;
+  topSurface?: {
+    facts?: string;
+    stripes?: "yes" | "none" | "unclear";
+    stripeColour?: string;
+    rearDeck?: "glass" | "louvres" | "unclear";
+    variant?: string;
+  };
+}): Promise<TileQcVerdict | null> {
+  const placed = compositeStudioTileDataUri(opts.dataUri, "three-quarter", loadStudioTemplate34());
+  if (!placed) return null;
+  if (!compositeKeepsCar(opts.dataUri, placed) || !compositeKeepsShadow(opts.dataUri, placed)) return null;
+  const verdict = await qcNewStudioTile({ ...opts, pose: "three-quarter-v2" });
+  if (!verdict.ok) return null;
+  return { ...verdict, action: "composite", dataUri: placed };
+}
+
+function compositeKeepsShadow(rawUri: string, placedUri: string): boolean {
+  const raw = decodeJpegDataUri(rawUri);
+  const placed = decodeJpegDataUri(placedUri);
+  if (!raw || !placed) return false;
+  const before = segmentCarAndShadow(raw);
+  const after = segmentCarAndShadow(placed);
+  if (!before || !after) return false;
+  const count = (mask: Uint8Array) => mask.reduce((n, bit) => n + bit, 0);
+  const rawShadow = count(before.shadow);
+  if (rawShadow < 40) return true;
+  return count(after.shadow) >= rawShadow * 0.7;
 }
 
 export { inventedRearWing };

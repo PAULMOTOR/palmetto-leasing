@@ -5,6 +5,13 @@
  *
  * One config file — spec prose lives in docs/brand/tile-image-spec.md.
  */
+/** Raw Imagine output is the three-quarter tile. Pixel edits stay available behind this flag. */
+export const THREE_QUARTER_PIXEL_EDITS = false;
+
+/** Far cove below this, or near floor below the near limit, is too dark and only triggers a retry. */
+export const COVE_FAR_MIN = 170;
+export const COVE_NEAR_MIN = 195;
+
 export const TILE_QC = {
   /**
    * Long-axis bbox fill. F430 measured 0.913, but that left the 812 wing

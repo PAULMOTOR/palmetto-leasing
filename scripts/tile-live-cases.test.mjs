@@ -352,6 +352,8 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(qa, /jaggedHalo/);
   assert.match(qa, /infinity cove/);
   assert.match(qa, /38 degrees toward the car's left side/);
+  assert.match(qa, /35 to 45 degrees/);
+  assert.match(qa, /not a pure top-down and not an overhead/);
   assert.match(qa, /Competizione-style aero lip/);
   assert.match(qa, /photoMismatch/);
   assert.match(qa, /stored top-surface facts are authoritative/);
@@ -433,7 +435,8 @@ test("re-identify keeps an admin slot and refreshes the auto slots", () => {
 test("QC composites onto the studio and reports measured fill", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   const wing = readFileSync(new URL("../src/lib/imagine/tile-wing.ts", import.meta.url), "utf8");
-  assert.match(qc, /compositeStudioTileDataUri/);
+  assert.match(qc, /qcThreeQuarterCompositeFallback/);
+  assert.match(qc, /THREE_QUARTER_PIXEL_EDITS/);
   assert.doesNotMatch(qc, /autoFixDataUri/);
   assert.match(qc, /pixel\.fill\.toFixed\(3\)/);
   assert.match(wing, /lip, not a raised wing/);
