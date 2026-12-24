@@ -3,6 +3,10 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/auth/provider";
 import { CreatedWithGrokBanner } from "@/components/created-with-grok-banner";
 import { Shell } from "@/components/layout/shell";
+import { ConsentBanner } from "@/components/consent/consent-banner";
+import { AnalyticsBoot } from "@/components/analytics/analytics-boot";
+import { ConsentProvider } from "@/lib/consent/context";
+import { getVisitorConsentRegion } from "@/lib/consent/region.functions";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Palmetto";
@@ -10,6 +14,7 @@ const host = import.meta.env.VITE_PUBLIC_HOSTNAME;
 const ogImage = host ? `https://${host}/og.jpg` : undefined;
 
 export const Route = createRootRoute({
+  loader: () => getVisitorConsentRegion(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -46,6 +51,7 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  const region = Route.useLoaderData();
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -54,9 +60,13 @@ function RootComponent() {
       <body>
         <CreatedWithGrokBanner />
         <AuthProvider>
-          <Shell>
-            <Outlet />
-          </Shell>
+          <ConsentProvider region={region}>
+            <AnalyticsBoot />
+            <Shell>
+              <Outlet />
+            </Shell>
+            <ConsentBanner />
+          </ConsentProvider>
           <Toaster
             theme="light"
             position="bottom-right"

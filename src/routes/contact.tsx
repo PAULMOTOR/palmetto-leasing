@@ -1,0 +1,44 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { LegalPage } from "@/components/layout/legal-page";
+import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
+import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY } from "@/lib/leasing/legal";
+
+export const Route = createFileRoute("/contact")({
+  component: ContactPage,
+  head: () => ({
+    meta: [
+      { title: "Contact | Palmetto Leasing" },
+      {
+        name: "description",
+        content: "Contact Paul Motor Leasing in Montreal.",
+      },
+    ],
+  }),
+});
+
+function ContactPage() {
+  const wa = whatsappHref();
+  return (
+    <LegalPage kicker="Palmetto" title="Contact">
+      <p>
+        {LEGAL_ENTITY}
+        <br />
+        {LEGAL_ADDRESS_LINE}
+      </p>
+      <p>
+        Phone:{" "}
+        <a href={telHref()} className="text-fg underline-offset-2 hover:underline">
+          {CONTACT.phoneDisplay}
+        </a>
+      </p>
+      {wa ? (
+        <p>
+          WhatsApp:{" "}
+          <a href={wa} target="_blank" rel="noopener noreferrer" className="text-fg underline-offset-2 hover:underline">
+            Message us
+          </a>
+        </p>
+      ) : null}
+    </LegalPage>
+  );
+}

@@ -25,6 +25,9 @@ async function sitemapXml(): Promise<string> {
   const urls = [
     urlEntry("/", "daily", "1.0"),
     urlEntry("/how-it-works", "monthly", "0.6"),
+    urlEntry("/privacy", "monthly", "0.3"),
+    urlEntry("/terms", "monthly", "0.3"),
+    urlEntry("/contact", "monthly", "0.3"),
     ...slugs.map((slug) => urlEntry(`/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>

@@ -1,8 +1,8 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { VehicleNotFound } from "@/components/inventory/vehicle-not-found";
 import { SITE_ORIGIN } from "@/lib/leasing/contact";
 import { PLUS_APPLICABLE_TAX } from "@/lib/leasing/public-quote";
-import { getVehicleBySlug } from "@/lib/leasing/queries";
+import { getAdSafeVehicleGate, getVehicleBySlug } from "@/lib/leasing/queries";
 import type { VehicleCard } from "@/lib/leasing/types";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { formatCadExact } from "@/lib/utils";
@@ -22,6 +22,8 @@ export const Route = createFileRoute("/_shopper/vehicle/$slug")({
   loader: async ({ params }) => {
     const vehicle = await getVehicleBySlug({ data: { slug: params.slug } });
     if (!vehicle) throw notFound();
+    const gate = await getAdSafeVehicleGate({ data: { slug: params.slug } });
+    if (gate.excluded) throw redirect({ to: "/" });
     return vehicle;
   },
   head: ({ loaderData }) => {

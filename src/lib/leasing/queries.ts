@@ -102,6 +102,7 @@ const inventoryPageInput = z
     pageSize: z.number().optional(),
     tier: z.literal("A").optional(),
     slug: z.string().optional(),
+    adSafe: z.boolean().optional(),
   })
   .optional();
 
@@ -119,13 +120,32 @@ function toPageInput(data: z.infer<typeof inventoryPageInput>): InventoryPageInp
     pageSize: filters.pageSize,
     tier: filters.tier,
     slug: filters.slug,
+    adSafe: filters.adSafe,
   };
+}
+
+async function requestAdSafe(clientFlag?: boolean): Promise<boolean> {
+  if (clientFlag) return true;
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { requestIsAdVisit } = await import("@/lib/analytics/attribution");
+    const request = getRequest();
+    if (!request) return false;
+    const cookieHeader = request.headers.get("cookie");
+    return (
+      requestIsAdVisit({ url: request.url, cookieHeader }) ||
+      requestIsAdVisit({ url: request.headers.get("referer") || "", cookieHeader })
+    );
+  } catch {
+    return false;
+  }
 }
 
 export const listVehicles = createServerFn({ method: "GET" })
   .validator((input: unknown) => inventoryPageInput.parse(input ?? {}))
   .handler(async ({ data }): Promise<InventoryPageResult> => {
     const input = toPageInput(data);
+    input.adSafe = await requestAdSafe(input.adSafe);
     const quoteSettings = await loadQuoteSettingsAsync();
     try {
       await ensureSeededInventory();
@@ -168,6 +188,17 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
       /* fall through */
     }
     return getCatalogVehicleBySlug(data.slug, await loadQuoteSettingsAsync());
+  });
+
+export const getAdSafeVehicleGate = createServerFn({ method: "GET" })
+  .validator((input: unknown) => z.object({ slug: z.string().min(1) }).parse(input))
+  .handler(async ({ data }) => {
+    const adSafe = await requestAdSafe();
+    if (!adSafe) return { adSafe: false as const, excluded: false as const };
+    const vehicle = await getVehicleBySlug({ data: { slug: data.slug } });
+    if (!vehicle) return { adSafe: true as const, excluded: false as const };
+    const { isAdSafeExcluded } = await import("@/lib/leasing/ad-safe");
+    return { adSafe: true as const, excluded: isAdSafeExcluded(vehicle) };
   });
 
 /** Direct DB read for sitemap.xml — do not wrap this in a server-fn HTTP hop. */
@@ -432,6 +463,13 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
             consentCredit: z.boolean().optional(),
           })
           .optional(),
+        attribution: z
+          .object({
+            firstTouch: z.record(z.string(), z.string()).nullable().optional(),
+            lastTouch: z.record(z.string(), z.string()).nullable().optional(),
+            expiresAt: z.string().optional(),
+          })
+          .optional(),
       })
       .parse(input),
   )
@@ -571,6 +609,7 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       vin,
       stock,
       image,
+      attribution: data.attribution,
     });
 
     return {

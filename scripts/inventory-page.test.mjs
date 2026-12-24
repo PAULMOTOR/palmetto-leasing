@@ -53,6 +53,9 @@ write("tile-qc-policy.mjs", "src/lib/imagine/tile-qc-policy.ts");
 write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>
   s.replaceAll('from "@/lib/leasing/calc"', 'from "./calc.mjs"'),
 );
+write("ad-safe.mjs", "src/lib/leasing/ad-safe.ts", (s) =>
+  s.replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
+);
 write("shopper-inventory.mjs", "src/lib/leasing/shopper-inventory.ts", (s) =>
   s
     .replaceAll('from "./calc"', 'from "./calc.mjs"')
@@ -62,7 +65,8 @@ write("shopper-inventory.mjs", "src/lib/leasing/shopper-inventory.ts", (s) =>
     .replaceAll('from "./types"', 'from "./types.mjs"')
     .replaceAll('from "../imagine/thumb-source"', 'from "./thumb-source.mjs"')
     .replaceAll('from "../imagine/tile-qc-policy"', 'from "./tile-qc-policy.mjs"')
-    .replaceAll('from "./inventory-search"', 'from "./inventory-search.mjs"'),
+    .replaceAll('from "./inventory-search"', 'from "./inventory-search.mjs"')
+    .replaceAll('from "./ad-safe"', 'from "./ad-safe.mjs"'),
 );
 
 const { calculatePublicLease } = await import(pathToFileURL(join(dir, "public-quote.mjs")).href);

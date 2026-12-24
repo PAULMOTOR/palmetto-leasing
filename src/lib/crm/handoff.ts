@@ -62,7 +62,25 @@ export type HandoffPayload = {
   application?: Record<string, unknown>;
   notifyDealer?: boolean;
   channel?: string;
+  attribution?: Record<string, unknown>;
 };
+
+export type AttributionPayload = {
+  firstTouch?: Record<string, string> | null;
+  lastTouch?: Record<string, string> | null;
+  expiresAt?: string;
+};
+
+/** Default ON. Set SEND_ATTRIBUTION_TO_CRM=false (or 0/off) as a kill switch. */
+export function sendAttributionToCrm(
+  raw = process.env.SEND_ATTRIBUTION_TO_CRM,
+): boolean {
+  const value = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (value === "0" || value === "false" || value === "off" || value === "no") return false;
+  return true;
+}
 
 export type HandoffResult = {
   ok: boolean;
@@ -131,6 +149,7 @@ export async function handoffLeaseToCrm(input: {
   vin?: string | null;
   stock?: string | null;
   image?: string | null;
+  attribution?: AttributionPayload;
 }): Promise<HandoffResult> {
   const referenceId = `pml-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const site =
@@ -216,6 +235,10 @@ export async function handoffLeaseToCrm(input: {
         }
       : input.application,
   };
+
+  if (sendAttributionToCrm() && input.attribution) {
+    payload.attribution = input.attribution as Record<string, unknown>;
+  }
 
   const urlRaw = process.env.CRM_HANDOFF_URL?.trim();
   const secret = process.env.CRM_HANDOFF_SECRET?.trim();

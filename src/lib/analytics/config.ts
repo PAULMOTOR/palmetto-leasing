@@ -1,0 +1,36 @@
+function envId(name: string): string {
+  const vite = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
+  const fromVite = vite?.[name];
+  if (typeof fromVite === "string" && fromVite.trim()) return fromVite.trim();
+  if (typeof process !== "undefined") {
+    const fromProcess = process.env?.[name];
+    if (typeof fromProcess === "string" && fromProcess.trim()) return fromProcess.trim();
+  }
+  return "";
+}
+
+export type AnalyticsConfig = {
+  ga4Id: string;
+  gadsId: string;
+  gadsLabelApplySubmit: string;
+  gadsLabelQuoteOpen: string;
+  gadsLabelCall: string;
+  gadsLabelWhatsapp: string;
+  clarityId: string;
+};
+
+export function readAnalyticsConfig(): AnalyticsConfig {
+  return {
+    ga4Id: envId("VITE_GA4_ID"),
+    gadsId: envId("VITE_GADS_ID"),
+    gadsLabelApplySubmit: envId("VITE_GADS_LABEL_APPLY_SUBMIT"),
+    gadsLabelQuoteOpen: envId("VITE_GADS_LABEL_QUOTE_OPEN"),
+    gadsLabelCall: envId("VITE_GADS_LABEL_CALL"),
+    gadsLabelWhatsapp: envId("VITE_GADS_LABEL_WHATSAPP"),
+    clarityId: envId("VITE_CLARITY_ID"),
+  };
+}
+
+export function analyticsTagsConfigured(config: AnalyticsConfig = readAnalyticsConfig()): boolean {
+  return Boolean(config.ga4Id || config.gadsId || config.clarityId);
+}
