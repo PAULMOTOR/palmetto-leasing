@@ -9,18 +9,19 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShopperRouteImport } from './routes/_shopper'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ShopperIndexRouteImport } from './routes/_shopper.index'
 import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
 import { Route as PortalDealerRouteImport } from './routes/portal/dealer'
-import { Route as VehicleSlugRouteImport } from './routes/vehicle/$slug'
+import { Route as ShopperVehicleSlugRouteImport } from './routes/_shopper.vehicle.$slug'
 import { Route as ApiAdminCrawlRouteImport } from './routes/api/admin/crawl'
 import { Route as ApiAdminMailRouteImport } from './routes/api/admin/mail'
 import { Route as ApiAdminRerenderRouteImport } from './routes/api/admin/rerender'
@@ -36,9 +37,8 @@ import { Route as DeskSlugNewRouteImport } from './routes/desk/$slug/new'
 import { Route as DeskSlugPeopleRouteImport } from './routes/desk/$slug/people'
 import { Route as DeskSlugDealsIdRouteImport } from './routes/desk/$slug/deals_.$id'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ShopperRoute = ShopperRouteImport.update({
+  id: '/_shopper',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -71,6 +71,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShopperIndexRoute = ShopperIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ShopperRoute,
+} as any)
 const DeskSlugRoute = DeskSlugRouteImport.update({
   id: '/desk/$slug',
   path: '/desk/$slug',
@@ -91,10 +96,10 @@ const PortalDealerRoute = PortalDealerRouteImport.update({
   path: '/portal/dealer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VehicleSlugRoute = VehicleSlugRouteImport.update({
+const ShopperVehicleSlugRoute = ShopperVehicleSlugRouteImport.update({
   id: '/vehicle/$slug',
   path: '/vehicle/$slug',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => ShopperRoute,
 } as any)
 const ApiAdminCrawlRoute = ApiAdminCrawlRouteImport.update({
   id: '/api/admin/crawl',
@@ -168,7 +173,7 @@ const DeskSlugDealsIdRoute = DeskSlugDealsIdRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof ShopperIndexRoute
   '/admin': typeof AdminRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -179,7 +184,7 @@ export interface FileRoutesByFullPath {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
-  '/vehicle/$slug': typeof VehicleSlugRoute
+  '/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -196,7 +201,6 @@ export interface FileRoutesByFullPath {
   '/desk/$slug/deals/$id': typeof DeskSlugDealsIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -206,7 +210,8 @@ export interface FileRoutesByTo {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
-  '/vehicle/$slug': typeof VehicleSlugRoute
+  '/': typeof ShopperIndexRoute
+  '/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -224,7 +229,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_shopper': typeof ShopperRouteWithChildren
   '/admin': typeof AdminRoute
   '/crm': typeof CrmRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -235,7 +240,8 @@ export interface FileRoutesById {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
-  '/vehicle/$slug': typeof VehicleSlugRoute
+  '/_shopper/': typeof ShopperIndexRoute
+  '/_shopper/vehicle/$slug': typeof ShopperVehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
@@ -282,7 +288,6 @@ export interface FileRouteTypes {
     | '/desk/$slug/deals/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/admin'
     | '/crm'
     | '/how-it-works'
@@ -292,6 +297,7 @@ export interface FileRouteTypes {
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/'
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
@@ -309,7 +315,7 @@ export interface FileRouteTypes {
     | '/desk/$slug/deals/$id'
   id:
     | '__root__'
-    | '/'
+    | '/_shopper'
     | '/admin'
     | '/crm'
     | '/how-it-works'
@@ -320,7 +326,8 @@ export interface FileRouteTypes {
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
-    | '/vehicle/$slug'
+    | '/_shopper/'
+    | '/_shopper/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
     | '/api/admin/rerender'
@@ -338,7 +345,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  ShopperRoute: typeof ShopperRouteWithChildren
   AdminRoute: typeof AdminRoute
   CrmRoute: typeof CrmRoute
   HowItWorksRoute: typeof HowItWorksRoute
@@ -349,7 +356,6 @@ export interface RootRouteChildren {
   LeaseSlugRoute: typeof LeaseSlugRoute
   PortalClientRoute: typeof PortalClientRoute
   PortalDealerRoute: typeof PortalDealerRoute
-  VehicleSlugRoute: typeof VehicleSlugRoute
   ApiAdminCrawlRoute: typeof ApiAdminCrawlRoute
   ApiAdminMailRoute: typeof ApiAdminMailRoute
   ApiAdminRerenderRoute: typeof ApiAdminRerenderRoute
@@ -363,11 +369,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_shopper': {
+      id: '/_shopper'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof ShopperRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -412,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_shopper/': {
+      id: '/_shopper/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof ShopperIndexRouteImport
+      parentRoute: typeof ShopperRoute
+    }
     '/desk/$slug': {
       id: '/desk/$slug'
       path: '/desk/$slug'
@@ -440,12 +453,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalDealerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vehicle/$slug': {
-      id: '/vehicle/$slug'
+    '/_shopper/vehicle/$slug': {
+      id: '/_shopper/vehicle/$slug'
       path: '/vehicle/$slug'
       fullPath: '/vehicle/$slug'
-      preLoaderRoute: typeof VehicleSlugRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof ShopperVehicleSlugRouteImport
+      parentRoute: typeof ShopperRoute
     }
     '/api/admin/crawl': {
       id: '/api/admin/crawl'
@@ -548,6 +561,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ShopperRouteChildren {
+  ShopperIndexRoute: typeof ShopperIndexRoute
+  ShopperVehicleSlugRoute: typeof ShopperVehicleSlugRoute
+}
+
+const ShopperRouteChildren: ShopperRouteChildren = {
+  ShopperIndexRoute: ShopperIndexRoute,
+  ShopperVehicleSlugRoute: ShopperVehicleSlugRoute,
+}
+
+const ShopperRouteWithChildren =
+  ShopperRoute._addFileChildren(ShopperRouteChildren)
+
 interface DeskSlugRouteChildren {
   DeskSlugDealsRoute: typeof DeskSlugDealsRoute
   DeskSlugNewRoute: typeof DeskSlugNewRoute
@@ -569,7 +595,7 @@ const DeskSlugRouteWithChildren = DeskSlugRoute._addFileChildren(
 )
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  ShopperRoute: ShopperRouteWithChildren,
   AdminRoute: AdminRoute,
   CrmRoute: CrmRoute,
   HowItWorksRoute: HowItWorksRoute,
@@ -580,7 +606,6 @@ const rootRouteChildren: RootRouteChildren = {
   LeaseSlugRoute: LeaseSlugRoute,
   PortalClientRoute: PortalClientRoute,
   PortalDealerRoute: PortalDealerRoute,
-  VehicleSlugRoute: VehicleSlugRoute,
   ApiAdminCrawlRoute: ApiAdminCrawlRoute,
   ApiAdminMailRoute: ApiAdminMailRoute,
   ApiAdminRerenderRoute: ApiAdminRerenderRoute,

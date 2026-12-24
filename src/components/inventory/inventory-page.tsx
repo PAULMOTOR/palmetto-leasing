@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
-import { z } from "zod";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
@@ -16,85 +15,29 @@ import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
 import { canonicalMake, uniqueCanonicalMakes } from "@/lib/leasing/makes";
-
-const SORT_OPTIONS = [
-  { value: "price_desc", label: "Price: high to low" },
-  { value: "price_asc", label: "Price: low to high" },
-  { value: "newest", label: "Newest" },
-  { value: "monthly", label: "Monthly payment" },
-] as const;
-
-type SortId = (typeof SORT_OPTIONS)[number]["value"];
-
-const MONTHLY_IDS = MONTHLY_RANGES.map((r) => r.id);
-
-export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>) => {
-    const dealer =
-      typeof search.dealer === "string" && /^[a-z0-9-]{2,64}$/i.test(search.dealer)
-        ? search.dealer.toLowerCase()
-        : undefined;
-    const make = typeof search.make === "string" && search.make.trim() ? search.make.trim() : undefined;
-    const model =
-      typeof search.model === "string" && search.model.trim() ? search.model.trim() : undefined;
-    const year =
-      typeof search.year === "string" && /^(19|20)\d{2}$/.test(search.year)
-        ? search.year
-        : typeof search.year === "number" && search.year >= 1980
-          ? String(search.year)
-          : undefined;
-    const monthly =
-      typeof search.monthly === "string" && MONTHLY_IDS.includes(search.monthly as MonthlyRangeId)
-        ? (search.monthly as MonthlyRangeId)
-        : undefined;
-    const q = typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined;
-    const sort =
-      typeof search.sort === "string" && SORT_OPTIONS.some((s) => s.value === search.sort)
-        ? (search.sort as SortId)
-        : undefined;
-    const pageRaw = typeof search.page === "number" ? search.page : Number(search.page);
-    const page = Number.isFinite(pageRaw) && pageRaw > 1 ? Math.floor(pageRaw) : undefined;
-    return z
-      .object({
-        dealer: z.string().optional(),
-        make: z.string().optional(),
-        model: z.string().optional(),
-        year: z.string().optional(),
-        monthly: z.enum(["1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"]).optional(),
-        q: z.string().optional(),
-        sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
-        page: z.number().optional(),
-      })
-      .parse({ dealer, make, model, year, monthly, q, sort, page });
-  },
-  component: InventoryPage,
-});
-
+import {
+  SORT_OPTIONS,
+  inventorySearchParams,
+  type InventorySearch,
+  type SortId,
+} from "@/lib/leasing/inventory-search";
 /** Cards per page. Full catalog stays in memory so filters still run over every car. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 const DEFAULT_PAGE_SIZE = 24;
 
-type InventorySearch = {
-  dealer?: string;
-  make?: string;
-  model?: string;
-  year?: string;
-  monthly?: MonthlyRangeId;
-  q?: string;
-  sort?: SortId;
-  page?: number;
-};
-
-function InventoryPage() {
-  const navigate = Route.useNavigate();
-  const search = Route.useSearch();
+export function InventoryPage() {
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as InventorySearch;
+  const params = useParams({ strict: false }) as { slug?: string };
+  const openSlug = params.slug || null;
   const [vehicles, setVehicles] = useState<VehicleCardType[]>([]);
   const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(DEFAULT_QUOTE_SETTINGS);
   const [loading, setLoading] = useState(true);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [queryDraft, setQueryDraft] = useState(search.q || "");
   const gridRef = useRef<HTMLDivElement>(null);
+  const revealSlug = useRef<string | null>(openSlug);
+  const skipPageSizeClose = useRef(true);
 
   const dealer = search.dealer || "";
   const year = search.year || "";
@@ -118,18 +61,20 @@ function InventoryPage() {
       ...patch,
     };
     if (resetPage) next.page = undefined;
+    const nextSearch = inventorySearchParams(next);
+    if (openSlug && resetPage) {
+      void navigate({
+        to: "/",
+        search: nextSearch as never,
+        replace: true,
+        resetScroll: false,
+      });
+      return;
+    }
     void navigate({
-      search: {
-        dealer: next.dealer || undefined,
-        make: next.make || undefined,
-        model: next.model || undefined,
-        year: next.year || undefined,
-        monthly: next.monthly || undefined,
-        q: next.q || undefined,
-        sort: next.sort && next.sort !== "price_desc" ? next.sort : undefined,
-        page: next.page && next.page > 1 ? next.page : undefined,
-      },
+      search: nextSearch as never,
       replace: true,
+      resetScroll: false,
     });
   };
 
@@ -221,6 +166,11 @@ function InventoryPage() {
     return sorted;
   }, [dealerPool, year, make, model, monthly, q, sort]);
 
+  const expandedId = useMemo(() => {
+    if (!openSlug) return null;
+    return vehicles.find((v) => v.slug === openSlug)?.id ?? null;
+  }, [openSlug, vehicles]);
+
   const catalogCount = vehicles.length;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -246,14 +196,118 @@ function InventoryPage() {
   }, [paged, expandedId, columns]);
 
   useEffect(() => {
-    setExpandedId(null);
-  }, [dealer, year, make, model, monthly, q, sort, pageSize, currentPage]);
+    if (skipPageSizeClose.current) {
+      skipPageSizeClose.current = false;
+      return;
+    }
+    if (!openSlug) return;
+    void navigate({
+      to: "/",
+      search: inventorySearchParams({
+        dealer: dealer || undefined,
+        make: make || undefined,
+        model: model || undefined,
+        year: year || undefined,
+        monthly: monthly || undefined,
+        q: q || undefined,
+        sort: sort === "price_desc" ? undefined : sort,
+        page: page > 1 ? page : undefined,
+      }) as never,
+      replace: true,
+      resetScroll: false,
+    });
+    // Page size is local UI state; changing it should collapse an open tile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageSize]);
+
+  const currentSearch = inventorySearchParams({
+    dealer: dealer || undefined,
+    make: make || undefined,
+    model: model || undefined,
+    year: year || undefined,
+    monthly: monthly || undefined,
+    q: q || undefined,
+    sort: sort === "price_desc" ? undefined : sort,
+    page: page > 1 ? page : undefined,
+  });
+
+  useEffect(() => {
+    if (loading || !openSlug) return;
+    const inFiltered = filtered.findIndex((v) => v.slug === openSlug);
+    if (inFiltered < 0) {
+      const inCatalog = vehicles.some((v) => v.slug === openSlug);
+      if (inCatalog && (dealer || year || make || model || monthly || q)) {
+        revealSlug.current = openSlug;
+        void navigate({
+          to: "/vehicle/$slug",
+          params: { slug: openSlug },
+          search: {} as never,
+          replace: true,
+          resetScroll: false,
+        });
+      }
+      return;
+    }
+    const pageNeeded = Math.floor(inFiltered / pageSize) + 1;
+    if (pageNeeded !== currentPage) {
+      revealSlug.current = openSlug;
+      void navigate({
+        to: "/vehicle/$slug",
+        params: { slug: openSlug },
+        search: inventorySearchParams({ ...currentSearch, page: pageNeeded > 1 ? pageNeeded : undefined }) as never,
+        replace: true,
+        resetScroll: false,
+      });
+      return;
+    }
+    revealSlug.current = null;
+  }, [
+    loading,
+    openSlug,
+    filtered,
+    vehicles,
+    pageSize,
+    currentPage,
+    dealer,
+    year,
+    make,
+    model,
+    monthly,
+    q,
+    navigate,
+    currentSearch,
+  ]);
+
+  const openVehicle = (vehicle: VehicleCardType) => {
+    void navigate({
+      to: "/vehicle/$slug",
+      params: { slug: vehicle.slug },
+      search: currentSearch as never,
+      resetScroll: false,
+    });
+  };
+
+  const closeVehicle = () => {
+    void navigate({
+      to: "/",
+      search: currentSearch as never,
+      replace: true,
+      resetScroll: false,
+    });
+  };
 
   const goToPage = (next: number) => {
     const clamped = Math.min(Math.max(1, next), pageCount);
     if (clamped === currentPage) return;
-    patchSearch({ page: clamped > 1 ? clamped : undefined }, false);
-    setExpandedId(null);
+    void navigate({
+      to: "/",
+      search: inventorySearchParams({
+        ...currentSearch,
+        page: clamped > 1 ? clamped : undefined,
+      }) as never,
+      replace: Boolean(openSlug),
+      resetScroll: false,
+    });
     requestAnimationFrame(() => {
       gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -266,7 +320,7 @@ function InventoryPage() {
   );
   const clearFilters = () => {
     setQueryDraft("");
-    void navigate({ search: {}, replace: true });
+    void navigate({ to: "/", search: {} as never, replace: true, resetScroll: false });
   };
 
   const wa = whatsappHref();
@@ -427,7 +481,11 @@ function InventoryPage() {
                   index={i}
                   expanded={expandedId === v.id}
                   onToggleLease={() => {
-                    setExpandedId((id) => (id === v.id ? null : v.id));
+                    if (expandedId === v.id) closeVehicle();
+                    else openVehicle(v);
+                  }}
+                  onLearnMore={() => {
+                    if (expandedId !== v.id) openVehicle(v);
                   }}
                   quoteSettings={quoteSettings}
                 />
