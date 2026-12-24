@@ -44,7 +44,9 @@ test("handoff source drops dealer email on public leads", () => {
   const handoff = readFileSync(new URL("../src/lib/crm/handoff.ts", import.meta.url), "utf8");
   assert.match(handoff, /email: ""/);
   assert.match(handoff, /notifyDealer: false/);
-  assert.match(handoff, /palmetto_consumer/);
+  assert.match(handoff, /channel: "palmetto_consumer"/);
+  assert.match(handoff, /source: input\.source \|\| "apply_now"/);
+  assert.doesNotMatch(handoff, /source: publicLead \? "palmetto_consumer"/);
   const partner = readFileSync(new URL("../src/lib/crm/partner.ts", import.meta.url), "utf8");
   assert.match(partner, /source: "dealer_desk"/);
 });
