@@ -51,6 +51,7 @@ test("desktop keeps the in-place card and three columns", () => {
 test("shopper quote UI uses a sheet, quote-first order, and height-based chrome", () => {
   const page = read("src/components/inventory/inventory-page.tsx");
   const card = read("src/components/inventory/vehicle-card.tsx");
+  const pill = read("src/components/inventory/province-select.tsx");
   const sheet = read("src/components/inventory/quote-sheet.tsx");
   const header = read("src/components/layout/header.tsx");
   const css = read("src/styles.css");
@@ -69,7 +70,9 @@ test("shopper quote UI uses a sheet, quote-first order, and height-based chrome"
   assert.match(card, /Apply now/);
   assert.match(card, /‹/);
   assert.match(card, />\s*Back\s*</);
-  assert.match(card, /Select your province to see tax/);
+  assert.match(pill, /Choose province/);
+  assert.match(card, /Pick province/);
+  assert.match(card, /ProvincePill/);
   assert.doesNotMatch(card, /Close\n            <\/button>\n            <button[\s\S]*Apply now/);
   assert.match(header, /innerHeight <= 500/);
   assert.match(css, /max-height: 500px/);

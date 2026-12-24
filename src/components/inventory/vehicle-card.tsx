@@ -22,7 +22,7 @@ import {
   readShopperProvince,
   writeShopperProvince,
 } from "@/lib/leasing/shopper-province";
-import { ProvinceSelect } from "@/components/inventory/province-select";
+import { ProvincePill, ProvinceSelect } from "@/components/inventory/province-select";
 import { getVehicleGallery, submitLeaseQuote } from "@/lib/leasing/queries";
 import {
   buildVehicleGalleryPool,
@@ -324,6 +324,7 @@ export function VehicleQuotePanel({
   const [galleryLoading, setGalleryLoading] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const provinceSelectRef = useRef<HTMLSelectElement>(null);
   const sheet = presentation === "sheet";
   const title = vehicleDisplayTitle(vehicle);
 
@@ -485,16 +486,39 @@ export function VehicleQuotePanel({
     ["VIN", vehicle.vin ? `…${vehicle.vin.slice(-6)}` : "—"],
   ].filter(([, v]) => v && v !== "—") as [string, string][];
 
+  const openProvincePicker = () => {
+    const visible = [...document.querySelectorAll<HTMLSelectElement>('select[aria-label="Province"]')].find(
+      (node) => node.getClientRects().length > 0 && !node.closest("form"),
+    );
+    const el = visible ?? provinceSelectRef.current;
+    if (!el) return;
+    el.focus();
+    if (typeof el.showPicker === "function") {
+      try {
+        el.showPicker();
+        return;
+      } catch {
+        /* some browsers block showPicker */
+      }
+    }
+    el.click();
+  };
+
   const monthlyBlock = (
     <div>
-      <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Est. monthly</p>
-      <p
-        key={quote.monthlyPaymentCents}
-        className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 short:text-2xl"
-      >
-        {formatCadExact(quote.monthlyPaymentCents)}
-        <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Est. monthly</p>
+          <p
+            key={quote.monthlyPaymentCents}
+            className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 short:text-2xl"
+          >
+            {formatCadExact(quote.monthlyPaymentCents)}
+            <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
+          </p>
+        </div>
+        <ProvincePill value={province} onChange={setProvince} selectRef={provinceSelectRef} />
+      </div>
       {taxQuote ? (
         <>
           <p className="text-[11px] text-fg-subtle">Before tax · {PLUS_APPLICABLE_TAX}</p>
@@ -593,16 +617,6 @@ export function VehicleQuotePanel({
     </div>
   );
 
-  const provinceBlock = (
-    <div className="max-w-xs short:max-w-none">
-      <ProvinceSelect
-        value={province}
-        onChange={setProvince}
-        placeholder="Select your province to see tax"
-      />
-    </div>
-  );
-
   const summaryBlock = (
     <dl className="grid grid-cols-3 gap-2 rounded-[var(--radius-lg)] bg-surface-2/70 px-2.5 py-2 text-center">
       <div>
@@ -616,7 +630,17 @@ export function VehicleQuotePanel({
       <div>
         <dt className="text-[10px] tracking-wide text-fg-subtle uppercase">Total with tax</dt>
         <dd className="mt-0.5 text-[12px] font-medium tabular-nums text-fg">
-          {taxQuote ? `${formatCadExact(taxQuote.monthlyAllInCents)}/mo` : "—"}
+          {taxQuote ? (
+            `${formatCadExact(taxQuote.monthlyAllInCents)}/mo`
+          ) : (
+            <button
+              type="button"
+              onClick={openProvincePicker}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Pick province
+            </button>
+          )}
         </dd>
       </div>
     </dl>
@@ -830,9 +854,10 @@ export function VehicleQuotePanel({
                 <>
                   <div className="short:hidden">{monthlyBlock}</div>
                   {termBlock}
-                  {downBlock}
-                  {kmBlock}
-                  {provinceBlock}
+                  <div className="grid grid-cols-1 gap-2.5 short:grid-cols-2 short:gap-3">
+                    {downBlock}
+                    {kmBlock}
+                  </div>
                   <div className="short:hidden">{summaryBlock}</div>
                   <div className="short:hidden">{galleryStrip}</div>
                   <div className="hidden pt-1 short:block">{applyButton("h-11")}</div>
@@ -861,7 +886,6 @@ export function VehicleQuotePanel({
                 {downBlock}
                 {kmBlock}
               </div>
-              {provinceBlock}
               {summaryBlock}
               {galleryStrip}
               {detailsBlock}

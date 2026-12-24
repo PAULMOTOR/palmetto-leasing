@@ -1,6 +1,6 @@
 /**
  * Shopper tax province. Never inferred from IP, geolocation, locale, or dealer.
- * Empty until the visitor chooses one. Remembered for this browser tab session.
+ * Empty until the visitor chooses one. Remembered in this browser (localStorage).
  * Public CRM handoff always uses a 2-letter code — never a full name, never slice(0, 2).
  */
 import { LEASE_PROVINCES } from "./tax";
@@ -46,25 +46,45 @@ export function isLeaseProvince(code: string | null | undefined): boolean {
   return Boolean(normalizeShopperProvince(code));
 }
 
-export function readShopperProvince(): string {
-  if (typeof sessionStorage === "undefined") return "";
-  try {
-    return normalizeShopperProvince(sessionStorage.getItem(SHOPPER_PROVINCE_KEY));
-  } catch {
-    return "";
+function readStoredProvince(): string {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const saved = normalizeShopperProvince(localStorage.getItem(SHOPPER_PROVINCE_KEY));
+      if (saved) return saved;
+    } catch {
+      /* private mode / blocked storage */
+    }
   }
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      return normalizeShopperProvince(sessionStorage.getItem(SHOPPER_PROVINCE_KEY));
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+export function readShopperProvince(): string {
+  return readStoredProvince();
 }
 
 export function writeShopperProvince(code: string): void {
-  if (typeof sessionStorage === "undefined") return;
-  try {
-    const value = normalizeShopperProvince(code);
-    if (!value) {
-      sessionStorage.removeItem(SHOPPER_PROVINCE_KEY);
-      return;
+  const value = normalizeShopperProvince(code);
+  if (typeof localStorage !== "undefined") {
+    try {
+      if (!value) localStorage.removeItem(SHOPPER_PROVINCE_KEY);
+      else localStorage.setItem(SHOPPER_PROVINCE_KEY, value);
+    } catch {
+      /* private mode / blocked storage */
     }
-    sessionStorage.setItem(SHOPPER_PROVINCE_KEY, value);
-  } catch {
-    /* private mode / blocked storage */
+  }
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      if (!value) sessionStorage.removeItem(SHOPPER_PROVINCE_KEY);
+      else sessionStorage.setItem(SHOPPER_PROVINCE_KEY, value);
+    } catch {
+      /* private mode / blocked storage */
+    }
   }
 }
