@@ -3,7 +3,7 @@
  * program schedule in `calculateLease`. The monthly payment itself comes from
  * the CRM engine (`quoteCrm` / Excel PMT) at 7.99% APR, pre-tax.
  *
- * Dealer desk continues to call `quoteCrm` directly with provincial tax.
+ * Shopper quotes use this public 7.99% path.
  */
 import {
   calculateLease,

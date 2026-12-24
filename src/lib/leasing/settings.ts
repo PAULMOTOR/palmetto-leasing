@@ -14,13 +14,6 @@ const ADMIN_PIN = () => process.env.ADMIN_PIN?.trim() || "palmetto";
 
 export { loadQuoteSettings };
 
-export {
-  dealerPortalLogin,
-  getDealerPortal,
-  listActiveDealersForLogin,
-  requestImageFix,
-} from "@/lib/dealer/portal";
-
 export const getQuoteSettings = createServerFn({ method: "GET" }).handler(async () => {
   return loadQuoteSettingsAsync();
 });
@@ -55,26 +48,6 @@ export const verifyAdminPin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     if (data.pin !== ADMIN_PIN()) return { ok: false as const };
     return { ok: true as const, token: "admin-ok" as const };
-  });
-
-export const updateDealerPortalSettings = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        token: z.string().min(1),
-        referralFeeBps: z.number().int().min(0).max(1000),
-        quoteRateOffsetBps: z.number().int().min(-500).max(500),
-      })
-      .parse(input),
-  )
-  .handler(async ({ data }) => {
-    if (!data.token.startsWith("dealer:")) throw new Error("Unauthorized");
-    return {
-      ok: true as const,
-      message: "Saved for this session. Wire to CRM handoff for permanent dealer economics.",
-      referralFeeBps: data.referralFeeBps,
-      quoteRateOffsetBps: data.quoteRateOffsetBps,
-    };
   });
 
 export const clientLookup = createServerFn({ method: "POST" })

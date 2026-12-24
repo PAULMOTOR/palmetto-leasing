@@ -89,10 +89,6 @@ export function Footer() {
               </button>
             </>
           ) : null}
-          <span aria-hidden>·</span>
-          <Link to="/login" className="transition-colors hover:text-fg">
-            {t("dealerLogin")}
-          </Link>
         </p>
         <p className="text-[11px] text-fg-subtle">
           <a

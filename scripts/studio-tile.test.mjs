@@ -252,60 +252,22 @@ test("Renders tab only lists live listings and rotates a dead-URL sweep", () => 
   assert.match(vercel, /\/api\/cron\/sweep/);
 });
 
-test("dealer control centre has no inventory link and assigns the signed-in employee", () => {
-  const shell = readFileSync(new URL("../src/components/desk/shell.tsx", import.meta.url), "utf8");
-  const partner = readFileSync(new URL("../src/lib/crm/partner.ts", import.meta.url), "utf8");
-  const access = readFileSync(new URL("../src/lib/desk/access.ts", import.meta.url), "utf8");
+test("admin dealer records stay, without dealer login controls", () => {
   const schema = readFileSync(new URL("../src/lib/db/ensure-portal-schema.ts", import.meta.url), "utf8");
-  const neu = readFileSync(new URL("../src/routes/desk/$slug/new.tsx", import.meta.url), "utf8");
-  const people = readFileSync(new URL("../src/routes/desk/$slug/people.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(shell, /to="\/"/);
-  assert.doesNotMatch(shell, />Inventory</);
-  assert.match(shell, /Sign out/);
-  assert.match(shell, /New deal/);
-  assert.match(shell, /Quotes/);
-  assert.match(partner, /assignPaulMotorRep: false/);
-  assert.match(partner, /stage: "quoted"/);
-  assert.match(partner, /kind: "dealer_user"/);
-  assert.match(partner, /deleteDeskDeal/);
-  assert.match(access, /user: DealerUser/);
-  assert.match(schema, /dealer_users/);
-  assert.match(schema, /crm_onboard_url/);
-  assert.match(neu, /Save quote/);
-  assert.match(neu, /First name/);
-  assert.match(neu, /Last name/);
-  assert.match(neu, /inputMode="decimal"/);
-  assert.doesNotMatch(neu, /type="number"/);
-  assert.match(people, /Add person/);
-  assert.match(people, /Delete/);
-  assert.match(shell, /Team/);
-  const stages = readFileSync(new URL("../src/lib/desk/stages.ts", import.meta.url), "utf8");
-  assert.match(stages, /quoted/);
-  assert.match(stages, /compliance/);
-  const pill = readFileSync(new URL("../src/components/desk/stage-pill.tsx", import.meta.url), "utf8");
-  assert.match(pill, /StagePill/);
-  const hero = readFileSync(new URL("../src/lib/desk/hero.ts", import.meta.url), "utf8");
-  assert.match(hero, /heroShotByVin/);
-  assert.match(hero, /creditAppMail/);
-  assert.match(hero, /Open credit app/);
-  assert.match(hero, /modelKey/);
-  assert.match(hero, /studioTilePath/);
   const calc = readFileSync(new URL("../src/lib/leasing/calc.ts", import.meta.url), "utf8");
-  assert.match(calc, /DESK_MIN_APR = 0\.0699/);
+  const adminDealers = readFileSync(new URL("../src/lib/admin/dealers.ts", import.meta.url), "utf8");
+  const admin = readFileSync(new URL("../src/routes/admin.tsx", import.meta.url), "utf8");
+  assert.match(schema, /crm_onboard_url/);
   assert.match(calc, /DESK_DEFAULT_APR = 0\.0799/);
   assert.match(calc, /maxKmForPrice/);
-  assert.match(calc, /DESK_RESIDUAL_CAP/);
-  assert.match(calc, /DESK_MIN_DOWN_RATE = 0\.05/);
-  assert.match(neu, /Selling price before tax/);
-  assert.match(neu, /Lessee tax province/);
-  assert.match(neu, /before tax/);
-  const adminDealers = readFileSync(new URL("../src/lib/admin/dealers.ts", import.meta.url), "utf8");
   assert.match(adminDealers, /show_commission/);
   assert.match(adminDealers, /commission_pct/);
-  assert.match(adminDealers, /portal_pin/);
   assert.match(adminDealers, /show_handling/);
   assert.match(schema, /show_handling/);
+  assert.doesNotMatch(admin, /Dealer login password/);
+  assert.doesNotMatch(admin, /People \+/);
 });
+
 
 test("re-render bumps a versioned tile filename", () => {
   const thumbs = readFileSync(new URL("../src/lib/leasing/thumb-url.ts", import.meta.url), "utf8");

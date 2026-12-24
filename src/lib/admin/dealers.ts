@@ -21,7 +21,6 @@ export type AdminDealer = {
   show_commission: boolean;
   commission_pct: number;
   crm_onboard_url: string;
-  portal_pin: string;
   show_handling: boolean;
   autotrader_dealer_id: string;
   crawl_enabled: boolean;
@@ -61,7 +60,6 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         show_commission: boolean | null;
         commission_pct: number | string | null;
         crm_onboard_url: string | null;
-        portal_pin: string | null;
         show_handling: boolean | null;
         autotrader_dealer_id: string | null;
         crawl_enabled: boolean | null;
@@ -74,7 +72,6 @@ export const listAdminDealers = createServerFn({ method: "GET" })
           coalesce(d.show_commission, false) as show_commission,
           coalesce(d.commission_pct, 1) as commission_pct,
           coalesce(d.crm_onboard_url, '') as crm_onboard_url,
-          coalesce(d.portal_pin, '') as portal_pin,
           coalesce(d.show_handling, true) as show_handling,
           coalesce(d.autotrader_dealer_id, '') as autotrader_dealer_id,
           coalesce(d.crawl_enabled, false) as crawl_enabled,
@@ -91,7 +88,6 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         show_commission: Boolean(r.show_commission),
         commission_pct: Number(r.commission_pct) || 0,
         crm_onboard_url: r.crm_onboard_url || "",
-        portal_pin: (r.portal_pin || "").trim(),
         show_handling: r.show_handling !== false,
         autotrader_dealer_id: r.autotrader_dealer_id || "",
         crawl_enabled: Boolean(r.crawl_enabled),
@@ -113,7 +109,6 @@ export const listAdminDealers = createServerFn({ method: "GET" })
         show_commission: false,
         commission_pct: 1,
         crm_onboard_url: "",
-        portal_pin: "",
         show_handling: !/ferrari/i.test(d.name) || !/alberta/i.test(d.name),
         autotrader_dealer_id: "",
         crawl_enabled: d.active,
@@ -142,7 +137,6 @@ export const updateDealer = createServerFn({ method: "POST" })
         show_commission: z.boolean().optional(),
         commission_pct: z.number().min(0).max(20).optional(),
         crm_onboard_url: z.string().max(500).optional(),
-        portal_pin: z.string().min(4).max(64).optional(),
         show_handling: z.boolean().optional(),
       })
       .parse(input),
@@ -165,7 +159,6 @@ export const updateDealer = createServerFn({ method: "POST" })
         show_commission = coalesce(${data.show_commission ?? null}, show_commission),
         commission_pct = coalesce(${data.commission_pct ?? null}, commission_pct),
         crm_onboard_url = coalesce(${data.crm_onboard_url ?? null}, crm_onboard_url),
-        portal_pin = coalesce(${data.portal_pin ?? null}, portal_pin),
         show_handling = coalesce(${data.show_handling ?? null}, show_handling),
         crawl_enabled = coalesce(${data.crawl_enabled ?? null}, crawl_enabled),
         gallery_allowed = coalesce(${data.gallery_allowed ?? null}, gallery_allowed)
