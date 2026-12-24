@@ -384,6 +384,7 @@ async function runInventoryCrawlInner(opts?: {
           },
           referencePhotoUrls: photos,
           listingPhotosArePlaceholder: false,
+          storedPicks: parseSpecs(item.specs_json).tilePickJson,
         });
         if (imag.ok && imag.url && isStudioThumbUrl(imag.url)) {
           const source = imag.source || (actual && imag.mode === "edit" ? "photographed" : "inferred");
@@ -396,6 +397,7 @@ async function runInventoryCrawlInner(opts?: {
             tileQcAction: imag.tileQcAction || "pass",
             tileQcPending: imag.tileQc === "pending" ? "1" : "",
             tileQcRev: "1",
+            ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
           };
           delete specs.imagineQaFails;
           delete specs.imagineSkip;
@@ -422,6 +424,17 @@ async function runInventoryCrawlInner(opts?: {
           notes.push(`Imagine QA ${item.id}: ${imag.error || "rejected"}`);
         } else if (imag.error) {
           notes.push(`Imagine ${item.id}: ${imag.error}`);
+          if (imag.picks || imag.tileNeeds) {
+            const specs = {
+              ...parseSpecs(item.specs_json),
+              ...(imag.picks ? { tilePickJson: JSON.stringify(imag.picks) } : {}),
+              ...(imag.tileNeeds ? { tileNeeds: imag.tileNeeds } : {}),
+            };
+            await sql`
+              update vehicles set specs_json = ${JSON.stringify(specs)}, updated_at = now()
+              where id = ${item.id}
+            `;
+          }
           const httpPhotos = photos.filter((p) => /^https?:\/\//i.test(p));
           const autoscoutOnly =
             httpPhotos.length > 0 &&

@@ -86,6 +86,8 @@ export async function qcNewStudioTile(opts: {
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   /** Rear listing photo, used only to see whether the real car has a wing. */
   rearDataUri?: string;
+  /** Rear-pick spoiler reading. "no" fails a tile that shows a wing. */
+  rearSpoiler?: "yes" | "no" | "unclear";
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
   let pixel = scoreTileDataUri(dataUri);
@@ -191,7 +193,7 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  const wingFail = inventedRearWing(dataUri, opts.rearDataUri, vision.rearWing);
+  const wingFail = inventedRearWing(dataUri, opts.rearDataUri, vision.rearWing, opts.rearSpoiler);
   if (wingFail) {
     return {
       ok: false,
@@ -243,10 +245,13 @@ function inventedRearWing(
   tileDataUri: string,
   rearDataUri: string | undefined,
   visionWing: boolean,
+  rearSpoiler?: "yes" | "no" | "unclear",
 ): string | null {
   const tile = decodeJpegDataUri(tileDataUri);
   const tileWing = Boolean(tile && rearWingLikely(tile)) || visionWing;
   if (!tileWing) return null;
+  if (rearSpoiler === "no") return "invented rear wing; rear photo shows none";
+  if (rearSpoiler === "yes") return null;
   if (!rearDataUri) return null;
   const rear = decodeJpegDataUri(rearDataUri);
   if (!rear || !findCarBox(rear)) return null;

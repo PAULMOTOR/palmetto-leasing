@@ -82,6 +82,7 @@ export function RendersPanel({
   const [q, setQ] = useState(initialQuery);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [uploads, setUploads] = useState<Record<string, Triple>>({});
+  const [picking, setPicking] = useState<{ id: string; slot: Slot } | null>(null);
   const [dealerId, setDealerId] = useState("");
   const [batching, setBatching] = useState(false);
   const [flagged, setFlagged] = useState<
@@ -247,6 +248,17 @@ export function RendersPanel({
     }
   }
 
+  async function postPick(vehicleId: string, body: Record<string, string>) {
+    const res = await fetch("/api/admin/tile-picks", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, vehicleId, ...body }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || data.ok === false) throw new Error(data.error || "Could not save photo pick");
+    await load();
+  }
+
   async function onPick(rowId: string, slot: Slot, file: File | undefined) {
     if (!file) return;
     try {
@@ -325,7 +337,9 @@ export function RendersPanel({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((r) => {
             const u = uploads[r.id] || {};
-            const ready = Boolean(u.front && u.rear && u.interior);
+            const frontReady = Boolean(u.front || r.picks?.front?.url);
+            const rearReady = Boolean(u.rear || r.picks?.rear?.url);
+            const ready = frontReady && rearReady;
             const busy = busyId === r.id;
             return (
               <article
@@ -378,6 +392,22 @@ export function RendersPanel({
                       {r.tileQcReason ? ` · ${r.tileQcReason}` : ""}
                     </p>
                   ) : null}
+                  {r.tileNeeds ? <p className="text-[11px] text-fg">{r.tileNeeds}</p> : null}
+                  {!r.picks ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={() =>
+                        void postPick(r.id, { action: "classify" }).catch((err) =>
+                          toast.error(err instanceof Error ? err.message : "Could not identify photos"),
+                        )
+                      }
+                    >
+                      Identify photos
+                    </Button>
+                  ) : null}
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
@@ -385,29 +415,81 @@ export function RendersPanel({
                         ["rear", "Rear 3/4"],
                         ["interior", "Seats"],
                       ] as const
-                    ).map(([slot, label]) => (
-                      <label
-                        key={slot}
-                        className="relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-border bg-canvas text-[9px] text-fg-subtle"
-                      >
-                        {u[slot] ? (
-                          <img src={u[slot]} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                        ) : (
-                          <>
-                            <Upload className="mb-0.5 size-3" />
+                    ).map(([slot, label]) => {
+                      const pick = slot === "interior" ? r.picks?.seats : r.picks?.[slot];
+                      const shown = u[slot] || pick?.url;
+                      const review = pick && pick.source === "auto" && pick.band === "weak";
+                      return (
+                        <div key={slot} className="space-y-1">
+                          <button
+                            type="button"
+                            className="relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-border bg-canvas text-[9px] text-fg-subtle"
+                            onClick={() => setPicking({ id: r.id, slot })}
+                          >
+                            {shown ? (
+                              <img src={shown} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
+                            ) : (
+                              <>
+                                <Upload className="mb-0.5 size-3" />
+                                {label}
+                              </>
+                            )}
+                          </button>
+                          <p className="text-[9px] leading-tight text-fg-subtle">
                             {label}
-                          </>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          onChange={(e) => void onPick(r.id, slot, e.target.files?.[0])}
-                        />
-                      </label>
-                    ))}
+                            {pick ? ` · ${Math.round(pick.confidence * 100)}% · ${review ? "needs review" : pick.source}` : ""}
+                          </p>
+                          {slot === "rear" && r.picks ? (
+                            <p className="text-[9px] text-fg-subtle">
+                              {r.picks.spoiler === "yes" ? "Wing seen" : r.picks.spoiler === "no" ? "No wing" : "Wing unclear"}
+                            </p>
+                          ) : null}
+                          {review ? (
+                            <button
+                              type="button"
+                              className="text-[9px] text-fg underline"
+                              onClick={() =>
+                                void postPick(r.id, { action: "confirm", slot: slot === "interior" ? "seats" : slot }).catch(
+                                  (err) => toast.error(err instanceof Error ? err.message : "Could not confirm"),
+                                )
+                              }
+                            >
+                              Confirm
+                            </button>
+                          ) : null}
+                          <label className="block cursor-pointer text-[9px] text-fg-subtle underline">
+                            Upload
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => void onPick(r.id, slot, e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
+                      );
+                    })}
                   </div>
-                  {ready ? (
+                  {picking?.id === r.id ? (
+                    <div className="grid max-h-40 grid-cols-4 gap-1 overflow-auto">
+                      {r.gallery.map((url) => (
+                        <button
+                          key={url}
+                          type="button"
+                          className="aspect-square overflow-hidden rounded border border-border"
+                          onClick={() => {
+                            const slot = picking.slot === "interior" ? "seats" : picking.slot;
+                            void postPick(r.id, { action: "assign", slot, photoUrl: url })
+                              .then(() => setPicking(null))
+                              .catch((err) => toast.error(err instanceof Error ? err.message : "Could not assign photo"));
+                          }}
+                        >
+                          <img src={url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {u.front && u.rear ? (
                     <Button
                       size="sm"
                       variant="secondary"

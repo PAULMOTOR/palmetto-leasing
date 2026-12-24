@@ -7,7 +7,7 @@ const INTERIOR_RE =
   /interior|cabin|seat|cockpit|dash|dashboard|console|leather|steering|wheel.?int|upholst|rear.?seat|front.?seat|door.?panel|headliner|suede|alcantara/i;
 
 const REAR_RE =
-  /(?:^|[\/_-])(rear|back|behind|aft|tail|stern|engine.?cover|louver|decklid|boot|trunk)(?:[\/_.-]|$)|3[-_]?4|three[-_]?quarter|rear[-_]?qtr|side[-_]?rear/i;
+  /(?:^|[\/_-])(rear|back|behind|aft|tail|stern|engine.?cover|louver|decklid|boot|trunk)(?:[\/_.-]|$)|rear[-_]?qtr|side[-_]?rear/i;
 
 const FRONT_RE =
   /(?:^|[\/_-])(front|grille|fascia|headlight|nose|forward)(?:[\/_.-]|$)|front[-_]?3|front[-_]?qtr|3[-_]?4[-_]?front/i;
