@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { RendersPanel } from "@/components/admin/renders-panel";
+import { InventoryScreeningPanel } from "@/components/admin/inventory-screening";
 import { DealerPeople } from "@/components/admin/dealer-people";
 
 export const Route = createFileRoute("/admin")({
@@ -351,6 +352,8 @@ function AdminPage() {
           }}
         />
       )}
+
+      {token && <InventoryScreeningPanel token={token} />}
 
       {runs.length > 0 && (
         <div className="mb-6 overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface">

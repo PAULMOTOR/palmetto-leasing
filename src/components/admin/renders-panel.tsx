@@ -476,6 +476,10 @@ export function RendersPanel({
                   <p className="text-[12px] tabular-nums text-fg-muted">
                     {formatCad(r.priceCents)} · {formatNumber(r.mileage)} km
                   </p>
+                  <p className="text-[11px] leading-snug text-fg-muted">
+                    Tier {r.screeningTier === "excluded" ? "Excluded" : r.screeningTier === "unknown" ? "Unknown" : r.screeningTier}
+                    {r.screeningReason ? ` · ${r.screeningReason}` : ""}
+                  </p>
                   <Button
                     size="sm"
                     className="w-full"
