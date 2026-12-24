@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/live-rerender",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/ad-alerts",
+      "schedule": "*/10 * * * *"
     }
   ],
   "headers": [

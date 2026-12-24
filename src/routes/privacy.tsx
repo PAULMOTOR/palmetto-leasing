@@ -46,6 +46,11 @@ function PrivacyPage() {
             Advertising and analytics cookies, and click IDs such as gclid, when those tools are
             turned on and, in Quebec, when you consent.
           </li>
+          <li>
+            For Google Ads visits, a first-party session record of pages, cars, and actions such as
+            opening a quote or starting an application. In Quebec, if consent is refused, that
+            record stays anonymous and does not include city or a Clarity link.
+          </li>
         </ul>
       </section>
       <section>

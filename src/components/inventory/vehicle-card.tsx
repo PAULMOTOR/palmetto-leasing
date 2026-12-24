@@ -340,7 +340,15 @@ export function VehicleQuotePanel({
   const { consent: cookieConsent } = useConsent();
 
   useEffect(() => {
-    trackQuoteOpen({ vehicle_id: vehicle.id, slug: vehicle.slug });
+    trackQuoteOpen({
+      vehicle_id: vehicle.id,
+      slug: vehicle.slug,
+      vehicle_label: title,
+      term: termMonths,
+      down: Math.round(downRate * 100),
+      km: kmPerYear,
+      province,
+    });
   }, [vehicle.id, vehicle.slug]);
 
   const quote = useMemo(
@@ -481,6 +489,7 @@ export function VehicleQuotePanel({
       void trackApplySubmit({
         email,
         phone,
+        name: `${first} ${last}`,
         allowEnhancedConversions: cookieConsent.ads,
       });
       toast.success("Application submitted", {

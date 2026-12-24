@@ -20,6 +20,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ShopperIndexRouteImport } from './routes/_shopper.index'
+import { Route as ApiTrackRouteImport } from './routes/api/track'
 import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
@@ -34,6 +35,7 @@ import { Route as ApiAdminThumbsRouteImport } from './routes/api/admin/thumbs'
 import { Route as ApiAdminTilePicksRouteImport } from './routes/api/admin/tile-picks'
 import { Route as ApiAdminTileQcRouteImport } from './routes/api/admin/tile-qc'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronAdAlertsRouteImport } from './routes/api/cron/ad-alerts'
 import { Route as ApiCronCrawlRouteImport } from './routes/api/cron/crawl'
 import { Route as ApiCronLiveRerenderRouteImport } from './routes/api/cron/live-rerender'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
@@ -97,6 +99,11 @@ const ShopperIndexRoute = ShopperIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => ShopperRoute,
+} as any)
+const ApiTrackRoute = ApiTrackRouteImport.update({
+  id: '/api/track',
+  path: '/api/track',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DeskSlugRoute = DeskSlugRouteImport.update({
   id: '/desk/$slug',
@@ -168,6 +175,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronAdAlertsRoute = ApiCronAdAlertsRouteImport.update({
+  id: '/api/cron/ad-alerts',
+  path: '/api/cron/ad-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronCrawlRoute = ApiCronCrawlRouteImport.update({
   id: '/api/cron/crawl',
   path: '/api/cron/crawl',
@@ -225,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/track': typeof ApiTrackRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
@@ -239,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/ad-alerts': typeof ApiCronAdAlertsRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -259,6 +273,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/track': typeof ApiTrackRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
@@ -273,6 +288,7 @@ export interface FileRoutesByTo {
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/ad-alerts': typeof ApiCronAdAlertsRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -295,6 +311,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/track': typeof ApiTrackRoute
   '/desk/$slug': typeof DeskSlugRouteWithChildren
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
@@ -310,6 +327,7 @@ export interface FileRoutesById {
   '/api/admin/tile-picks': typeof ApiAdminTilePicksRoute
   '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/ad-alerts': typeof ApiCronAdAlertsRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -333,6 +351,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/track'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
@@ -347,6 +366,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-picks'
     | '/api/admin/tile-qc'
     | '/api/auth/$'
+    | '/api/cron/ad-alerts'
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
@@ -367,6 +387,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/track'
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
@@ -381,6 +402,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-picks'
     | '/api/admin/tile-qc'
     | '/api/auth/$'
+    | '/api/cron/ad-alerts'
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
@@ -402,6 +424,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/track'
     | '/desk/$slug'
     | '/lease/$slug'
     | '/portal/client'
@@ -417,6 +440,7 @@ export interface FileRouteTypes {
     | '/api/admin/tile-picks'
     | '/api/admin/tile-qc'
     | '/api/auth/$'
+    | '/api/cron/ad-alerts'
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
@@ -439,6 +463,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiTrackRoute: typeof ApiTrackRoute
   DeskSlugRoute: typeof DeskSlugRouteWithChildren
   LeaseSlugRoute: typeof LeaseSlugRoute
   PortalClientRoute: typeof PortalClientRoute
@@ -452,6 +477,7 @@ export interface RootRouteChildren {
   ApiAdminTilePicksRoute: typeof ApiAdminTilePicksRoute
   ApiAdminTileQcRoute: typeof ApiAdminTileQcRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronAdAlertsRoute: typeof ApiCronAdAlertsRoute
   ApiCronCrawlRoute: typeof ApiCronCrawlRoute
   ApiCronLiveRerenderRoute: typeof ApiCronLiveRerenderRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
@@ -536,6 +562,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof ShopperIndexRouteImport
       parentRoute: typeof ShopperRoute
+    }
+    '/api/track': {
+      id: '/api/track'
+      path: '/api/track'
+      fullPath: '/api/track'
+      preLoaderRoute: typeof ApiTrackRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/desk/$slug': {
       id: '/desk/$slug'
@@ -633,6 +666,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/ad-alerts': {
+      id: '/api/cron/ad-alerts'
+      path: '/api/cron/ad-alerts'
+      fullPath: '/api/cron/ad-alerts'
+      preLoaderRoute: typeof ApiCronAdAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/crawl': {
@@ -745,6 +785,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiTrackRoute: ApiTrackRoute,
   DeskSlugRoute: DeskSlugRouteWithChildren,
   LeaseSlugRoute: LeaseSlugRoute,
   PortalClientRoute: PortalClientRoute,
@@ -758,6 +799,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminTilePicksRoute: ApiAdminTilePicksRoute,
   ApiAdminTileQcRoute: ApiAdminTileQcRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronAdAlertsRoute: ApiCronAdAlertsRoute,
   ApiCronCrawlRoute: ApiCronCrawlRoute,
   ApiCronLiveRerenderRoute: ApiCronLiveRerenderRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
