@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
 import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY } from "@/lib/leasing/legal";
+import { hreflangLinks } from "@/lib/i18n/head";
 
 export const Route = createFileRoute("/contact")({
   component: ContactPage,
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/contact")({
         content: "Contact Paul Motor Leasing in Montreal.",
       },
     ],
+    links: hreflangLinks("/contact", "/fr/contact"),
   }),
 });
 

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useConsent } from "@/lib/consent/context";
+import { useI18n } from "@/lib/i18n/context";
 
 export function ConsentBanner() {
   const { region, bannerOpen, customiseOpen, acceptAll, refuseAll, saveCustom, setCustomiseOpen } =
     useConsent();
+  const { t, pagePath } = useI18n();
   const [analytics, setAnalytics] = useState(false);
   const [ads, setAds] = useState(false);
 
@@ -20,15 +22,14 @@ export function ConsentBanner() {
       <div className="mx-auto flex max-w-[720px] flex-col gap-3">
         <div>
           <p id="cookie-consent-title" className="text-sm font-medium text-fg">
-            Cookie choices for Quebec visitors
+            {t("cookieTitle")}
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-fg-muted">
-            Quebec’s Law 25 asks for consent before optional analytics or advertising cookies.
-            Necessary cookies still run so the site works. Read our{" "}
-            <Link to="/privacy" className="text-fg underline-offset-2 hover:underline">
-              Privacy
+            {t("cookieBody")}{" "}
+            <Link to={pagePath("privacy")} className="text-fg underline-offset-2 hover:underline">
+              {t("privacy")}
             </Link>{" "}
-            page for details.
+            {t("cookieBodyAfter")}
           </p>
         </div>
 
@@ -41,7 +42,7 @@ export function ConsentBanner() {
                 onChange={(e) => setAnalytics(e.target.checked)}
                 className="mt-0.5"
               />
-              Analytics cookies (visit measurement)
+              {t("analyticsCookies")}
             </label>
             <label className="flex items-start gap-2 text-[12px] text-fg">
               <input
@@ -50,14 +51,14 @@ export function ConsentBanner() {
                 onChange={(e) => setAds(e.target.checked)}
                 className="mt-0.5"
               />
-              Advertising cookies (ad measurement)
+              {t("adsCookies")}
             </label>
             <button
               type="button"
               onClick={() => saveCustom({ analytics, ads })}
               className="inline-flex h-10 items-center justify-center rounded-full bg-fg px-4 text-sm font-medium text-primary-fg"
             >
-              Save choices
+              {t("saveChoices")}
             </button>
           </div>
         ) : null}
@@ -68,21 +69,21 @@ export function ConsentBanner() {
             onClick={acceptAll}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg"
           >
-            Accept
+            {t("accept")}
           </button>
           <button
             type="button"
             onClick={refuseAll}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border bg-surface text-sm font-medium text-fg"
           >
-            Refuse
+            {t("refuse")}
           </button>
           <button
             type="button"
             onClick={() => setCustomiseOpen(!customiseOpen)}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border bg-surface text-sm font-medium text-fg"
           >
-            Customise
+            {t("customise")}
           </button>
         </div>
       </div>

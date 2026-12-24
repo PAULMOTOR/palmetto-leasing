@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
 import { LEGAL_ENTITY } from "@/lib/leasing/legal";
 import { PUBLIC_APR_PCT } from "@/lib/leasing/public-quote";
+import { hreflangLinks } from "@/lib/i18n/head";
 
 export const Route = createFileRoute("/terms")({
   component: TermsPage,
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/terms")({
         content: "Quote and listing terms for Palmetto leasing estimates.",
       },
     ],
+    links: hreflangLinks("/terms", "/fr/conditions"),
   }),
 });
 

@@ -4,6 +4,7 @@ import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { DEFAULT_QUOTE_SETTINGS, type QuoteSettings } from "@/lib/leasing/calc";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { VehicleQuotePanel } from "@/components/inventory/vehicle-card";
+import { useI18n } from "@/lib/i18n/context";
 
 export function QuoteSheet({
   vehicle,
@@ -16,6 +17,7 @@ export function QuoteSheet({
   onClose: () => void;
   originRect: DOMRect | null;
 }) {
+  const { t } = useI18n();
   const title = vehicleDisplayTitle(vehicle);
   const dragStart = useRef<{ y: number; t: number } | null>(null);
   const [dragY, setDragY] = useState(0);
@@ -93,13 +95,13 @@ export function QuoteSheet({
       data-quote-sheet=""
       role="dialog"
       aria-modal="true"
-      aria-label={`Lease quote for ${title}`}
+      aria-label={t("leaseQuoteFor", { title })}
     >
       <button
         type="button"
         className="absolute inset-0 bg-black/35 transition-opacity duration-[var(--motion-fast)]"
         style={{ opacity: entered && !closing ? 1 : 0 }}
-        aria-label="Dismiss quote"
+        aria-label={t("dismissQuote")}
         onClick={requestClose}
       />
       <div

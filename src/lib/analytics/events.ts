@@ -13,6 +13,8 @@ import {
 import { hashedUserData } from "./hash";
 import { enqueueAdEvent } from "./beacon";
 import { ensureTrackSessionId } from "@/lib/ads/session";
+import { localeFromPath } from "@/lib/i18n/locale";
+import { landingVariant, type LandingVariant } from "./variant";
 
 let pendingApplyTransactionId = "";
 
@@ -67,9 +69,17 @@ function fireAdsConversion(
   gtagSafe("event", "conversion", payload);
 }
 
+function eventContext(): { language: "en" | "fr"; variant: LandingVariant } {
+  if (typeof window === "undefined") return { language: "en", variant: "payment" };
+  return {
+    language: localeFromPath(window.location.pathname),
+    variant: landingVariant(window.location.pathname),
+  };
+}
+
 export function trackEvent(name: ShopperEventName, params: EventParams = {}): void {
   if (typeof window === "undefined") return;
-  const clean: Record<string, string | number | boolean> = {};
+  const clean: Record<string, string | number | boolean> = { ...eventContext() };
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) clean[key] = value;
   }

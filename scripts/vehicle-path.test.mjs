@@ -35,4 +35,6 @@ test("slugFromVehiclePath reads a unique car link", () => {
   assert.equal(slugFromVehiclePath("/vehicle/winding-road-2024-ferrari-296-gtb-stk-0574"), "winding-road-2024-ferrari-296-gtb-stk-0574");
   assert.equal(slugFromVehiclePath("/"), null);
   assert.equal(slugFromVehiclePath("/how-it-works"), null);
+  assert.equal(vehiclePath("ferrari-296", "?make=Ferrari", "fr"), "/fr/vehicle/ferrari-296?make=Ferrari");
+  assert.equal(slugFromVehiclePath("/fr/vehicle/ferrari-296"), "ferrari-296");
 });

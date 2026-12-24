@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { POWERED_BY_LINE } from "@/lib/brand";
 import { CONTACT, telHref } from "@/lib/leasing/contact";
+import { useI18n } from "@/lib/i18n/context";
 
 /**
  * Logo is absolutely centered on the same max-width axis as the inventory grid
@@ -11,6 +13,7 @@ import { CONTACT, telHref } from "@/lib/leasing/contact";
  * Small optical nudge: the mark’s trunk sits slightly left of the PNG center.
  */
 export function Header() {
+  const { t, locale, switchPath, pagePath } = useI18n();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -46,20 +49,32 @@ export function Header() {
       }`}
     >
       <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6 short:h-12">
-        <button
-          type="button"
-          onClick={() => setLeaseOpen(true)}
-          className="absolute bottom-2.5 left-4 z-10 text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:bottom-3 sm:left-6 sm:text-[11px] short:bottom-3.5"
-        >
-          Why lease
-        </button>
+        <div className="absolute bottom-2.5 left-4 z-10 flex flex-col items-start gap-1 sm:bottom-3 sm:left-6 short:bottom-3.5">
+          {locale === "fr" ? (
+            <Link
+              to={pagePath("whyLease")}
+              className="text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:text-[11px]"
+            >
+              {t("whyLease")}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setLeaseOpen(true)}
+              className="text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:text-[11px]"
+            >
+              {t("whyLease")}
+            </button>
+          )}
+          <LanguageSwitch />
+        </div>
 
         {/* Dead-center of content column = center of middle inventory card */}
         <button
           type="button"
           onClick={() => setAboutOpen(true)}
           className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 transition-opacity duration-[var(--motion-quick)] hover:opacity-70 sm:bottom-3 short:bottom-1.5 short:flex-row short:gap-1.5"
-          aria-label="About Palmetto"
+          aria-label={t("aboutPalmetto")}
         >
           <img
             src="/palmetto-logo.png"
@@ -89,7 +104,7 @@ export function Header() {
             rel="noopener noreferrer"
             className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block short:hidden"
           >
-            {POWERED_BY_LINE}
+            {locale === "fr" ? t("poweredBy") : POWERED_BY_LINE}
           </a>
         </div>
       </div>
@@ -100,12 +115,42 @@ export function Header() {
   );
 }
 
+function LanguageSwitch() {
+  const { t, locale, switchPath } = useI18n();
+  const frHref = switchPath("fr");
+  const enHref = switchPath("en");
+  return (
+    <p className="text-[10px] font-medium tracking-[0.16em] text-fg-subtle uppercase" aria-label={t("languageSwitch")}>
+      <a
+        href={frHref}
+        className={locale === "fr" ? "text-fg" : "transition-colors hover:text-fg"}
+        hrefLang="fr-CA"
+        lang="fr-CA"
+      >
+        {t("languageFr")}
+      </a>
+      <span aria-hidden className="mx-1">
+        |
+      </span>
+      <a
+        href={enHref}
+        className={locale === "en" ? "text-fg" : "transition-colors hover:text-fg"}
+        hrefLang="en"
+        lang="en"
+      >
+        {t("languageEn")}
+      </a>
+    </p>
+  );
+}
+
 function DialogPortal({ children }: { children: React.ReactNode }) {
   if (typeof document === "undefined") return null;
   return createPortal(children, document.body);
 }
 
 function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -131,7 +176,7 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           className="absolute top-3 right-3 rounded-full p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
-          aria-label="Close"
+          aria-label={t("close")}
         >
           <X className="size-4" />
         </button>
@@ -151,15 +196,13 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           id="about-palmetto-title"
           className="text-center text-base font-medium tracking-tight text-fg sm:text-lg"
         >
-          What is Palmetto?
+          {t("whatIsPalmetto")}
         </h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Palmetto provides lease finance for{" "}
-          <span className="font-medium text-fg">luxury, exotic, and collector cars</span> for Canadian
-          buyers, with <span className="font-medium text-fg">a fast credit review</span>.
+          {t("aboutBody1")}
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Browse inventory, run a live lease estimate, and apply without leaving the site.
+          {t("aboutBody2")}
         </p>
 
         <button
@@ -167,7 +210,7 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           onClick={onClose}
           className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
         >
-          Explore inventory
+          {t("exploreInventory")}
         </button>
       </div>
     </div>
@@ -175,22 +218,13 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const SMART_LEASE_POINTS = [
-  {
-    lead: "You lock in today’s price instead of watching it run away.",
-    rest: "In a rising market, waiting until you have the full cash amount often means paying more for the same car. Leasing lets you secure the vehicle now and still benefit if values keep climbing.",
-  },
-  {
-    lead: "Your capital stays productive.",
-    rest: "Paying cash ties the entire purchase price up in one car. A lease leaves most of that money free to stay invested elsewhere; often at a higher return than the lease cost. Over several years the opportunity-cost difference is usually substantial.",
-  },
-  {
-    lead: "The same money can support a collection, not just one car.",
-    rest: "Instead of putting the full price into a single vehicle, a properly structured lease lets many clients acquire several high-performance or collector cars and still keep flexibility to change vehicles when a better opportunity appears; while often building equity if residuals hold or rise.",
-  },
-];
-
 function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const points = [
+    { lead: t("whyLeaseLead1"), rest: t("whyLeaseRest1") },
+    { lead: t("whyLeaseLead2"), rest: t("whyLeaseRest2") },
+    { lead: t("whyLeaseLead3"), rest: t("whyLeaseRest3") },
+  ];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -222,7 +256,7 @@ function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             className="absolute top-3 right-3 rounded-full p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <X className="size-4" />
           </button>
@@ -231,11 +265,11 @@ function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
             id="lease-smart-title"
             className="pr-8 text-base font-bold tracking-tight text-fg sm:text-lg"
           >
-            Why leasing exotic and collector cars is a smart, strategic move
+            {t("whyLeaseTitle")}
           </h2>
 
           <ul className="mt-5 space-y-4">
-            {SMART_LEASE_POINTS.map((p) => (
+            {points.map((p) => (
               <li key={p.lead} className="flex gap-2.5 text-sm leading-relaxed text-fg-muted">
                 <span className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-fg" />
                 <p>
@@ -250,7 +284,7 @@ function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
           >
-            Browse inventory
+            {t("browseInventory")}
           </button>
         </div>
       </div>

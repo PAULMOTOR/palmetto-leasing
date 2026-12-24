@@ -24,11 +24,20 @@ async function sitemapXml(): Promise<string> {
   const slugs = await loadShopperVehicleSlugs();
   const urls = [
     urlEntry("/", "daily", "1.0"),
+    urlEntry("/fr", "daily", "1.0"),
     urlEntry("/how-it-works", "monthly", "0.6"),
+    urlEntry("/why-lease", "monthly", "0.6"),
+    urlEntry("/fr/pourquoi-le-credit-bail", "monthly", "0.6"),
+    urlEntry("/faq", "monthly", "0.5"),
+    urlEntry("/fr/faq", "monthly", "0.5"),
     urlEntry("/privacy", "monthly", "0.3"),
+    urlEntry("/fr/confidentialite", "monthly", "0.3"),
     urlEntry("/terms", "monthly", "0.3"),
+    urlEntry("/fr/conditions", "monthly", "0.3"),
     urlEntry("/contact", "monthly", "0.3"),
+    urlEntry("/fr/contact", "monthly", "0.3"),
     ...slugs.map((slug) => urlEntry(`/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
+    ...slugs.map((slug) => urlEntry(`/fr/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
