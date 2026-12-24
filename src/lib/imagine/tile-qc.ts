@@ -13,11 +13,11 @@ import {
   findCarBox,
   formatPixelFailure,
   scoreTileDataUri,
-  scoreTileRaster,
   type Raster,
   type TilePixelScore,
 } from "./tile-pixels";
 import { TILE_QC } from "./tile-qc-config";
+import { normaliseCoveTone, reframeThreeQuarterRaster } from "./tile-cove";
 import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
 import { inventedRearWing } from "./tile-wing";
@@ -114,7 +114,8 @@ export async function qcNewStudioTile(opts: {
   };
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
-  let pixel = scoreTileDataUri(dataUri);
+  const threeQuarterPose = opts.pose === "three-quarter-v2";
+  let pixel = scoreTileDataUri(dataUri, threeQuarterPose ? { framing: "three-quarter" } : undefined);
   const rawPixel = pixel;
   if (!pixel) {
     return {
@@ -127,16 +128,40 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  const segmentationUncertain = Boolean(pixel.segmentationUncertain || pixel.fill >= 0.98);
-  if ((pixel.cutoff || pixel.fill >= 0.98) && !segmentationUncertain) {
+  const fillGuard = threeQuarterPose ? 0.97 : 0.98;
+  const segmentationUncertain = Boolean(pixel.segmentationUncertain || pixel.fill >= fillGuard);
+  if ((pixel.cutoff || pixel.fill >= fillGuard) && !segmentationUncertain) {
     return {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: pixel.fill >= 0.98 ? `segmentation failed; ${formatPixelFailure(pixel)}` : formatPixelFailure(pixel),
+      reason: pixel.fill >= fillGuard ? `segmentation failed; ${formatPixelFailure(pixel)}` : formatPixelFailure(pixel),
       dataUri,
       pixel,
     };
+  }
+
+  if (threeQuarterPose) {
+    const raw = decodeJpegDataUri(dataUri);
+    if (raw) {
+      const toned = normaliseCoveTone(raw);
+      if (!toned.ok) {
+        return {
+          ok: false,
+          status: "fail",
+          action: "regenerate",
+          reason: "cove tone needs too much correction",
+          dataUri,
+          pixel,
+          rawPixel,
+        };
+      }
+      const encoded = encodeJpegDataUri(toned.raster, 90);
+      if (encoded) {
+        dataUri = encoded;
+        pixel = scoreTileDataUri(dataUri, { framing: "three-quarter" }) || pixel;
+      }
+    }
   }
 
   // Live overhead tiles are always matted onto the studio. Background pixels come from the template.
@@ -167,7 +192,7 @@ export async function qcNewStudioTile(opts: {
     } else if (!threeQuarter || compositeKeepsCar(rawDataUri, placed)) {
       action = "composite";
       dataUri = placed;
-      pixel = scoreTileDataUri(dataUri);
+      pixel = scoreTileDataUri(dataUri, threeQuarter ? { framing: "three-quarter" } : undefined);
       if (!pixel) {
         return {
           ok: false,
@@ -186,20 +211,8 @@ export async function qcNewStudioTile(opts: {
     const framed = reframeThreeQuarter(dataUri);
     if (framed) {
       dataUri = framed;
-      pixel = scoreTileDataUri(dataUri) || pixel;
+      pixel = scoreTileDataUri(dataUri, { framing: "three-quarter" }) || pixel;
     }
-  }
-
-  if (threeQuarter && coveTooDark(dataUri)) {
-    return {
-      ok: false,
-      status: "fail",
-      action: "regenerate",
-      reason: "cove too dark",
-      dataUri: rawDataUri,
-      pixel: rawPixel,
-      rawPixel,
-    };
   }
 
   const copiedEarly = copiedLightingReference(dataUri, opts.car);
@@ -325,8 +338,7 @@ export async function qcNewStudioTile(opts: {
       !pixel.hardHorizon &&
       !pixel.jaggedHalo &&
       pixel.minMargin >= TILE_QC.minMargin &&
-      pixel.fill >= TILE_QC.targetFill - TILE_QC.fillTolerance &&
-      pixel.fill <= TILE_QC.targetFill + TILE_QC.fillTolerance &&
+      pixel.fill < 0.97 &&
       Math.abs(pixel.centroidOffset.x) <= 0.06 &&
       Math.abs(pixel.centroidOffset.y) <= 0.06,
   );
@@ -485,42 +497,17 @@ function visionFailureReason(vision: TileQa): string {
 function needsReframe(pixel: TilePixelScore): boolean {
   if (pixel.cutoff || !pixel.box) return false;
   if (pixel.minMargin < TILE_QC.minMargin) return true;
-  if (pixel.fill > TILE_QC.targetFill + TILE_QC.fillTolerance) return true;
-  if (pixel.fill < TILE_QC.targetFill - TILE_QC.fillTolerance) return true;
+  if (Math.abs(pixel.centroidOffset.x) > 0.06 || Math.abs(pixel.centroidOffset.y) > 0.06) return true;
   return false;
 }
 
-/** Scale the whole raw frame to the margin target. This is not a matte composite. */
+/** Centre and, if needed, shrink the car. Padding comes from the studio cove. */
 function reframeThreeQuarter(dataUri: string): string | null {
   const src = decodeJpegDataUri(dataUri);
   if (!src) return null;
-  const score = scoreTileRaster(src);
-  if (!score.box || score.cutoff) return null;
-  const side = TILE_QC.outputSide;
-  const box = score.box;
-  const long = Math.max(box.maxX - box.minX + 1, box.maxY - box.minY + 1);
-  let scale = (TILE_QC.targetFill * side) / long;
-  const maxLong = side * (1 - 2 * TILE_QC.minMargin);
-  if (long * scale > maxLong) scale = maxLong / long;
-  const srcCx = (box.minX + box.maxX) / 2;
-  const srcCy = (box.minY + box.maxY) / 2;
-  const floor = cornerFloor(src);
-  const out = new Uint8Array(side * side * 4);
-  for (let i = 0; i < out.length; i += 4) {
-    out[i] = floor.r;
-    out[i + 1] = floor.g;
-    out[i + 2] = floor.b;
-    out[i + 3] = 255;
-  }
-  for (let y = 0; y < side; y++) {
-    const sy = srcCy + (y + 0.5 - side / 2) / scale - 0.5;
-    for (let x = 0; x < side; x++) {
-      const sx = srcCx + (x + 0.5 - side / 2) / scale - 0.5;
-      if (sx < 0 || sy < 0 || sx > src.width - 1 || sy > src.height - 1) continue;
-      sampleInto(src, sx, sy, out, (y * side + x) * 4);
-    }
-  }
-  return encodeJpegDataUri({ width: side, height: side, data: out }, 90);
+  const framed = reframeThreeQuarterRaster(src);
+  if (!framed) return null;
+  return encodeJpegDataUri(framed, 90);
 }
 
 function compositeKeepsCar(rawUri: string, placedUri: string): boolean {

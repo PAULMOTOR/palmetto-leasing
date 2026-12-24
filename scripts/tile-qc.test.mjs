@@ -212,13 +212,102 @@ test("raw three-quarter previews segment the car instead of the studio floor", (
   }
 });
 
+test("three-quarter framing ignores a high fill when the margin is safe", () => {
+  const side = 200;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      const dx = x - 100;
+      const dy = y - 100;
+      const along = dx * 0.7 + dy * 0.7;
+      const across = -dx * 0.7 + dy * 0.7;
+      const car = Math.abs(along) < 92 && Math.abs(across) < 28;
+      data[i] = car ? 28 : 220;
+      data[i + 1] = car ? 28 : 220;
+      data[i + 2] = car ? 28 : 220;
+      data[i + 3] = 255;
+    }
+  }
+  const tile = { width: side, height: side, data };
+  const plain = scoreTileRaster(tile);
+  const framed = scoreTileRaster(tile, { framing: "three-quarter" });
+  assert.ok(plain.fill > 0.9, `fill ${plain.fill}`);
+  assert.equal(plain.reasons.some((r) => r.startsWith("fill ")), true);
+  assert.ok(framed.minMargin >= TILE_QC.minMargin, `margin ${framed.minMargin}`);
+  assert.equal(framed.reasons.some((r) => r.startsWith("fill ")), false);
+});
+
+test("a margin rescale keeps the cove gradient instead of a flat edge band", async () => {
+  const { reframeThreeQuarterRaster } = await import("../src/lib/imagine/tile-cove.ts");
+  const side = 240;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    const lum = Math.round(200 + (32 * y) / (side - 1));
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = lum;
+      data[i + 1] = lum;
+      data[i + 2] = lum;
+      data[i + 3] = 255;
+    }
+  }
+  for (let y = 8; y < side - 8; y++) {
+    for (let x = 70; x < 170; x++) {
+      const i = (y * side + x) * 4;
+      data[i] = 30;
+      data[i + 1] = 30;
+      data[i + 2] = 30;
+    }
+  }
+  const framed = reframeThreeQuarterRaster({ width: side, height: side, data });
+  assert.ok(framed);
+  const score = scoreTileRaster(framed, { framing: "three-quarter" });
+  assert.ok(score.minMargin >= TILE_QC.minMargin);
+  const top = [];
+  for (let x = 0; x < framed.width; x += 8) {
+    const i = x * 4;
+    top.push(framed.data[i]);
+  }
+  const mean = top.reduce((a, b) => a + b, 0) / top.length;
+  const variance = top.reduce((a, b) => a + (b - mean) ** 2, 0) / top.length;
+  const below = framed.data[(12 * framed.width + 20) * 4];
+  assert.ok(Math.abs(mean - below) < 18);
+  assert.ok(Math.sqrt(variance) < 12);
+});
+
+test("cove normalisation lifts a dark background and leaves paint alone", async () => {
+  const { normaliseCoveTone } = await import("../src/lib/imagine/tile-cove.ts");
+  const side = 120;
+  const data = new Uint8Array(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 4;
+      const car = x >= 40 && x <= 80 && y >= 30 && y <= 90;
+      data[i] = car ? 180 : 150;
+      data[i + 1] = car ? 30 : 150;
+      data[i + 2] = car ? 30 : 150;
+      data[i + 3] = 255;
+    }
+  }
+  const toned = normaliseCoveTone({ width: side, height: side, data });
+  assert.equal(toned.ok, true);
+  if (!toned.ok) return;
+  const bg = toned.raster.data[8 * 4];
+  const paint = toned.raster.data[(50 * side + 60) * 4];
+  assert.ok(bg > 170);
+  assert.equal(paint, 180);
+});
+
 test("three-quarter v2 composites only when the background check fails", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   assert.match(qc, /pose === "three-quarter-v2"/);
   assert.match(qc, /pixel\.backgroundUniform === false \|\| pixel\.hardHorizon === true \|\| pixel\.jaggedHalo === true/);
   assert.match(qc, /if \(!threeQuarter \|\| backgroundFailed\)/);
   assert.match(qc, /compositeKeepsCar/);
-  assert.match(qc, /cove too dark/);
+  assert.match(qc, /cove tone needs too much correction/);
+  assert.match(qc, /normaliseCoveTone/);
+  assert.match(qc, /framing: "three-quarter"/);
   assert.match(qc, /cutoff, fill, margin|backgroundUniform/);
 });
 

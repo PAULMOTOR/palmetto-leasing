@@ -428,7 +428,7 @@ function edgeUniformity(src: Raster, floorLum: number): { uniform: boolean; std:
   return { uniform: classic || smoothVignette, std };
 }
 
-export function scoreTileRaster(src: Raster): TilePixelScore {
+export function scoreTileRaster(src: Raster, opts?: { framing?: "three-quarter" }): TilePixelScore {
   const side = Math.min(src.width, src.height);
   const floor = sampleFloor(src);
   const body = segmentStudioBody(src);
@@ -495,14 +495,19 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
   if (!cutoff && minMargin < TILE_QC.minMargin) {
     reasons.push(`margin ${minMargin.toFixed(3)} < ${TILE_QC.minMargin}`);
   }
-  if (Math.abs(fill - TILE_QC.targetFill) > TILE_QC.fillTolerance) {
+  const threeQuarter = opts?.framing === "three-quarter";
+  // Three-quarter framing is judged on margin and centre. Fill only guards a failed segmentation.
+  if (threeQuarter) {
+    if (fill >= 0.97) reasons.push(`fill ${fill.toFixed(3)} >= 0.970`);
+  } else if (Math.abs(fill - TILE_QC.targetFill) > TILE_QC.fillTolerance) {
     const maxFill = TILE_QC.targetFill + TILE_QC.fillTolerance;
     const minFill = TILE_QC.targetFill - TILE_QC.fillTolerance;
     reasons.push(fill > maxFill ? `fill ${fill.toFixed(3)} > ${maxFill.toFixed(3)}` : `fill ${fill.toFixed(3)} < ${minFill.toFixed(3)}`);
   }
+  const centreLimit = threeQuarter ? 0.06 : TILE_QC.maxCentroidOffset;
   if (
-    Math.abs(centroidOffset.x) > TILE_QC.maxCentroidOffset ||
-    Math.abs(centroidOffset.y) > TILE_QC.maxCentroidOffset
+    Math.abs(centroidOffset.x) > centreLimit ||
+    Math.abs(centroidOffset.y) > centreLimit
   ) {
     reasons.push(
       `centre offset x ${centroidOffset.x.toFixed(3)} y ${centroidOffset.y.toFixed(3)}`,
@@ -540,10 +545,10 @@ export function scoreTileRaster(src: Raster): TilePixelScore {
   };
 }
 
-export function scoreTileDataUri(dataUri: string): TilePixelScore | null {
+export function scoreTileDataUri(dataUri: string, opts?: { framing?: "three-quarter" }): TilePixelScore | null {
   const raster = decodeJpegDataUri(dataUri);
   if (!raster) return null;
-  return scoreTileRaster(raster);
+  return scoreTileRaster(raster, opts);
 }
 
 function blankFloor(side: number, floor: { r: number; g: number; b: number }): Raster {
