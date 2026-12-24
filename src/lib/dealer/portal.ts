@@ -10,7 +10,7 @@ import { formatCad, formatNumber } from "@/lib/utils";
 import { resolveDealerSlug } from "@/lib/crm/dealers";
 import { DEALERS } from "@/lib/leasing/seed";
 import { parseDealerToken, findDealerUserByEmail, dealerUserToken } from "@/lib/desk/users";
-import { parsePhotos } from "@/lib/leasing/types";
+import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
 
 const DEALER_PIN = () => process.env.DEALER_PIN?.trim() || "dealer";
 const ADMIN_PIN = () => process.env.ADMIN_PIN?.trim() || "palmetto";
@@ -36,6 +36,8 @@ export type DealerPortalVehicle = {
   photos: string[];
   listingUrl: string;
   vin: string;
+  tileQc: string;
+  tileQcReason: string;
 };
 
 export const listActiveDealersForLogin = createServerFn({ method: "GET" }).handler(async () => {
@@ -197,10 +199,11 @@ export const getDealerPortal = createServerFn({ method: "GET" })
           vin: string;
           updated_at: string;
           tile_rev: number | null;
+          specs_json: string;
         }>`
           select id, year, make, model, trim, price_cents, mileage, thumbnail_url,
                  photo_urls, dealer_listing_url, coalesce(vin, '') as vin, updated_at::text as updated_at,
-                 coalesce(tile_rev, 1) as tile_rev
+                 coalesce(tile_rev, 1) as tile_rev, specs_json
           from vehicles
           where dealership_id = ${dealerId} and status = 'active'
           order by price_cents desc
@@ -231,6 +234,8 @@ export const getDealerPortal = createServerFn({ method: "GET" })
               photos: slimPhotoUrls(parsePhotos(v.photo_urls || "")),
               listingUrl: v.dealer_listing_url || "",
               vin: v.vin || "",
+              tileQc: parseSpecs(v.specs_json || "{}").tileQc || "",
+              tileQcReason: parseSpecs(v.specs_json || "{}").tileQcReason || "",
             } satisfies DealerPortalVehicle;
           }),
           referrals: [] as {

@@ -5,8 +5,8 @@
 import { buildThumbEditPrompt, STUDIO_PROMPT_REV, type ThumbSubject } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
 import { listingPhotosInDealerOrder, upgradeImageUrl } from "@/lib/leasing/gallery";
-import { reviewStudioTile } from "./tile-qa";
 import { looksLikeCabinDataUri } from "./cabin-detect";
+import { qcNewStudioTile } from "./tile-qc";
 
 export { STUDIO_PROMPT_REV };
 
@@ -19,6 +19,9 @@ export type ImagineThumbResult = {
   error?: string;
   qa?: string;
   rev?: string;
+  tileQc?: string;
+  tileQcReason?: string;
+  tileQcAction?: string;
 };
 
 type XaiImageResponse = {
@@ -107,22 +110,25 @@ async function paintFromSources(
       lastError = persisted.error;
       continue;
     }
-    const qa = await reviewStudioTile({
-      tileDataUri: persisted.durableUrl,
+    const qc = await qcNewStudioTile({
+      dataUri: persisted.durableUrl,
       car: opts.car,
       apiKey: opts.key,
     });
-    if (!qa.ok) {
-      lastError = `QA: ${qa.reason}`;
+    if (!qc.ok) {
+      lastError = `QA: ${qc.reason}`;
       continue;
     }
     return {
       ok: true,
-      url: persisted.durableUrl,
+      url: qc.dataUri,
       mode: "edit",
       source: "photographed",
-      qa: qa.reason,
+      qa: qc.reason,
       rev: STUDIO_PROMPT_REV,
+      tileQc: qc.status,
+      tileQcReason: qc.reason,
+      tileQcAction: qc.action,
     };
   }
   return {

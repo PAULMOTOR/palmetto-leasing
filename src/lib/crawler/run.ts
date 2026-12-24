@@ -391,6 +391,10 @@ async function runInventoryCrawlInner(opts?: {
             ...parseSpecs(item.specs_json),
             imagineRev: STUDIO_PROMPT_REV,
             imagineQa: "pass",
+            tileQc: imag.tileQc || "pass",
+            tileQcReason: imag.tileQcReason || imag.qa || "pass",
+            tileQcAction: imag.tileQcAction || "pass",
+            tileQcRev: "1",
           };
           delete specs.imagineQaFails;
           delete specs.imagineSkip;

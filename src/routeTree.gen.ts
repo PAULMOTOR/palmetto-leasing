@@ -25,6 +25,7 @@ import { Route as ApiAdminCrawlRouteImport } from './routes/api/admin/crawl'
 import { Route as ApiAdminMailRouteImport } from './routes/api/admin/mail'
 import { Route as ApiAdminRerenderRouteImport } from './routes/api/admin/rerender'
 import { Route as ApiAdminThumbsRouteImport } from './routes/api/admin/thumbs'
+import { Route as ApiAdminTileQcRouteImport } from './routes/api/admin/tile-qc'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronCrawlRouteImport } from './routes/api/cron/crawl'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
@@ -115,6 +116,11 @@ const ApiAdminThumbsRoute = ApiAdminThumbsRouteImport.update({
   path: '/api/admin/thumbs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminTileQcRoute = ApiAdminTileQcRouteImport.update({
+  id: '/api/admin/tile-qc',
+  path: '/api/admin/tile-qc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
+  '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
+  '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   '/api/admin/mail': typeof ApiAdminMailRoute
   '/api/admin/rerender': typeof ApiAdminRerenderRoute
   '/api/admin/thumbs': typeof ApiAdminThumbsRoute
+  '/api/admin/tile-qc': typeof ApiAdminTileQcRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
@@ -261,6 +270,7 @@ export interface FileRouteTypes {
     | '/api/admin/mail'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
+    | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
     | '/api/cron/sweep'
@@ -287,6 +297,7 @@ export interface FileRouteTypes {
     | '/api/admin/mail'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
+    | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
     | '/api/cron/sweep'
@@ -314,6 +325,7 @@ export interface FileRouteTypes {
     | '/api/admin/mail'
     | '/api/admin/rerender'
     | '/api/admin/thumbs'
+    | '/api/admin/tile-qc'
     | '/api/auth/$'
     | '/api/cron/crawl'
     | '/api/cron/sweep'
@@ -342,6 +354,7 @@ export interface RootRouteChildren {
   ApiAdminMailRoute: typeof ApiAdminMailRoute
   ApiAdminRerenderRoute: typeof ApiAdminRerenderRoute
   ApiAdminThumbsRoute: typeof ApiAdminThumbsRoute
+  ApiAdminTileQcRoute: typeof ApiAdminTileQcRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronCrawlRoute: typeof ApiCronCrawlRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminThumbsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/tile-qc': {
+      id: '/api/admin/tile-qc'
+      path: '/api/admin/tile-qc'
+      fullPath: '/api/admin/tile-qc'
+      preLoaderRoute: typeof ApiAdminTileQcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -565,6 +585,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminMailRoute: ApiAdminMailRoute,
   ApiAdminRerenderRoute: ApiAdminRerenderRoute,
   ApiAdminThumbsRoute: ApiAdminThumbsRoute,
+  ApiAdminTileQcRoute: ApiAdminTileQcRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronCrawlRoute: ApiCronCrawlRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,

@@ -12,6 +12,8 @@ export type TileQa = {
   inverted: boolean;
   notOverhead: boolean;
   wrongBody: boolean;
+  noseDown: boolean;
+  slightFront: boolean;
   reason: string;
 };
 
@@ -29,6 +31,8 @@ export async function reviewStudioTile(opts: {
       inverted: false,
       notOverhead: false,
       wrongBody: false,
+      noseDown: false,
+      slightFront: false,
       reason: "qa-unavailable",
     };
   }
@@ -50,14 +54,14 @@ export async function reviewStudioTile(opts: {
           {
             type: "text",
             text:
-              `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
+              `QA a Palmetto studio tile of this exact ${label}. It MUST be a slight-front boom still of ONE car on a seamless light floor, like the F430 reference: front fascia readable, roof readable, not a pure top-down and not a 3/4 hero. ` +
               `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
-              `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
+              `Reject if: the car is inverted/upside-down, nose points to the top, it is a 3/4 or side hero, a pure nadir top-down, a collage, a different generation/body, or the paint is obviously not a real photo of this car (grey plate leak, invented two-tone). ` +
               `If the listed car is a 911, coupe, spider, or sports car, reject any SUV/crossover including a Lamborghini Urus. ` +
               `If the listed car is a Mercedes G-Class / G-Wagen, reject a rounded Urus-like rear, fastback wing, or Y headlights — it must stay boxy with a flat roof. ` +
               cabinQa +
               `Reject if bumpers or mirrors are clipped off the square. ` +
-              `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"reason":string}`,
+              `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"reason":string}`,
           },
           { type: "image_url", image_url: { url: preview, detail: "low" } },
         ],
@@ -83,15 +87,19 @@ export async function reviewStudioTile(opts: {
       const text = json.choices?.[0]?.message?.content || "";
       const parsed = parseQaJson(text);
       if (!parsed) continue;
-      const inverted = Boolean(parsed.inverted);
-      const notOverhead = Boolean(parsed.notOverhead);
+      const inverted = Boolean(parsed.inverted) || parsed.noseDown === false;
+      const notOverhead = Boolean(parsed.notOverhead) || parsed.slightFront === false;
       const wrongBody = Boolean(parsed.wrongBody);
-      const ok = parsed.ok !== false && !inverted && !notOverhead && !wrongBody;
+      const noseDown = parsed.noseDown !== false && !inverted;
+      const slightFront = parsed.slightFront !== false && !notOverhead;
+      const ok = parsed.ok !== false && !inverted && !notOverhead && !wrongBody && noseDown && slightFront;
       return {
         ok,
         inverted,
         notOverhead,
         wrongBody,
+        noseDown,
+        slightFront,
         reason: String(parsed.reason || (ok ? "pass" : "rejected")).slice(0, 180),
       };
     } catch {
@@ -103,6 +111,8 @@ export async function reviewStudioTile(opts: {
     inverted: false,
     notOverhead: false,
     wrongBody: false,
+    noseDown: false,
+    slightFront: false,
     reason: "qa-unavailable",
   };
 }

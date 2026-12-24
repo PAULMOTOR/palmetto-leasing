@@ -6,7 +6,7 @@
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
-export const STUDIO_PROMPT_REV = "16";
+export const STUDIO_PROMPT_REV = "17";
 
 export type ThumbSubject = {
   year: number;
@@ -83,9 +83,9 @@ export function buildThumbEditPrompt(
 
   return (
     `Overhead catalog still of this exact ${label}. ${paintInstruction(car)}${cabinInstruction(car)}${eraInstruction(car)}${bodyInstruction(car)} ` +
-    `${source} Image 2 is a greyscale camera plate — copy its camera (high boom, long telephoto, square seamless studio), never its grey paint and never a tighter crop. ` +
+    `${source} Image 2 is a greyscale camera plate — copy its camera (high boom, long telephoto, square seamless studio), never its grey paint and never a tighter crop. Slight front angle like Image 2 — front fascia readable, not a pure top-down. ` +
     `ONE car, right-side up: wheels on the floor, roof toward the camera, nose pointing to the BOTTOM edge of the square, matching Image 2. Never invert, never a 3/4 hero, never a collage. ` +
-    `Car centered. Fill about two-thirds of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text.` +
+    `Car centered. Fill about two-thirds of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text. Seamless uniform background edge to edge, no frame lines or grey bands.` +
     rear
   );
 }

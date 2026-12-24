@@ -23,6 +23,7 @@ import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
+import { tileQcBlocksShopper } from "@/lib/imagine/tile-qc";
 import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 
 function rowHasDealerPhotos(
@@ -42,7 +43,8 @@ function rowOnShopperGrid(
     thumbnail_source?: string;
   },
 ): boolean {
-  return isPhotographedStudioTile(row) && rowHasDealerPhotos(row);
+  if (!isPhotographedStudioTile(row) || !rowHasDealerPhotos(row)) return false;
+  return !tileQcBlocksShopper(parseSpecs(row.specs_json || "{}"));
 }
 
 async function toCard(

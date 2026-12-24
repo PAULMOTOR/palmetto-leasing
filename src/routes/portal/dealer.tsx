@@ -224,6 +224,12 @@ function DealerPortalPage() {
                     {busyId === v.id ? <Loader2 className="animate-spin" /> : null}
                     Request image fix
                   </Button>
+                  {v.tileQc || v.tileQcReason ? (
+                    <p className="text-[11px] leading-snug text-fg-muted">
+                      QC {v.tileQc || "unchecked"}
+                      {v.tileQcReason ? ` · ${v.tileQcReason}` : ""}
+                    </p>
+                  ) : null}
                 </div>
               </article>
             ))}
