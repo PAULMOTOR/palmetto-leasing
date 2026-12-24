@@ -99,6 +99,8 @@ type LiveRerenderUi = {
   dayCount: number;
   done: number;
   failed: number;
+  failedFinal?: number;
+  willRetry?: number;
   remaining: number;
   lastError: string;
   callSummary: string;
@@ -429,17 +431,17 @@ export function RendersPanel({
   return (
     <div>
       {flagged.length ? (
-        <div className="mb-4 rounded-[var(--radius-xl)] border border-border bg-surface px-4 py-3">
-          <p className="text-sm font-medium">Flagged tiles</p>
+        <details className="mb-4 rounded-[var(--radius-xl)] border border-border bg-surface px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium">Render log</summary>
           <ul className="mt-2 space-y-1 text-[12px] text-fg-muted">
             {flagged.map((f) => (
               <li key={f.id}>
-                {f.title} · {f.dealerName} · {f.tileQcAction || "fail"}
+                {f.title} · {f.dealerName}
                 {f.tileQcReason ? ` · ${f.tileQcReason}` : ""}
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ) : null}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -498,7 +500,7 @@ export function RendersPanel({
         </p>
         <p className="mt-2 text-[12px] tabular-nums text-fg-muted">
           {liveJob
-            ? `${liveJob.done} done · ${liveJob.remaining} remaining · ${liveJob.failed} failed · ${liveJob.status}`
+            ? `${liveJob.done} done · ${liveJob.remaining} remaining · ${liveJob.failedFinal ?? liveJob.failed} failed (final) · ${liveJob.willRetry ?? 0} will retry · ${liveJob.status}`
             : "Progress loads with this tab"}
           {liveJob ? ` · ${liveJob.dayCount}/${liveJob.dailyCap} today` : ""}
         </p>

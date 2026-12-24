@@ -413,7 +413,7 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(liveJob, /liveRerenderInScope/);
   assert.match(liveJob, /acquireLiveRerenderLock/);
   assert.match(liveJob, /batch already in flight/);
-  assert.match(sweep, /processLiveRerenderBatch/);
+  assert.match(sweep, /prefetchUpcomingGalleries/);
   const vercel = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
   const tick = readFileSync(new URL("../src/routes/api/cron/live-rerender.ts", import.meta.url), "utf8");
   assert.match(vercel, /\/api\/cron\/live-rerender/);
@@ -612,9 +612,16 @@ test("live re-render includes dealer-photo cars and skips a finished studio tile
   assert.match(job, /will retry/);
   assert.match(job, /fillBudget/);
   assert.match(job, /enqueueLiveRerenderAfterCrawl/);
+  assert.match(job, /prefetchBatchGalleries/);
   assert.doesNotMatch(job, /isPhotographedStudioTile\(row\)\) return false/);
   const crawl = readFileSync(new URL("../src/lib/crawler/run.ts", import.meta.url), "utf8");
   assert.match(crawl, /enqueueLiveRerenderAfterCrawl/);
+  const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /Render log/);
+  assert.match(panel, /failed \(final\)/);
+  assert.match(panel, /will retry/);
+  assert.doesNotMatch(panel, /Flagged tiles/);
+  assert.doesNotMatch(panel, /regenerate/);
 });
 
 test("live re-render defaults stay small and count known calls only", () => {

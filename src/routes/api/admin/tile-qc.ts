@@ -56,8 +56,8 @@ async function handle(request: Request) {
         tileQcAction: specs.tileQcAction || "",
       };
     })
-    .filter((r) => r.tileQc === "fail" || r.tileQcAction === "regenerate");
-  return Response.json({ ok: true, flagged, count: flagged.length });
+    .filter((r) => r.tileQcReason || r.tileQcAction);
+  return Response.json({ ok: true, flagged, count: flagged.length, log: flagged });
 }
 
 export const Route = createFileRoute("/api/admin/tile-qc")({

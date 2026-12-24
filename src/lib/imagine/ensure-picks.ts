@@ -41,15 +41,16 @@ export async function ensureTilePicks(opts: {
   let urls = candidateUrls(photos);
   const storedEarly = parseTilePicks(opts.stored);
   const rearReady = Boolean(storedEarly?.rear && storedEarly.pickRev === TILE_PICK_REV);
-  if (opts.vehicle?.listingUrl && (!urls.length || !rearReady)) {
+  // The render batch uses the gallery already stored on the car. Dealer-page fetches
+  // happen ahead of time in the crawler and sweep, with an 8s cap.
+  if (!urls.length && opts.vehicle?.listingUrl) {
     const { fetchListingGallery } = await import("../leasing/fetch-listing-gallery");
-    const { normalizeGalleryUrls } = await import("../leasing/gallery");
     const live = await Promise.race([
       fetchListingGallery(opts.vehicle.listingUrl, { limit: 40 }),
       new Promise<{ photos: string[] }>((resolve) => setTimeout(() => resolve({ photos: [] }), 8_000)),
     ]);
     if (live.photos.length) {
-      photos = normalizeGalleryUrls([...photos, ...live.photos]);
+      photos = live.photos;
       urls = candidateUrls(photos);
     }
   }

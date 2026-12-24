@@ -356,7 +356,7 @@ function acceptedTile(qc: TileQcVerdict): ImagineThumbResult {
     rev: THREE_QUARTER_PROMPT_REV,
     tileQc: qc.status,
     tileQcReason: qc.reason,
-    tileQcAction: qc.action,
+    tileQcAction: "pass",
   };
 }
 

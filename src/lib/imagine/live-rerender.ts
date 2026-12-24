@@ -125,6 +125,25 @@ async function releaseLiveRerenderLock(sql: Awaited<ReturnType<typeof getSql>>, 
   `;
 }
 
+async function prefetchBatchGalleries(
+  sql: Awaited<ReturnType<typeof getSql>>,
+  batch: LiveRow[],
+): Promise<void> {
+  const { mergeLiveGallery } = await import("@/lib/leasing/fetch-listing-gallery");
+  const { parsePhotos } = await import("@/lib/leasing/types");
+  for (const row of batch) {
+    if (!row.dealer_listing_url?.startsWith("http")) continue;
+    const stored = parsePhotos(row.photo_urls);
+    const merged = await mergeLiveGallery(stored, row.dealer_listing_url, { limit: 24, timeoutMs: 8_000 });
+    if (merged.join("\0") === stored.join("\0")) continue;
+    row.photo_urls = JSON.stringify(merged);
+    await sql`
+      update vehicles set photo_urls = ${row.photo_urls}, updated_at = now()
+      where id = ${row.id}
+    `;
+  }
+}
+
 async function markRerenderFailed(
   sql: Awaited<ReturnType<typeof getSql>>,
   id: string,
@@ -147,8 +166,11 @@ async function refreshCounts(
   const visible = await listShopperVisible(sql);
   const remaining = remainingRows(visible);
   const done = visible.filter(alreadyLive34).length;
-  const failed = visible.filter((row) => parseSpecs(row.specs_json || "{}").tileRerender === "fail").length;
-  const next = { ...state, done, failed, remaining: remaining.length };
+  const failedRows = visible.filter((row) => parseSpecs(row.specs_json || "{}").tileRerender === "fail");
+  const willRetry = failedRows.filter((row) => liveRerenderStillNeeded(row, STUDIO_PROMPT_REV)).length;
+  const failedFinal = failedRows.length - willRetry;
+  const failed = failedRows.length;
+  const next = { ...state, done, failed, failedFinal, willRetry, remaining: remaining.length };
   if (next.status === "running" && remaining.length === 0) next.status = "done";
   return next;
 }
@@ -224,6 +246,15 @@ export async function enqueueLiveRerenderAfterCrawl(): Promise<LiveRerenderState
   }
   await writeState(sql, state);
   return state;
+}
+
+export async function prefetchUpcomingGalleries(opts?: { limit?: number }): Promise<{ fetched: number }> {
+  await ensurePortalSchema();
+  const sql = await getSql();
+  const visible = await listShopperVisible(sql);
+  const need = remainingRows(visible).slice(0, opts?.limit ?? 8);
+  await prefetchBatchGalleries(sql, need);
+  return { fetched: need.length };
 }
 
 export async function processLiveRerenderBatch(opts?: {
@@ -308,6 +339,7 @@ export async function processLiveRerenderBatch(opts?: {
       const need = remainingRows(visible);
       const batch = pickImagineBatch(need, Math.min(state.batchSize, roomNow));
       if (!batch.length) break;
+      await prefetchBatchGalleries(sql, batch);
 
       for (const row of batch) {
         if (Date.now() - started > Math.max(5_000, budgetMs - reserveMs)) {

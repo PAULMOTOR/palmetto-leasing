@@ -4,7 +4,7 @@ import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { sweepDeadListings } from "@/lib/crawler/dead-listings";
 import { applyUsdCadPrices } from "@/lib/leasing/usd-cad";
 import { sweepNewTileQc } from "@/lib/imagine/tile-qc-sweep";
-import { processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
+import { prefetchUpcomingGalleries, processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
 
 /** Vercel Cron: drop sold/404 listings so Admin → Renders stays current. */
 export const maxDuration = 120;
@@ -26,8 +26,9 @@ async function handle(request: Request) {
     const fx = await applyUsdCadPrices(sql);
     const result = await sweepDeadListings(sql, { limit: 200, concurrency: 8 });
     const tileQc = await sweepNewTileQc({ limit: 4 });
+    const galleries = await prefetchUpcomingGalleries({ limit: 8 });
     const liveRerender = await processLiveRerenderBatch({ budgetMs: 40_000 });
-    return Response.json({ ok: true, ...result, tileQc, liveRerender, fx });
+    return Response.json({ ok: true, ...result, tileQc, galleries, liveRerender, fx });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ ok: false, error: message }, { status: 500 });

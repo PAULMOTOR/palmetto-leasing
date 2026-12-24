@@ -211,7 +211,7 @@ export async function mergeLiveGallery(
 ): Promise<string[]> {
   const cap = opts?.limit ?? 24;
   const have = listingPhotosInDealerOrder(photos || [], 8);
-  if (have.length >= 3) return listingPhotosInDealerOrder(photos || [], cap);
+  if (have.length >= 8) return listingPhotosInDealerOrder(photos || [], cap);
   if (!listingUrl?.startsWith("http")) return listingPhotosInDealerOrder(photos || [], cap);
   const live = await Promise.race([
     fetchListingGallery(listingUrl, { limit: opts?.limit ?? 12 }),

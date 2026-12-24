@@ -186,7 +186,7 @@ export async function generateMissingImagineThumbs(opts?: {
   await Promise.all(
     need.map(async (r) => {
       const photos = parsePhotos(r.photo_urls);
-      const merged = await mergeLiveGallery(photos, r.dealer_listing_url);
+      const merged = await mergeLiveGallery(photos, r.dealer_listing_url, { timeoutMs: 8_000 });
       if (merged.join("\0") === photos.join("\0")) return;
       r.photo_urls = JSON.stringify(merged);
       await sql`
@@ -365,7 +365,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
       ? [r.thumbnail_url]
       : [];
   let photos = [...stored, ...thumbHttp];
-  photos = await mergeLiveGallery(photos, r.dealer_listing_url);
+  // Gallery prefetch runs in the crawler and sweep. The render uses the stored photos.
   const ordered = listingPhotosInDealerOrder(photos, 24);
   if (selectImagineRefs(ordered, { limit: 1 }).length === 0) {
     return {
