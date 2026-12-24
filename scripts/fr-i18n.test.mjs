@@ -80,11 +80,20 @@ test("landing variant and language paths", () => {
   assert.equal(variant.variantFromPath("/fr/lp/heritage"), "heritage");
 });
 
-test("heritage copy keeps verify markers and avoids rental wording", () => {
+test("heritage copy uses confirmed facts and avoids rental wording", () => {
+  const english = Object.values(heritage.HERITAGE_COPY.en).join("\n");
   const french = Object.values(heritage.HERITAGE_COPY.fr).join("\n");
   assert.equal(/\blouer\b/i.test(french), false);
-  assert.match(heritage.HERITAGE_COPY.en.focusBody, /\[VERIFY:/);
-  assert.match(heritage.HERITAGE_COPY.fr.secureBody, /\[VERIFY/);
+  assert.equal(/\blocation\b/i.test(french), false);
+  assert.equal(/\[VERIFY/i.test(english + french), false);
+  assert.equal(/best in Canada|faster approvals/i.test(english), false);
+  assert.match(heritage.HERITAGE_COPY.en.hero, /Leasing since 1918/);
+  assert.match(heritage.HERITAGE_COPY.fr.hero, /Crédit-bail depuis 1918/);
+  assert.match(heritage.HERITAGE_COPY.en.generationsBody, /Five generations/);
+  assert.match(heritage.HERITAGE_COPY.fr.generationsBody, /Cinq générations/);
+  assert.match(heritage.HERITAGE_COPY.en.positioning, /Built on reputation, ethics, service, technology and fast turnarounds/);
+  assert.match(heritage.HERITAGE_COPY.fr.positioning, /Bâti sur la réputation/);
+  assert.match(heritage.HERITAGE_COPY.en.charterQuote, /To buy, sell, lease, store and repair/);
   const sitemap = readFileSync(new URL("../src/routes/sitemap[.]xml.ts", import.meta.url), "utf8");
   assert.equal(sitemap.includes("/lp/heritage"), false);
   assert.match(sitemap, /\/fr\/vehicle\//);

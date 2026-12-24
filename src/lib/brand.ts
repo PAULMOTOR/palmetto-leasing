@@ -9,7 +9,7 @@ export const LEGAL_LESSOR_LINE = "Leases are provided by Paul Motor Leasing";
 
 /**
  * Ad-only heritage facts. Keep these off the dealer-neutral shopper homepage,
- * header, footer, and metadata. Unverified claims stay in [VERIFY] on the page.
+ * header, footer, and metadata.
  */
 export const HERITAGE_COMPANY = "Paul Motor Co.";
 export const HERITAGE_ESTABLISHED = "1918";
