@@ -9,8 +9,8 @@ import jpeg from "jpeg-js";
 const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
-test("prompt rev is 16 with dark cabin and even floor", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "16"/);
+test("prompt rev is 17 with dark cabin and even floor", () => {
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = "17"/);
   assert.match(promptSrc, /Never invert/);
   assert.match(promptSrc, /two-thirds of the square/);
   assert.match(promptSrc, /BOTTOM edge/);
@@ -18,6 +18,8 @@ test("prompt rev is 16 with dark cabin and even floor", () => {
   assert.match(promptSrc, /never invent yellow/);
   assert.match(promptSrc, /even floor on all four sides/);
   assert.match(promptSrc, /never a tighter crop/);
+  assert.match(promptSrc, /Slight front angle like Image 2/);
+  assert.match(promptSrc, /no frame lines or grey bands/);
   assert.doesNotMatch(promptSrc, /contact sheet/i);
   assert.doesNotMatch(promptSrc, /about half the square/);
 });

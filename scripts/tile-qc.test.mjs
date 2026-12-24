@@ -1,0 +1,125 @@
+/**
+ * Pixel QC and auto-fix — no model calls.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  autoFixRaster,
+  encodeJpegDataUri,
+  makeTestTile,
+  rotate180Raster,
+  scoreTileDataUri,
+  scoreTileRaster,
+} from "../src/lib/imagine/tile-pixels.ts";
+import { TILE_QC } from "../src/lib/imagine/tile-qc-config.ts";
+import { readFileSync } from "node:fs";
+
+test("centred F430-scale tile passes pixel checks", () => {
+  const side = 200;
+  const long = Math.round(TILE_QC.targetFill * side);
+  const short = Math.round(long * 0.62);
+  const minX = Math.round((side - short) / 2);
+  const minY = Math.round((side - long) / 2);
+  const tile = makeTestTile({
+    side,
+    box: { minX, minY, maxX: minX + short - 1, maxY: minY + long - 1 },
+  });
+  const score = scoreTileRaster(tile);
+  assert.equal(score.cutoff, false);
+  assert.equal(score.action, "pass");
+  assert.ok(Math.abs(score.fill - TILE_QC.targetFill) <= TILE_QC.fillTolerance);
+  assert.ok(score.minMargin >= TILE_QC.minMargin);
+});
+
+test("car touching an edge is cut off and must regenerate", () => {
+  const tile = makeTestTile({
+    side: 160,
+    box: { minX: 20, minY: 0, maxX: 140, maxY: 150 },
+  });
+  const score = scoreTileRaster(tile);
+  assert.equal(score.cutoff, true);
+  assert.equal(score.action, "regenerate");
+  assert.ok(score.reasons.includes("cutoff"));
+  assert.equal(autoFixRaster(tile), null);
+});
+
+test("small fully framed car is auto-fixable and lands on the target footprint", () => {
+  const tile = makeTestTile({
+    side: 200,
+    box: { minX: 70, minY: 60, maxX: 130, maxY: 140 },
+  });
+  const before = scoreTileRaster(tile);
+  assert.equal(before.action, "autofix");
+  const fixed = autoFixRaster(tile);
+  assert.ok(fixed);
+  const after = scoreTileRaster(fixed);
+  assert.equal(after.cutoff, false);
+  assert.ok(Math.abs(after.fill - TILE_QC.targetFill) <= TILE_QC.fillTolerance);
+  assert.ok(Math.abs(after.centroidOffset.x) <= TILE_QC.maxCentroidOffset);
+  assert.ok(Math.abs(after.centroidOffset.y) <= TILE_QC.maxCentroidOffset);
+  assert.ok(after.minMargin >= TILE_QC.minMargin);
+});
+
+test("grey band at the edge fails background uniformity", () => {
+  const side = 200;
+  const long = Math.round(TILE_QC.targetFill * side);
+  const short = Math.round(long * 0.62);
+  const minX = Math.round((side - short) / 2);
+  const minY = Math.round((side - long) / 2);
+  const tile = makeTestTile({
+    side,
+    box: { minX, minY, maxX: minX + short - 1, maxY: minY + long - 1 },
+    band: { edge: "bottom", lum: 160, px: 6 },
+  });
+  const score = scoreTileRaster(tile);
+  assert.equal(score.backgroundUniform, false);
+  assert.ok(score.reasons.includes("background"));
+});
+
+test("180 rotation swaps nose and tail without changing fill", () => {
+  const tile = makeTestTile({
+    side: 120,
+    box: { minX: 40, minY: 10, maxX: 80, maxY: 100 },
+  });
+  // Mark the bottom of the car darker so rotation is observable.
+  for (let y = 90; y <= 100; y++) {
+    for (let x = 40; x <= 80; x++) {
+      const i = (y * 120 + x) * 4;
+      tile.data[i] = 20;
+      tile.data[i + 1] = 20;
+      tile.data[i + 2] = 20;
+    }
+  }
+  const rotated = rotate180Raster(tile);
+  // y=100 maps to y=19 after a 180° turn on a 120px square.
+  const mapped = (19 * 120 + 59) * 4;
+  assert.equal(rotated.data[mapped], 20);
+  const before = scoreTileRaster(tile);
+  const after = scoreTileRaster(rotated);
+  assert.ok(Math.abs(before.fill - after.fill) < 0.02);
+});
+
+test("jpeg round-trip keeps a passing score", () => {
+  const side = 200;
+  const long = Math.round(TILE_QC.targetFill * side);
+  const short = Math.round(long * 0.62);
+  const minX = Math.round((side - short) / 2);
+  const minY = Math.round((side - long) / 2);
+  const tile = makeTestTile({
+    side,
+    box: { minX, minY, maxX: minX + short - 1, maxY: minY + long - 1 },
+  });
+  const uri = encodeJpegDataUri(tile, 92);
+  assert.ok(uri);
+  const score = scoreTileDataUri(uri);
+  assert.ok(score);
+  assert.equal(score.cutoff, false);
+});
+
+test("failed QC hides a tile from the shopper grid", () => {
+  const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
+  const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
+  assert.match(qc, /tileQcBlocksShopper/);
+  assert.match(qc, /tileQc \|\| ""\) === "fail"/);
+  assert.match(queries, /tileQcBlocksShopper/);
+});

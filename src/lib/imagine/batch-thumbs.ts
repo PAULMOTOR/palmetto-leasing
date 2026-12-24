@@ -30,7 +30,12 @@ async function writeStudioTile(
     where id = ${opts.id}
     returning tile_rev
   `;
-  return Number(rows[0]?.tile_rev || 1);
+  const tileRev = Number(rows[0]?.tile_rev || 1);
+  const specs = { ...parseSpecs(opts.specs), tileQcRev: String(tileRev), tileQcPending: "" };
+  await sql`
+    update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${opts.id}
+  `;
+  return tileRev;
 }
 
 export async function generateMissingImagineThumbs(opts?: {
@@ -227,7 +232,13 @@ export async function generateMissingImagineThumbs(opts?: {
 
       if (imag.ok && imag.url && isStudioThumbUrl(imag.url)) {
         const source = imag.source || (actual && imag.mode === "edit" ? "photographed" : "inferred");
-        const specs = stampImagineSpecs(r.specs_json, { imagineRev: STUDIO_PROMPT_REV, imagineQa: "pass" });
+        const specs = stampImagineSpecs(r.specs_json, {
+          imagineRev: STUDIO_PROMPT_REV,
+          imagineQa: "pass",
+          tileQc: imag.tileQc || "pass",
+          tileQcReason: imag.tileQcReason || imag.qa || "pass",
+          tileQcAction: imag.tileQcAction || "pass",
+        });
         await writeStudioTile(sql, { id: r.id, url: imag.url, source, specs });
         succeeded += 1;
       } else if (imag.mode === "rejected") {
@@ -286,6 +297,8 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
   updatedAt?: string;
   tileRev?: number;
   source?: "photographed" | "inferred";
+  tileQc?: string;
+  tileQcReason?: string;
 }> {
   const hasApiKey = Boolean(process.env.XAI_API_KEY?.trim());
   if (!hasApiKey) {
@@ -358,18 +371,40 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     listingPhotosArePlaceholder: false,
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {
-    return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image" };
+    const reason = (imag.qa || imag.error || "re-render failed").slice(0, 180);
+    const hide = !isStudioThumbUrl(r.thumbnail_url);
+    const specs = stampImagineSpecs(r.specs_json, {
+      tileQcReason: reason,
+      tileQcAction: "regenerate",
+      ...(hide ? { tileQc: "fail" } : {}),
+    });
+    await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
+    return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image", tileQc: "fail", tileQcReason: reason };
   }
 
   const now = new Date().toISOString();
-  const specs = stampImagineSpecs(r.specs_json, { imagineRev: STUDIO_PROMPT_REV, imagineQa: "pass" });
+  const specs = stampImagineSpecs(r.specs_json, {
+    imagineRev: STUDIO_PROMPT_REV,
+    imagineQa: "pass",
+    tileQc: imag.tileQc || "pass",
+    tileQcReason: imag.tileQcReason || imag.qa || "pass",
+    tileQcAction: imag.tileQcAction || "pass",
+  });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,
     url: imag.url,
     source: "photographed",
     specs,
   });
-  return { ok: true, hasApiKey: true, updatedAt: now, tileRev, source: "photographed" };
+  return {
+    ok: true,
+    hasApiKey: true,
+    updatedAt: now,
+    tileRev,
+    source: "photographed",
+    tileQc: imag.tileQc || "pass",
+    tileQcReason: imag.tileQcReason || imag.qa || "pass",
+  };
 }
 
 function isJpegDataUri(s: string): boolean {
@@ -391,6 +426,8 @@ export async function generateVehicleThumbFromUploads(
   updatedAt?: string;
   tileRev?: number;
   source?: "photographed" | "inferred";
+  tileQc?: string;
+  tileQcReason?: string;
 }> {
   const hasApiKey = Boolean(process.env.XAI_API_KEY?.trim());
   if (!hasApiKey) {
@@ -411,9 +448,10 @@ export async function generateVehicleThumbFromUploads(
     exterior_color: string;
     interior_color: string;
     body_style: string;
+    thumbnail_url: string;
     specs_json: string;
   }>`
-    select id, year, make, model, trim, exterior_color, interior_color, body_style, specs_json
+    select id, year, make, model, trim, exterior_color, interior_color, body_style, thumbnail_url, specs_json
     from vehicles
     where id = ${vehicleId.trim()} and status = 'active'
     limit 1
@@ -435,18 +473,40 @@ export async function generateVehicleThumbFromUploads(
     listingPhotosArePlaceholder: false,
   });
   if (!imag.ok || !imag.url || !isStudioThumbUrl(imag.url)) {
-    return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image" };
+    const reason = (imag.qa || imag.error || "re-render failed").slice(0, 180);
+    const hide = !isStudioThumbUrl(r.thumbnail_url);
+    const specs = stampImagineSpecs(r.specs_json, {
+      tileQcReason: reason,
+      tileQcAction: "regenerate",
+      ...(hide ? { tileQc: "fail" } : {}),
+    });
+    await sql`update vehicles set specs_json = ${specs}, updated_at = now() where id = ${r.id}`;
+    return { ok: false, hasApiKey: true, error: imag.error || "Imagine returned no studio image", tileQc: "fail", tileQcReason: reason };
   }
 
   const now = new Date().toISOString();
-  const specs = stampImagineSpecs(r.specs_json, { imagineRev: STUDIO_PROMPT_REV, imagineQa: "pass" });
+  const specs = stampImagineSpecs(r.specs_json, {
+    imagineRev: STUDIO_PROMPT_REV,
+    imagineQa: "pass",
+    tileQc: imag.tileQc || "pass",
+    tileQcReason: imag.tileQcReason || imag.qa || "pass",
+    tileQcAction: imag.tileQcAction || "pass",
+  });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,
     url: imag.url,
     source: "photographed",
     specs,
   });
-  return { ok: true, hasApiKey: true, updatedAt: now, tileRev, source: "photographed" };
+  return {
+    ok: true,
+    hasApiKey: true,
+    updatedAt: now,
+    tileRev,
+    source: "photographed",
+    tileQc: imag.tileQc || "pass",
+    tileQcReason: imag.tileQcReason || imag.qa || "pass",
+  };
 }
 
 function stampImagineSpecs(

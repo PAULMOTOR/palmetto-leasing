@@ -84,12 +84,24 @@ export function RendersPanel({
   const [uploads, setUploads] = useState<Record<string, Triple>>({});
   const [dealerId, setDealerId] = useState("");
   const [batching, setBatching] = useState(false);
+  const [flagged, setFlagged] = useState<
+    { id: string; title: string; dealerName: string; tileQcReason: string; tileQcAction: string }[]
+  >([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const next = await listAdminRenders({ data: { token } });
       setRows(next);
+      try {
+        const qcRes = await fetch(`/api/admin/tile-qc?token=${encodeURIComponent(token)}`);
+        const qc = (await qcRes.json()) as {
+          flagged?: { id: string; title: string; dealerName: string; tileQcReason: string; tileQcAction: string }[];
+        };
+        setFlagged(qc.flagged || []);
+      } catch {
+        setFlagged([]);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not load renders");
     } finally {
@@ -122,7 +134,10 @@ export function RendersPanel({
 
   const queue = dealers.find((d) => d.id === dealerId)?.queue ?? 0;
 
-  function applyResult(row: AdminRenderRow, data: { source?: string; updatedAt?: string; tileRev?: number }) {
+  function applyResult(
+    row: AdminRenderRow,
+    data: { source?: string; updatedAt?: string; tileRev?: number; tileQc?: string; tileQcReason?: string },
+  ) {
     const tileRev = Math.max(1, Number(data.tileRev || row.tileRev || 1));
     const v = data.updatedAt || String(Date.now());
     setRows((prev) =>
@@ -137,6 +152,8 @@ export function RendersPanel({
               updatedAt: v,
               tileRev,
               tileUrl: studioTilePath(r.id, tileRev),
+              tileQc: data.tileQc || "pass",
+              tileQcReason: data.tileQcReason || r.tileQcReason,
             }
           : r,
       ),
@@ -198,16 +215,20 @@ export function RendersPanel({
         source?: string;
         updatedAt?: string;
         tileRev?: number;
+        tileQc?: string;
+        tileQcReason?: string;
       };
       if (data.hasApiKey === false) {
         toast.error("XAI_API_KEY missing on Vercel");
         return;
       }
       if (!res.ok || !data.ok) {
-        toast.error(data.error || `Re-render failed (${res.status})`);
+        toast.error(data.error || data.tileQcReason || `Re-render failed (${res.status})`);
+        await load();
         return;
       }
       applyResult(row, data);
+      await load();
       toast.success(extra ? "Rendered from your uploads" : "Tile replaced", {
         description: data.tileRev ? `${row.title} · v${data.tileRev}` : row.title,
       });
@@ -238,6 +259,19 @@ export function RendersPanel({
 
   return (
     <div>
+      {flagged.length ? (
+        <div className="mb-4 rounded-[var(--radius-xl)] border border-border bg-surface px-4 py-3">
+          <p className="text-sm font-medium">Flagged tiles</p>
+          <ul className="mt-2 space-y-1 text-[12px] text-fg-muted">
+            {flagged.map((f) => (
+              <li key={f.id}>
+                {f.title} · {f.dealerName} · {f.tileQcAction || "fail"}
+                {f.tileQcReason ? ` · ${f.tileQcReason}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-sm font-medium">Studio tiles</h2>
@@ -338,6 +372,12 @@ export function RendersPanel({
                     {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
                     Re-render
                   </Button>
+                  {r.tileQc || r.tileQcReason ? (
+                    <p className="text-[11px] leading-snug text-fg-muted">
+                      QC {r.tileQc || "unchecked"}
+                      {r.tileQcReason ? ` · ${r.tileQcReason}` : ""}
+                    </p>
+                  ) : null}
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [

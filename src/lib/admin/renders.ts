@@ -31,6 +31,9 @@ export type AdminRenderRow = {
   tileRev: number;
   promptRev: string;
   stale: boolean;
+  tileQc: string;
+  tileQcReason: string;
+  tileQcAction: string;
 };
 
 export const listAdminRenders = createServerFn({ method: "GET" })
@@ -81,7 +84,8 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         listingPhotos.map(upgradeImageUrl).find((u) => /^https?:\/\//i.test(u)) ||
         (/^https?:\/\//i.test(r.thumbnail_url || "") ? upgradeImageUrl(r.thumbnail_url) : "");
       const hasListingPhoto = Boolean(dealerPhoto);
-      const promptRev = parseSpecs(r.specs_json || "{}").imagineRev || "";
+      const specs = parseSpecs(r.specs_json || "{}");
+      const promptRev = specs.imagineRev || "";
       return {
         id: r.id,
         title: vehicleDisplayTitle(r),
@@ -100,6 +104,9 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         tileRev,
         promptRev,
         stale: hasStudio && promptRev !== STUDIO_PROMPT_REV,
+        tileQc: specs.tileQc || "",
+        tileQcReason: specs.tileQcReason || "",
+        tileQcAction: specs.tileQcAction || "",
       } satisfies AdminRenderRow;
     });
   });
