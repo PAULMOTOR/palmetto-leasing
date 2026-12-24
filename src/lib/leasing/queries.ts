@@ -23,7 +23,7 @@ import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
 import { normalizeDealerListingUrl } from "./seed";
 import { isPlaceholderListing, listingHasActualDealerPhotos, isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
-import { tileQcBlocksShopper } from "@/lib/imagine/tile-qc";
+import { tileQcBlocksShopper } from "@/lib/imagine/tile-qc-policy";
 import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 
 function rowHasDealerPhotos(

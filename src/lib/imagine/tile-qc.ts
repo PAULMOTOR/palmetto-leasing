@@ -19,7 +19,9 @@ import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
 import { raisedWing } from "./photo-pick";
 import { lightingReferencePath } from "./studio-template";
-import { visionUnavailableKeepsTile } from "./tile-qc-policy";
+import { stampTileQc, tileQcBlocksShopper, visionUnavailableKeepsTile } from "./tile-qc-policy";
+
+export { stampTileQc, tileQcBlocksShopper };
 
 export type TileQcVerdict = {
   ok: boolean;
@@ -30,25 +32,6 @@ export type TileQcVerdict = {
   pixel: TilePixelScore | null;
   vision?: TileQa;
 };
-
-export function tileQcBlocksShopper(specs: Record<string, string | undefined> | null | undefined): boolean {
-  return (specs?.tileQc || "") === "fail";
-}
-
-export function stampTileQc(
-  specs: Record<string, string | undefined>,
-  verdict: Pick<TileQcVerdict, "status" | "reason" | "action">,
-  tileRev?: number,
-): Record<string, string | undefined> {
-  return {
-    ...specs,
-    tileQc: verdict.status,
-    tileQcReason: verdict.reason.slice(0, 180),
-    tileQcAction: verdict.action,
-    tileQcRev: tileRev != null ? String(tileRev) : specs.tileQcRev,
-    tileQcPending: verdict.status === "pending" ? "1" : "",
-  };
-}
 
 async function visionOrSkip(opts: {
   dataUri: string;

@@ -1,5 +1,25 @@
 /** Vision unavailable must not discard a tile that already passed pixel checks. */
 
+/** Shopper and admin pages import this module. Keep it free of Node and image code. */
+export function tileQcBlocksShopper(specs: Record<string, string | undefined> | null | undefined): boolean {
+  return (specs?.tileQc || "") === "fail";
+}
+
+export function stampTileQc(
+  specs: Record<string, string | undefined>,
+  verdict: { status: string; reason: string; action: string },
+  tileRev?: number,
+): Record<string, string | undefined> {
+  return {
+    ...specs,
+    tileQc: verdict.status,
+    tileQcReason: verdict.reason.slice(0, 180),
+    tileQcAction: verdict.action,
+    tileQcRev: tileRev != null ? String(tileRev) : specs.tileQcRev,
+    tileQcPending: verdict.status === "pending" ? "1" : "",
+  };
+}
+
 export function visionUnavailableKeepsTile(opts: {
   unavailable: boolean;
   pixelCutoff: boolean;

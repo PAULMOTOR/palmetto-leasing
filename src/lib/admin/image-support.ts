@@ -2,12 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
-import { loadMailConfig, mailConfigured, sendMail } from "@/lib/mail/send";
-
 export const DEFAULT_IMAGE_SUPPORT_EMAIL = "Jeremyp@paulmotorcompany.com";
 
+/** Admin pages import this module. Mail stays behind a dynamic import so nodemailer stays off the client. */
+async function mail() {
+  return import("@/lib/mail/send");
+}
+
 export async function loadImageSupportEmail(): Promise<string> {
-  const cfg = await loadMailConfig();
+  const cfg = await (await mail()).loadMailConfig();
   return cfg.toDefault;
 }
 
@@ -17,6 +20,7 @@ export const getImageSupportEmail = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     if (data.token !== "admin-ok") throw new Error("Unauthorized");
+    const { loadMailConfig, mailConfigured } = await mail();
     const cfg = await loadMailConfig();
     return {
       email: cfg.toDefault,
@@ -67,7 +71,7 @@ export const updateImageSupportEmail = createServerFn({ method: "POST" })
 
     let test: { ok: boolean; error?: string } | undefined;
     if (data.sendTest) {
-      test = await sendMail({
+      test = await (await mail()).sendMail({
         to: email,
         subject: "Palmetto image-fix mailer is working",
         text: [
@@ -79,6 +83,7 @@ export const updateImageSupportEmail = createServerFn({ method: "POST" })
       });
     }
 
+    const { loadMailConfig, mailConfigured } = await mail();
     const cfg = await loadMailConfig();
     return {
       ok: true as const,
