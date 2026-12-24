@@ -333,70 +333,79 @@ function AdminPage() {
         />
       ) : (
         <>
-      {settings && token && (
-        <QuoteSettingsEditor
-          token={token}
-          initial={settings}
-          onSaved={(s) => setSettings(s)}
-        />
-      )}
-      {token && (
-        <ImageSupportEmailEditor
-          token={token}
-          initial={imageEmail}
-          smtpUser={smtpUser}
-          mailReady={mailReady}
-          requests={fixReqs}
-          onSaved={async () => {
-            if (token) await refresh(token);
-          }}
-        />
-      )}
-
-      {token && <InventoryScreeningPanel token={token} />}
-
-      {runs.length > 0 && (
-        <div className="mb-6 overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface">
-          <div className="border-b border-border px-4 py-2 text-sm font-medium">Recent crawls</div>
-          <ul className="divide-y divide-border text-xs">
-            {runs.slice(0, 5).map((r) => (
-              <li key={r.id} className="flex flex-wrap justify-between gap-2 px-4 py-2">
-                <span>
-                  #{r.id} · {r.status} · {new Date(r.started_at).toLocaleString()}
-                </span>
-                <span className="tabular-nums text-fg-muted">
-                  {r.listings_found} found · +{r.added} ~{r.updated} −{r.removed}
-                </span>
-              </li>
+          <h2 className="mb-3 text-sm font-medium">Dealership pool</h2>
+          <div className="space-y-3">
+            {dealers.map((d) => (
+              <DealerRow
+                key={d.id}
+                dealer={d}
+                token={token || ""}
+                onToggle={() => onToggle(d)}
+                onDelete={() => onDelete(d)}
+                onSaveUrls={onSaveUrls}
+              />
             ))}
-          </ul>
-        </div>
-      )}
+          </div>
 
-      <h2 className="mb-3 text-sm font-medium">Dealership pool</h2>
-      <div className="space-y-3">
-        {dealers.map((d) => (
-          <DealerRow
-            key={d.id}
-            dealer={d}
-            token={token || ""}
-            onToggle={() => onToggle(d)}
-            onDelete={() => onDelete(d)}
-            onSaveUrls={onSaveUrls}
-          />
-        ))}
-      </div>
+          {token && (
+            <div className="mt-8">
+              <InventoryScreeningPanel token={token} />
+            </div>
+          )}
 
-      {showAdd && token && (
-        <AddDealerModal
-          token={token}
-          onClose={() => setShowAdd(false)}
-          onAdded={async () => {
-            setShowAdd(false);
-            await refresh(token);
-          }}
-        />
-      )}
+          <details className="mt-8 rounded-[var(--radius-xl)] border border-border bg-surface">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Settings</summary>
+            <div className="border-t border-border px-4 pt-4 pb-1">
+              {settings && token && (
+                <QuoteSettingsEditor
+                  token={token}
+                  initial={settings}
+                  onSaved={(s) => setSettings(s)}
+                />
+              )}
+              {token && (
+                <ImageSupportEmailEditor
+                  token={token}
+                  initial={imageEmail}
+                  smtpUser={smtpUser}
+                  mailReady={mailReady}
+                  requests={fixReqs}
+                  onSaved={async () => {
+                    if (token) await refresh(token);
+                  }}
+                />
+              )}
+
+              {runs.length > 0 && (
+                <div className="mb-6 overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface">
+                  <div className="border-b border-border px-4 py-2 text-sm font-medium">Recent crawls</div>
+                  <ul className="divide-y divide-border text-xs">
+                    {runs.slice(0, 5).map((r) => (
+                      <li key={r.id} className="flex flex-wrap justify-between gap-2 px-4 py-2">
+                        <span>
+                          #{r.id} · {r.status} · {new Date(r.started_at).toLocaleString()}
+                        </span>
+                        <span className="tabular-nums text-fg-muted">
+                          {r.listings_found} found · +{r.added} ~{r.updated} −{r.removed}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </details>
+
+          {showAdd && token && (
+            <AddDealerModal
+              token={token}
+              onClose={() => setShowAdd(false)}
+              onAdded={async () => {
+                setShowAdd(false);
+                await refresh(token);
+              }}
+            />
+          )}
         </>
       )}
     </div>

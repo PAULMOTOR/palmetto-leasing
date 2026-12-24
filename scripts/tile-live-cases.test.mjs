@@ -159,13 +159,18 @@ test("identify logging records counts and scores without secrets", () => {
   assert.doesNotMatch(src, /bestFront:.*apiKey/);
 });
 
-test("Renders cards always offer Identify, and Re-identify when picks exist", () => {
+test("Renders cards use one Render action and keep Re-pick photos inside Photos", () => {
   const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
   const api = readFileSync(new URL("../src/routes/api/admin/tile-picks.ts", import.meta.url), "utf8");
-  assert.match(panel, /Identify photos/);
-  assert.match(panel, /Re-identify photos/);
-  assert.match(panel, /Identify page/);
-  assert.doesNotMatch(panel, /\{!r\.picks \? \(/);
+  const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
+  assert.match(panel, /\n\s*Render\n/);
+  assert.match(panel, /Re-pick photos/);
+  assert.match(panel, /Photos/);
+  assert.doesNotMatch(panel, /Identify photos/);
+  assert.doesNotMatch(panel, /Re-identify photos/);
+  assert.doesNotMatch(panel, /Identify page/);
+  assert.doesNotMatch(panel, /Re-render/);
+  assert.match(gen, /ensureTilePicks/);
   assert.match(api, /force: true/);
 });
 
@@ -213,7 +218,31 @@ test("QC pass label cannot sit beside a pixel failure reason", () => {
   assert.match(batch, /stampFailedRerender/);
   assert.match(batch, /tileQcAttempt/);
   assert.doesNotMatch(batch, /hide \? \{ tileQc: "fail" \}/);
-  assert.match(panel, /Last render failed/);
+  assert.match(panel, /Failed:/);
+  assert.match(panel, /Needs photos:/);
+  assert.match(panel, /"Live"/);
+  assert.doesNotMatch(panel, /Last render failed/);
+  assert.doesNotMatch(panel, />\s*Dealer photo\s*</);
+  assert.doesNotMatch(panel, />\s*Needs redo\s*</);
+  assert.doesNotMatch(panel, />\s*Inferred\s*</);
+  assert.doesNotMatch(panel, />\s*No photo\s*</);
+});
+
+test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () => {
+  const card = readFileSync(new URL("../src/components/inventory/vehicle-card.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/components/inventory/inventory-page.tsx", import.meta.url), "utf8");
+  const footer = readFileSync(new URL("../src/components/layout/footer.tsx", import.meta.url), "utf8");
+  const admin = readFileSync(new URL("../src/routes/admin.tsx", import.meta.url), "utf8");
+  assert.match(card, /\{expanded \? "Close" : "Lease"\}/);
+  assert.doesNotMatch(card, /Learn More/);
+  assert.doesNotMatch(page, /WhatsApp/);
+  assert.match(footer, /WhatsApp/);
+  assert.match(page, /Available Vehicle/);
+  assert.match(page, /label="Per page"/);
+  assert.equal((page.match(/label="Per page"/g) || []).length, 1);
+  assert.match(admin, /Dealership pool/);
+  assert.match(admin, /<summary[^>]*>Settings<\/summary>/);
+  assert.ok(admin.indexOf("Dealership pool") < admin.indexOf("Quote defaults"));
 });
 
 test("three-quarter preview stays off the live tile and the shopper grid", () => {
@@ -226,7 +255,12 @@ test("three-quarter preview stays off the live tile and the shopper grid", () =>
   assert.match(panel, /Clear preview/);
   assert.match(api, /preview34/);
   assert.match(api, /liveTileUnchanged/);
-  assert.doesNotMatch(api, /thumbnail_url = /);
+  assert.match(api, /action === "promote"/);
+  assert.match(api, /Preview has not passed QC/);
+  assert.match(api, /previousTileJson/);
+  assert.match(panel, /Use this tile/);
+  assert.match(panel, /Revert to previous tile/);
+  assert.match(panel, /preview34Qc !== "pass"/);
   assert.doesNotMatch(queries, /preview34/);
   assert.doesNotMatch(thumb, /preview34/);
   assert.match(qa, /noseLowerLeft/);

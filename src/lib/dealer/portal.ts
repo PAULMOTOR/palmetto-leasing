@@ -349,7 +349,7 @@ export const requestImageFix = createServerFn({ method: "POST" })
       ``,
       note ? `Dealer note:\n${note}` : `Dealer note: (none)`,
       ``,
-      `Fix: Admin → Renders → search the title → Re-render or Render from uploads.`,
+      `Fix: Admin → Renders → search the title → Render or Render from uploads.`,
     ].join("\n");
 
     const html = `
@@ -366,7 +366,7 @@ export const requestImageFix = createServerFn({ method: "POST" })
       <p><a href="${adminUrl}">Open Palmetto admin → Renders (filtered)</a></p>
       <p><img src="${tileUrl}" alt="${title}" width="320" style="max-width:100%;border-radius:12px;border:1px solid #ddd"/></p>
       ${note ? `<p><strong>Dealer note:</strong><br/>${escapeHtml(note)}</p>` : ""}
-      <p style="color:#666;font-size:12px">Admin → Renders → search the title → Re-render or drop Front 3/4, Rear 3/4, Seats then Render from uploads.</p>
+      <p style="color:#666;font-size:12px">Admin → Renders → search the title → Render or drop Front 3/4, Rear 3/4, Seats then Render from uploads.</p>
     `;
 
     const mailed = await sendMail({

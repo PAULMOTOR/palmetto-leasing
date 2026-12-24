@@ -43,6 +43,51 @@ function fileToJpegDataUri(file: File): Promise<string> {
   });
 }
 
+function plainReason(raw: string): string {
+  return raw.replace(/^QA:\s*/i, "").replace(/^Failed:\s*/i, "").trim() || "render failed";
+}
+
+function needsPhotosStatus(needs: string): string {
+  const slot = needs.replace(/^Needs\s+/i, "").trim();
+  return slot ? `Needs photos: ${slot}` : "Needs photos: Front 3/4";
+}
+
+function slotNeedsReview(pick?: { source: string; band: string } | null): boolean {
+  return Boolean(pick && pick.source === "auto" && pick.band !== "accept");
+}
+
+function photosSummary(row: AdminRenderRow, uploads: Triple): string {
+  const slots = [
+    uploads.front || row.picks?.front?.url,
+    uploads.rear || row.picks?.rear?.url,
+    uploads.interior || row.picks?.seats?.url,
+  ];
+  const count = slots.filter(Boolean).length;
+  const review = [row.picks?.front, row.picks?.rear, row.picks?.seats].filter(slotNeedsReview).length;
+  if (!count) return "No photos yet";
+  const photos = `${count} photo${count === 1 ? "" : "s"}`;
+  return review ? `${photos} · ${review} needs review` : photos;
+}
+
+function cardStatus(row: AdminRenderRow): string {
+  const needs = (row.tileNeeds || "").trim();
+  if (needs) return needsPhotosStatus(needs);
+  if (!row.hasStudio && !row.hasListingPhoto) return "Failed: No photo";
+  if (row.tileQcAttempt) return `Failed: ${plainReason(row.tileQcAttempt)}`;
+  if (row.tileQc === "fail") return `Failed: ${plainReason(row.tileQcReason || "QC failed")}`;
+  if (!row.hasStudio) {
+    const frontReady = Boolean(row.picks?.front?.url);
+    const rearReady = Boolean(row.picks?.rear?.url);
+    if (!frontReady && !rearReady) return "Needs photos: Front 3/4 and Rear 3/4";
+    if (!frontReady) return "Needs photos: Front 3/4";
+    if (!rearReady) return "Needs photos: Rear 3/4";
+    return "";
+  }
+  if (row.stale) return "Failed: old recipe";
+  if (row.inferred) return "Failed: inferred tile";
+  return "Live";
+}
+
 function TilePreview({ url, hasStudio }: { url: string; hasStudio: boolean }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -87,7 +132,7 @@ export function RendersPanel({
   const [dealerId, setDealerId] = useState("");
   const [batching, setBatching] = useState(false);
   const [identifyId, setIdentifyId] = useState<string | null>(null);
-  const [identifyingPage, setIdentifyingPage] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState<Record<string, boolean>>({});
   const [flagged, setFlagged] = useState<
     { id: string; title: string; dealerName: string; tileQcReason: string; tileQcAction: string }[]
   >([]);
@@ -227,7 +272,7 @@ export function RendersPanel({
         return;
       }
       if (!res.ok || !data.ok) {
-        toast.error(data.error || data.tileQcReason || `Re-render failed (${res.status})`);
+        toast.error(data.error || data.tileQcReason || `Render failed (${res.status})`);
         await load();
         return;
       }
@@ -244,14 +289,14 @@ export function RendersPanel({
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Re-render failed";
+      const msg = err instanceof Error ? err.message : "Render failed";
       toast.error(/load failed|aborted|fetch/i.test(msg) ? "Timed out — try once more" : msg);
     } finally {
       setBusyId(null);
     }
   }
 
-  async function postPreview34(row: AdminRenderRow, action: "render" | "clear") {
+  async function postPreview34(row: AdminRenderRow, action: "render" | "clear" | "promote" | "revert") {
     setBusyId(row.id);
     try {
       const res = await fetch("/api/admin/preview-34", {
@@ -260,10 +305,14 @@ export function RendersPanel({
         body: JSON.stringify({ token, vehicleId: row.id, action }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; previewReason?: string };
-      if (!res.ok || (action === "render" && data.ok === false && !data.previewReason)) {
-        toast.error(data.error || "3/4 preview failed");
+      if (!res.ok || data.ok === false) {
+        toast.error(data.error || data.previewReason || "3/4 preview failed");
       } else if (action === "clear") {
         toast.success("Preview cleared", { description: row.title });
+      } else if (action === "promote") {
+        toast.success("Live tile replaced", { description: row.title });
+      } else if (action === "revert") {
+        toast.success("Previous tile restored", { description: row.title });
       } else if (data.ok) {
         toast.success("3/4 preview ready", { description: row.title });
       } else {
@@ -310,34 +359,6 @@ export function RendersPanel({
     }
   }
 
-  async function identifyPage() {
-    const page = filtered;
-    if (!page.length) {
-      toast.error("No cars on this page");
-      return;
-    }
-    setIdentifyingPage(true);
-    let ok = 0;
-    let failed = 0;
-    try {
-      for (const row of page) {
-        setIdentifyId(row.id);
-        try {
-          await postPick(row.id, { action: "classify" });
-          ok += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-      toast.success(`Identified ${ok} car${ok === 1 ? "" : "s"} on this page`, {
-        description: failed ? `${failed} could not be identified` : "Tiles were not re-rendered",
-      });
-    } finally {
-      setIdentifyId(null);
-      setIdentifyingPage(false);
-    }
-  }
-
   async function onPick(rowId: string, slot: Slot, file: File | undefined) {
     if (!file) return;
     try {
@@ -367,9 +388,8 @@ export function RendersPanel({
         <div>
           <h2 className="text-sm font-medium">Studio tiles</h2>
           <p className="mt-0.5 max-w-xl text-[12px] text-fg-subtle">
-            One dealer at a time, three cars per pass. “Dealer photo” means this car is not on the
-            shopper grid yet — it still needs a studio tile. “Needs redo” already has a tile on the
-            old recipe. Pick a rooftop, then Next 3.
+            One dealer at a time, three cars per pass. Render identifies photos if needed, then
+            makes the live studio tile. Pick a rooftop, then Next 3.
             {imagined != null ? ` ${imagined} studio · ${missing ?? 0} still dealer photos.` : null}
           </p>
         </div>
@@ -390,20 +410,11 @@ export function RendersPanel({
           </select>
           <Button
             size="sm"
-            disabled={batching || identifyingPage || !dealerId || queue === 0}
+            disabled={batching || !dealerId || queue === 0}
             onClick={() => void postDealerBatch()}
           >
             {batching ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {dealerId ? `Next 3 · ${queue} left` : "Next 3"}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={batching || identifyingPage || loading || !filtered.length}
-            onClick={() => void identifyPage()}
-          >
-            {identifyingPage ? <Loader2 className="animate-spin" /> : null}
-            Identify page
           </Button>
           <input
             type="search"
@@ -425,11 +436,10 @@ export function RendersPanel({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((r) => {
             const u = uploads[r.id] || {};
-            const frontReady = Boolean(u.front || r.picks?.front?.url);
-            const rearReady = Boolean(u.rear || r.picks?.rear?.url);
-            const ready = frontReady && rearReady;
             const busy = busyId === r.id;
-            const identifying = identifyId === r.id || identifyingPage;
+            const identifying = identifyId === r.id;
+            const photosExpanded = Boolean(photosOpen[r.id]);
+            const status = cardStatus(r);
             return (
               <article
                 key={r.id}
@@ -438,26 +448,6 @@ export function RendersPanel({
                 <div className={r.preview34Url ? "grid grid-cols-2 gap-px bg-border" : "relative aspect-square bg-white"}>
                   <div className="relative aspect-square bg-white">
                   <TilePreview url={r.tileUrl} hasStudio={r.hasStudio} />
-                  {!r.hasStudio && r.hasListingPhoto && (
-                    <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                      Dealer photo
-                    </span>
-                  )}
-                  {!r.hasStudio && !r.hasListingPhoto && (
-                    <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                      No photo
-                    </span>
-                  )}
-                  {r.inferred && (
-                    <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                      Inferred
-                    </span>
-                  )}
-                  {r.stale && r.hasStudio && (
-                    <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                      Needs redo
-                    </span>
-                  )}
                   </div>
                   {r.preview34Url ? (
                     <div className="relative aspect-square bg-white">
@@ -487,18 +477,9 @@ export function RendersPanel({
                     onClick={() => void postRerender(r)}
                   >
                     {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                    Re-render
+                    Render
                   </Button>
-                  {r.tileQc || r.tileQcReason ? (
-                    <p className="text-[11px] leading-snug text-fg-muted">
-                      QC {r.tileQc || "unchecked"}
-                      {r.tileQcReason ? ` · ${r.tileQcReason}` : ""}
-                    </p>
-                  ) : null}
-                  {r.tileQcAttempt ? (
-                    <p className="text-[11px] leading-snug text-fg-muted">Last render failed · {r.tileQcAttempt}</p>
-                  ) : null}
-                  {r.tileNeeds ? <p className="text-[11px] text-fg">{r.tileNeeds}</p> : null}
+                  {status ? <p className="text-[11px] leading-snug text-fg-muted">{status}</p> : null}
                   <Button
                     size="sm"
                     variant="secondary"
@@ -517,6 +498,14 @@ export function RendersPanel({
                       </p>
                       <Button
                         size="sm"
+                        className="w-full"
+                        disabled={busy || identifying || batching || r.preview34Qc !== "pass"}
+                        onClick={() => void postPreview34(r, "promote")}
+                      >
+                        Use this tile
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="secondary"
                         className="w-full"
                         disabled={busy || identifying || batching}
@@ -526,16 +515,36 @@ export function RendersPanel({
                       </Button>
                     </>
                   ) : null}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full"
+                  {r.canRevertTile ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="w-full"
+                      disabled={busy || identifying || batching}
+                      onClick={() => void postPreview34(r, "revert")}
+                    >
+                      Revert to previous tile
+                    </Button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-2 text-left text-[11px] text-fg-muted"
+                    aria-expanded={photosExpanded}
+                    onClick={() => setPhotosOpen((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
+                  >
+                    <span className="font-medium text-fg">Photos</span>
+                    <span className="truncate text-fg-subtle">{photosSummary(r, u)}</span>
+                  </button>
+                  {photosExpanded ? (
+                    <>
+                  <button
+                    type="button"
+                    className="text-[11px] text-fg-subtle underline"
                     disabled={busy || identifying || batching}
                     onClick={() => void identifyRow(r)}
                   >
-                    {identifying && identifyId === r.id ? <Loader2 className="animate-spin" /> : null}
-                    {r.picks ? "Re-identify photos" : "Identify photos"}
-                  </Button>
+                    {identifying ? "Re-picking photos…" : "Re-pick photos"}
+                  </button>
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
@@ -546,7 +555,7 @@ export function RendersPanel({
                     ).map(([slot, label]) => {
                       const pick = slot === "interior" ? r.picks?.seats : r.picks?.[slot];
                       const shown = u[slot] || pick?.url;
-                      const review = Boolean(pick && pick.source === "auto" && pick.band !== "accept");
+                      const review = slotNeedsReview(pick);
                       return (
                         <div key={slot} className="space-y-1">
                           <button
@@ -644,6 +653,8 @@ export function RendersPanel({
                       {busy ? <Loader2 className="animate-spin" /> : <Upload />}
                       Render from uploads
                     </Button>
+                  ) : null}
+                    </>
                   ) : null}
                 </div>
               </article>

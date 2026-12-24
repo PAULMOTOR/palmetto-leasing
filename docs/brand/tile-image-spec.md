@@ -70,7 +70,7 @@ Dealer photos supply car identity only. Their floor, walls, sky, buildings, ligh
 
 ## Candidate: three-quarter v2
 
-This pose is a candidate only. It is not the shopper-grid standard. Admin Renders can preview it. The preview is stored in `specs_json.preview34` and never replaces `thumbnail_url`.
+This pose is a candidate only. It is not the shopper-grid standard. Admin Renders can preview it. The preview is stored in `specs_json.preview34`. It replaces `thumbnail_url` only when an admin presses **Use this tile** after the preview passes QC. **Revert to previous tile** restores the tile that was live before that promotion.
 
 Locked pose:
 

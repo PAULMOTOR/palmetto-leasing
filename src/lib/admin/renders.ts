@@ -11,7 +11,7 @@ import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { parsePhotos, parseSpecs } from "@/lib/leasing/types";
 import { listingPhotosInDealerOrder, normalizeGalleryUrls, upgradeImageUrl } from "@/lib/leasing/gallery";
 import { parseTilePicks } from "@/lib/imagine/photo-pick";
-import { STUDIO_PROMPT_REV } from "@/lib/imagine/thumb-prompt";
+import { STUDIO_PROMPT_REV, THREE_QUARTER_PROMPT_REV } from "@/lib/imagine/thumb-prompt";
 import { agreeingQcStatus } from "@/lib/imagine/tile-qc-policy";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
 import { screeningFromVehicle, type ScreeningTier } from "@/lib/leasing/screening";
@@ -41,6 +41,7 @@ export type AdminRenderRow = {
   preview34Url: string;
   preview34Qc: string;
   preview34Reason: string;
+  canRevertTile: boolean;
   tileNeeds: string;
   screeningTier: ScreeningTier;
   screeningReason: string;
@@ -135,7 +136,7 @@ export const listAdminRenders = createServerFn({ method: "GET" })
         updatedAt,
         tileRev,
         promptRev,
-        stale: hasStudio && promptRev !== STUDIO_PROMPT_REV,
+        stale: hasStudio && promptRev !== STUDIO_PROMPT_REV && promptRev !== THREE_QUARTER_PROMPT_REV,
         tileQc: agreeingQcStatus(specs.tileQc || "", specs.tileQcReason || ""),
         tileQcReason: specs.tileQcReason || "",
         tileQcAction: specs.tileQcAction || "",
@@ -145,6 +146,7 @@ export const listAdminRenders = createServerFn({ method: "GET" })
           : "",
         preview34Qc: previewField(specs.preview34, "qc"),
         preview34Reason: previewField(specs.preview34, "reason"),
+        canRevertTile: Boolean(specs.previousTileJson),
         tileNeeds: specs.tileNeeds || "",
         screeningTier: screening.tier,
         screeningReason: screening.reason,
