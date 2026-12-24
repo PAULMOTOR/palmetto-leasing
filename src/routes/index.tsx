@@ -275,25 +275,15 @@ function InventoryPage() {
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
 
-      <section className="border-b border-border/70 pt-4 pb-3 sm:pt-5 sm:pb-4">
+      <section className="border-b border-border/70 pt-4 pb-3 sm:pt-4 sm:pb-3">
         <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
-          Secure application · 5-minute approval · Canada-wide leasing · Plus applicable tax
+          Secure application · 5-minute approval · Canada-wide leasing
         </p>
         <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
           Lease a luxury, exotic, or collector car in Canada.
         </h1>
-        <p className="mt-1.5 text-sm leading-snug text-fg-muted sm:text-[15px]">
-          Photographed inventory, a live monthly quote, and 5-minute approval — with Canada-wide
-          leasing and delivery from Palmetto.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <a
-            href="#inventory-grid"
-            className="inline-flex h-11 items-center justify-center rounded-full bg-palmetto px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          >
-            Browse inventory
-          </a>
-          {wa ? (
+        {wa ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <a
               href={wa}
               target="_blank"
@@ -302,8 +292,8 @@ function InventoryPage() {
             >
               WhatsApp
             </a>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </section>
 
       <div
