@@ -1,30 +1,49 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
+import ts from "typescript";
 
-function tileQueueTierHint(row) {
-  const TIER_A_HINT =
-    /\b(carrera gt|918|959|gt2 rs|gt3 rs|gt3 touring|gt3|gt4 rs|gt4|spyder rs|718 spyder|911 s\/t|sport classic|speedster|dakar|12cilindri|laferrari|daytona sp3|812|f12|tdf|599|575|458 speciale|430 scuderia|scuderia|488 pista|sf90 xx|enzo|f40|f50|monza|aventador svj|aventador ultimae|huracan sto|huracan tecnica|huracan performante|revuelto|countach|senna|speedtail|elva|mclaren p1|600lt|675lt|765lt|ford gt|gt40|lexus lfa|gt-r nismo|bugatti|pagani|koenigsegg|black series|4x4)\b/i;
-  const hay = [row.year, row.make, row.model, row.trim].filter(Boolean).join(" ");
-  if (TIER_A_HINT.test(hay)) return "A";
-  const year = Number(row.year);
-  const make = String(row.make || "").toLowerCase();
-  if (make.includes("ferrari") && Number.isFinite(year) && year <= 2009) return "A";
-  if (make.includes("lamborghini") && Number.isFinite(year) && year <= 2010) return "A";
-  if (make.includes("porsche") && /\b911\b/.test(hay.toLowerCase()) && year <= 1998) return "A";
-  return "other";
+const root = new URL("..", import.meta.url);
+function compile(rel, rewrite = (s) => s) {
+  const src = rewrite(readFileSync(new URL(rel, root), "utf8"));
+  return ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
 }
 
-test("tile queue prefers Tier A hints over cheaper cars", () => {
+const dir = mkdtempSync(join(tmpdir(), "tile-queue-"));
+writeFileSync(join(dir, "makes.mjs"), compile("src/lib/leasing/makes.ts"));
+writeFileSync(
+  join(dir, "vehicle-label.mjs"),
+  compile("src/lib/leasing/vehicle-label.ts").replaceAll('from "./makes"', 'from "./makes.mjs"'),
+);
+writeFileSync(
+  join(dir, "screening.mjs"),
+  compile("src/lib/leasing/screening.ts")
+    .replaceAll('from "./makes"', 'from "./makes.mjs"')
+    .replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
+);
+writeFileSync(
+  join(dir, "tile-queue-rank.mjs"),
+  compile("src/lib/imagine/tile-queue-rank.ts").replaceAll(
+    'from "@/lib/leasing/screening"',
+    'from "./screening.mjs"',
+  ),
+);
+
+const { tileQueueTierHint, compareTileQueueRows } = await import(
+  pathToFileURL(join(dir, "tile-queue-rank.mjs")).href
+);
+
+test("tile queue prefers Tier A over a cheaper non-A car", () => {
   assert.equal(tileQueueTierHint({ year: 2017, make: "Ford", model: "GT", trim: "" }), "A");
   assert.equal(tileQueueTierHint({ year: 2024, make: "Ferrari", model: "Roma", trim: "" }), "other");
   const rows = [
     { year: 2024, make: "Ferrari", model: "Roma", trim: "", price_cents: 400_000_00 },
     { year: 2017, make: "Ford", model: "GT", trim: "", price_cents: 200_000_00 },
-  ].sort((a, b) => {
-    const ta = tileQueueTierHint(a) === "A" ? 0 : 1;
-    const tb = tileQueueTierHint(b) === "A" ? 0 : 1;
-    if (ta !== tb) return ta - tb;
-    return b.price_cents - a.price_cents;
-  });
+  ].sort(compareTileQueueRows);
   assert.equal(rows[0].model, "GT");
 });
