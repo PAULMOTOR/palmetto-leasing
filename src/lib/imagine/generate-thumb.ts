@@ -7,6 +7,7 @@ import { persistImagineResult } from "./persist-image";
 import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
+import { galleryImageUrl, xaiImageFetchFailed } from "./photo-candidates";
 import { slotReadyForRender, type TilePicks } from "./photo-pick";
 import { studioTemplate34DataUri, studioTemplateDataUri } from "./studio-template";
 
@@ -84,21 +85,15 @@ export async function generateVehicleThumbnail(opts: {
       const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
       return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: STUDIO_PROMPT_REV };
     }
-    const front = await fetchListingImageDataUri(picks.front!.url);
-    const rear = await fetchListingImageDataUri(picks.rear!.url);
-    if (!front || !rear) {
-      return { ok: false, mode: "error", error: "Could not download the picked photos", picks, rev: STUDIO_PROMPT_REV };
-    }
-    const seats =
-      slotReadyForRender(picks.seats, "seats") && picks.seats
-        ? (await fetchListingImageDataUri(picks.seats.url)) || undefined
-        : undefined;
     const painted = await paintHero({
       car: opts.car,
       key,
-      front,
-      rear,
-      seats,
+      front: galleryImageUrl(picks.front!.url, "render"),
+      rear: galleryImageUrl(picks.rear!.url, "render"),
+      seats:
+        slotReadyForRender(picks.seats, "seats") && picks.seats
+          ? galleryImageUrl(picks.seats.url, "render")
+          : undefined,
       spoiler: picks.spoiler || "unclear",
       fromUploads: false,
       vehicle: opts.vehicle,
@@ -132,14 +127,11 @@ export async function generateThreeQuarterPreview(opts: {
     const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
     return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: THREE_QUARTER_PROMPT_REV };
   }
-  const front = await fetchListingImageDataUri(picks.front!.url);
-  const rear = await fetchListingImageDataUri(picks.rear!.url);
-  if (!front || !rear) {
-    return { ok: false, mode: "error", error: "Could not download the picked photos", picks, rev: THREE_QUARTER_PROMPT_REV };
-  }
+  const front = galleryImageUrl(picks.front!.url, "render");
+  const rear = galleryImageUrl(picks.rear!.url, "render");
   const seats =
     slotReadyForRender(picks.seats, "seats") && picks.seats
-      ? (await fetchListingImageDataUri(picks.seats.url)) || undefined
+      ? galleryImageUrl(picks.seats.url, "render")
       : undefined;
   const studioIndex = seats ? 3 : 2;
   const prompt = buildThreeQuarterPrompt(opts.car, {
@@ -147,9 +139,11 @@ export async function generateThreeQuarterPreview(opts: {
     studioIndex,
     spoiler: picks.spoiler || "unclear",
   });
-  const images = [asImg(front), asImg(rear)];
+  let images = [asImg(front), asImg(rear)];
   if (seats) images.push(asImg(seats));
   images.push(asImg(studioTemplate34DataUri()));
+  let imagePath = "remote-url";
+  let rearForQc = rear;
   let lastError = "Imagine failed";
   let lastPreview: ImagineThumbResult | null = null;
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
@@ -159,6 +153,22 @@ export async function generateThreeQuarterPreview(opts: {
     );
     if (!dual.ok) {
       lastError = dual.error || "Imagine failed";
+      if (imagePath === "remote-url" && xaiImageFetchFailed(lastError)) {
+        const downloaded = await downloadRenderPhotos({ front, rear, seats });
+        if (downloaded) {
+          imagePath = "download-fallback";
+          rearForQc = downloaded.rear;
+          images = [asImg(downloaded.front), asImg(downloaded.rear)];
+          if (downloaded.seats) images.push(asImg(downloaded.seats));
+          images.push(asImg(studioTemplate34DataUri()));
+        }
+      }
+      console.info("[tile-render]", {
+        vehicleId: opts.vehicle?.id || "",
+        pose: "three-quarter-v2",
+        imagePath,
+        error: lastError,
+      });
       continue;
     }
     const persisted = await persistImagineResult({ b64: dual.b64, url: dual.url });
@@ -170,15 +180,21 @@ export async function generateThreeQuarterPreview(opts: {
       dataUri: persisted.durableUrl,
       car: opts.car,
       apiKey: key,
-      rearDataUri: rear,
+      rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
       rearSpoiler: picks.spoiler || "unclear",
       pose: "three-quarter-v2",
+    });
+    console.info("[tile-render]", {
+      vehicleId: opts.vehicle?.id || "",
+      pose: "three-quarter-v2",
+      imagePath,
     });
     console.info("[tile-qc]", {
       vehicleId: opts.vehicle?.id || "",
       slug: opts.vehicle?.slug || "",
       dealer: opts.vehicle?.dealer || "",
       pose: "three-quarter-v2",
+      imagePath,
       status: qc.status,
       ok: qc.ok,
       reason: qc.reason,
@@ -215,6 +231,18 @@ export async function generateThreeQuarterPreview(opts: {
 
 const asImg = (url: string) => ({ url, type: "image_url" as const, detail: "high" as const });
 
+async function downloadRenderPhotos(opts: {
+  front: string;
+  rear: string;
+  seats?: string;
+}): Promise<{ front: string; rear: string; seats?: string } | null> {
+  const front = await fetchListingImageDataUri(opts.front);
+  const rear = await fetchListingImageDataUri(opts.rear);
+  if (!front || !rear) return null;
+  const seats = opts.seats ? (await fetchListingImageDataUri(opts.seats)) || undefined : undefined;
+  return { front, rear, seats };
+}
+
 async function paintHero(opts: {
   car: ThumbSubject;
   key: string;
@@ -233,9 +261,11 @@ async function paintHero(opts: {
     studioIndex,
     spoiler: opts.spoiler,
   });
-  const images = [asImg(opts.front), asImg(opts.rear)];
+  let images = [asImg(opts.front), asImg(opts.rear)];
   if (opts.seats) images.push(asImg(opts.seats));
   images.push(asImg(studioTemplateDataUri()));
+  let imagePath = opts.front.startsWith("data:image/") ? "upload" : "remote-url";
+  let rearForQc = opts.rear;
   let lastError = "Imagine failed";
   for (let attempt = 0; attempt < RENDER_ATTEMPTS; attempt++) {
     const dual = await callXai(
@@ -250,6 +280,22 @@ async function paintHero(opts: {
     );
     if (!dual.ok) {
       lastError = dual.error || "Imagine failed";
+      if (imagePath === "remote-url" && xaiImageFetchFailed(lastError)) {
+        const downloaded = await downloadRenderPhotos({ front: opts.front, rear: opts.rear, seats: opts.seats });
+        if (downloaded) {
+          imagePath = "download-fallback";
+          rearForQc = downloaded.rear;
+          images = [asImg(downloaded.front), asImg(downloaded.rear)];
+          if (downloaded.seats) images.push(asImg(downloaded.seats));
+          images.push(asImg(studioTemplateDataUri()));
+        }
+      }
+      console.info("[tile-render]", {
+        vehicleId: opts.vehicle?.id || "",
+        pose: "overhead",
+        imagePath,
+        error: lastError,
+      });
       continue;
     }
     const persisted = await persistImagineResult({ b64: dual.b64, url: dual.url });
@@ -261,13 +307,19 @@ async function paintHero(opts: {
       dataUri: persisted.durableUrl,
       car: opts.car,
       apiKey: opts.key,
-      rearDataUri: opts.rear,
+      rearDataUri: rearForQc.startsWith("data:image/") ? rearForQc : undefined,
       rearSpoiler: opts.spoiler,
+    });
+    console.info("[tile-render]", {
+      vehicleId: opts.vehicle?.id || "",
+      pose: "overhead",
+      imagePath,
     });
     console.info("[tile-qc]", {
       vehicleId: opts.vehicle?.id || "",
       slug: opts.vehicle?.slug || "",
       dealer: opts.vehicle?.dealer || "",
+      imagePath,
       status: qc.status,
       ok: qc.ok,
       reason: qc.reason,

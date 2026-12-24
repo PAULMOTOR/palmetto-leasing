@@ -93,8 +93,12 @@ test("studio source skips cabin shots", () => {
   assert.match(cabin, /headliner/);
   assert.match(cabin, /top < 42/);
   assert.match(cabin, /mid > 80/);
-  assert.match(fetchSrc, /impit/);
-  assert.match(fetchSrc, /autoscout24/);
+  assert.doesNotMatch(fetchSrc, /impit/);
+  assert.match(fetchSrc, /first \$\{first\.reason\}/);
+  const identify = readFileSync(new URL("../src/lib/imagine/ensure-picks.ts", import.meta.url), "utf8");
+  assert.match(identify, /remote-url/);
+  assert.match(identify, /download-fallback/);
+  assert.match(identify, /detail: "low"|galleryImageUrl\(url, "identify"\)/);
   assert.match(promptSrc, /never a Urus SUV/);
   assert.match(promptSrc, /NEVER a Lamborghini Urus/);
   assert.match(promptSrc, /Copy Image 0's silhouette/);

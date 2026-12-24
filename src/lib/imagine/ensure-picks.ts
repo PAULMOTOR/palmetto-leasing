@@ -14,7 +14,13 @@ import {
   type TilePicks,
 } from "./photo-pick.ts";
 import { imageIdentityKey } from "../leasing/gallery.ts";
-import { loadPhotoCandidatesWithStats, type DownloadFailure } from "./photo-candidates.ts";
+import {
+  candidateUrls,
+  galleryImageUrl,
+  loadPhotoCandidatesWithStats,
+  xaiImageFetchFailed,
+  type DownloadFailure,
+} from "./photo-candidates.ts";
 import { classifyGalleryThumbs } from "./photo-classify.ts";
 
 export type IdentifyVehicle = {
@@ -32,27 +38,27 @@ export async function ensureTilePicks(opts: {
   vehicle?: IdentifyVehicle;
 }): Promise<{ picks: TilePicks; classified: boolean; error?: string; inputTokens?: number }> {
   let photos = opts.photos;
-  let loaded = await loadPhotoCandidatesWithStats(photos, { referer: opts.vehicle?.listingUrl });
-  if (!loaded.candidates.length && opts.vehicle?.listingUrl) {
+  let urls = candidateUrls(photos);
+  if (!urls.length && opts.vehicle?.listingUrl) {
     const { fetchListingGallery } = await import("../leasing/fetch-listing-gallery");
     const live = await fetchListingGallery(opts.vehicle.listingUrl, { limit: 24 });
     if (live.photos.length) {
       photos = live.photos;
-      loaded = await loadPhotoCandidatesWithStats(photos, { referer: opts.vehicle.listingUrl });
+      urls = candidateUrls(photos);
     }
   }
-  const candidates = loaded.candidates;
   const fingerprint = galleryFingerprint(photos);
   const stored = parseTilePicks(opts.stored);
   if (!opts.force && storedPicksReusable(stored, fingerprint)) {
     const scores = stored!.scores || [];
     logIdentify({
       vehicle: opts.vehicle,
-      candidateCount: candidates.length,
-      downloadFailures: loaded.downloadFailures,
-      shrinkFailures: loaded.shrinkFailures,
-      failures: loaded.failures,
+      candidateCount: urls.length,
+      downloadFailures: 0,
+      shrinkFailures: 0,
+      failures: [],
       visionStatus: "cached",
+      imagePath: "cached",
       best: scores.length ? bestRoleScores(scores) : null,
     });
     return {
@@ -68,11 +74,12 @@ export async function ensureTilePicks(opts: {
   if (!opts.apiKey) {
     logIdentify({
       vehicle: opts.vehicle,
-      candidateCount: candidates.length,
-      downloadFailures: loaded.downloadFailures,
-      shrinkFailures: loaded.shrinkFailures,
-      failures: loaded.failures,
+      candidateCount: urls.length,
+      downloadFailures: 0,
+      shrinkFailures: 0,
+      failures: [],
       visionStatus: "no-key",
+      imagePath: "remote-url",
       best: null,
     });
     return {
@@ -81,14 +88,15 @@ export async function ensureTilePicks(opts: {
       error: "XAI_API_KEY not set",
     };
   }
-  if (!candidates.length) {
+  if (!urls.length) {
     logIdentify({
       vehicle: opts.vehicle,
       candidateCount: 0,
-      downloadFailures: loaded.downloadFailures,
-      shrinkFailures: loaded.shrinkFailures,
-      failures: loaded.failures,
+      downloadFailures: 0,
+      shrinkFailures: 0,
+      failures: [],
       visionStatus: "no-candidates",
+      imagePath: "remote-url",
       best: null,
     });
     return {
@@ -101,18 +109,38 @@ export async function ensureTilePicks(opts: {
       error: "No listing photos to identify",
     };
   }
-  const classified = await classifyGalleryThumbs({
-    thumbs: candidates.map((c) => c.thumb),
+  let imagePath = "remote-url";
+  let downloadFailures = 0;
+  let shrinkFailures = 0;
+  let failures: DownloadFailure[] = [];
+  let pickRows = urls.map((url, index) => ({ url, bytes: 0, index }));
+  let classified = await classifyGalleryThumbs({
+    thumbs: urls.map((url) => galleryImageUrl(url, "identify")),
     apiKey: opts.apiKey,
   });
+  if (!classified.ok && xaiImageFetchFailed(classified.error)) {
+    imagePath = "download-fallback";
+    const loaded = await loadPhotoCandidatesWithStats(photos, { referer: opts.vehicle?.listingUrl });
+    downloadFailures = loaded.downloadFailures;
+    shrinkFailures = loaded.shrinkFailures;
+    failures = loaded.failures;
+    if (loaded.candidates.length) {
+      pickRows = loaded.candidates.map((c) => ({ url: c.url, bytes: c.bytes, index: c.index }));
+      classified = await classifyGalleryThumbs({
+        thumbs: loaded.candidates.map((c) => c.thumb),
+        apiKey: opts.apiKey,
+      });
+    }
+  }
   if (!classified.ok) {
     logIdentify({
       vehicle: opts.vehicle,
-      candidateCount: candidates.length,
-      downloadFailures: loaded.downloadFailures,
-      shrinkFailures: loaded.shrinkFailures,
-      failures: loaded.failures,
+      candidateCount: pickRows.length,
+      downloadFailures,
+      shrinkFailures,
+      failures,
       visionStatus: classified.error,
+      imagePath,
       best: null,
     });
     return {
@@ -121,22 +149,20 @@ export async function ensureTilePicks(opts: {
       error: classified.error,
     };
   }
-  const picked = pickSlots(
-    candidates.map((c) => ({ url: c.url, bytes: c.bytes, index: c.index })),
-    classified.scores,
-  );
+  const picked = pickSlots(pickRows, classified.scores);
   picked.fingerprint = fingerprint;
   const galleryKeys = new Set(
-    candidates.map((c) => imageIdentityKey(c.url)).concat(opts.photos.map((url) => imageIdentityKey(url))),
+    pickRows.map((c) => imageIdentityKey(c.url)).concat(opts.photos.map((url) => imageIdentityKey(url))),
   );
   const merged = { ...keepAdminSlots(picked, stored, galleryKeys), scores: classified.scores };
   logIdentify({
     vehicle: opts.vehicle,
-    candidateCount: candidates.length,
-    downloadFailures: loaded.downloadFailures,
-    shrinkFailures: loaded.shrinkFailures,
-    failures: loaded.failures,
+    candidateCount: pickRows.length,
+    downloadFailures,
+    shrinkFailures,
+    failures,
     visionStatus: "ok",
+    imagePath,
     best: bestRoleScores(classified.scores),
   });
   return { picks: merged, classified: true, inputTokens: classified.inputTokens };
@@ -149,6 +175,7 @@ function logIdentify(info: {
   shrinkFailures: number;
   failures: DownloadFailure[];
   visionStatus: string;
+  imagePath: string;
   best: { front: number; rear: number; seats: number } | null;
 }) {
   console.info("[tile-identify]", {
@@ -164,6 +191,7 @@ function logIdentify(info: {
       reason: f.reason,
     })),
     visionStatus: info.visionStatus,
+    imagePath: info.imagePath,
     bestFront: info.best?.front ?? null,
     bestRear: info.best?.rear ?? null,
     bestSeats: info.best?.seats ?? null,

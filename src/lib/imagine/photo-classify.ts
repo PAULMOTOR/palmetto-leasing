@@ -70,7 +70,7 @@ async function classifyOnce(opts: { thumbs: string[]; apiKey: string }): Promise
       });
       const raw = await res.text();
       if (!res.ok) {
-        lastError = `HTTP ${res.status}`;
+        lastError = `HTTP ${res.status}: ${clipQaLog(raw)}`;
         console.error("[photo-classify] unavailable", { status: res.status, model, message: clipQaLog(raw) });
         if (res.status === 404 || /model/i.test(raw)) continue;
         return { ok: false, error: lastError };

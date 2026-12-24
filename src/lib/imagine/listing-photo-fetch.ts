@@ -1,11 +1,10 @@
 /**
- * Download a dealer listing photo. AutoScout blocks Node's TLS fingerprint,
- * so those URLs use a Chrome impersonation client.
- * Failures keep the HTTP status or thrown reason so identify logs can name them.
+ * Fallback download of a dealer listing photo.
+ * The primary path sends the public URL to xAI, which fetches it.
+ * This download runs only when xAI reports that it could not fetch a URL.
+ * The first attempt's HTTP status or thrown error is kept for the identify log.
  */
 import { upgradeImageUrl } from "../leasing/gallery.ts";
-
-let chromeClient: Promise<import("impit").Impit | null> | null = null;
 
 export type ListingPhotoFetch = {
   dataUri: string | null;
@@ -14,15 +13,6 @@ export type ListingPhotoFetch = {
   bytes: number;
   reason: string;
 };
-
-function getChromeClient() {
-  if (!chromeClient) {
-    chromeClient = import("impit")
-      .then(({ Impit }) => new Impit({ browser: "chrome", timeout: 10_000 }))
-      .catch(() => null);
-  }
-  return chromeClient;
-}
 
 function listingPhotoHeaders(url: string, referer?: string): Record<string, string> {
   let nextReferer = referer?.trim() || "https://www.palmettoleasing.com/";
@@ -59,31 +49,34 @@ export async function fetchListingImage(
     return { dataUri: raw, url: raw, status: null, bytes: raw.length, reason: "" };
   }
   const upgraded = opts?.upgrade === false ? raw : upgradeImageUrl(raw);
-  const attempts = [...new Set([upgraded, raw].filter(Boolean))];
+  const attempts = [...new Set([upgraded, raw, smallerAutoscoutUrl(raw)].filter(Boolean))];
+  let first: ListingPhotoFetch | null = null;
   let last: ListingPhotoFetch = { dataUri: null, url: raw, status: null, bytes: 0, reason: "not-fetched" };
   for (const url of attempts) {
-    for (let retry = 0; retry < 2; retry++) {
-      last = await downloadListingPhoto(url, opts?.referer);
-      if (last.dataUri) return last;
-    }
+    const headed = await nodeFetchBytes(url, listingPhotoHeaders(url, opts?.referer));
+    if (!first) first = headed;
+    if (headed.dataUri) return headed;
+    const plain = await nodeFetchBytes(url, {});
+    if (plain.dataUri) return plain;
+    last = {
+      ...headed,
+      reason: plain.reason && plain.reason !== headed.reason ? `${headed.reason}; plain ${plain.reason}` : headed.reason,
+    };
+  }
+  if (first && (first.status != null || first.reason)) {
+    return {
+      ...last,
+      status: first.status,
+      reason: last.reason === first.reason ? first.reason : `first ${first.reason}; ${last.reason}`,
+    };
   }
   return last;
 }
 
-async function downloadListingPhoto(url: string, referer?: string): Promise<ListingPhotoFetch> {
-  const headers = listingPhotoHeaders(url, referer);
-  const autoscout = /pictures\.autoscout24\.net/i.test(url);
-  if (!autoscout) {
-    const plain = await nodeFetchBytes(url, headers);
-    if (plain.dataUri) return plain;
-    const chrome = await chromeFetchBytes(url, headers);
-    if (chrome.dataUri) return chrome;
-    return {
-      ...plain,
-      reason: chrome.reason && chrome.reason !== plain.reason ? `${plain.reason}; chrome ${chrome.reason}` : plain.reason,
-    };
-  }
-  return chromeFetchBytes(url, headers);
+function smallerAutoscoutUrl(url: string): string {
+  if (!/pictures\.autoscout24\.net\/listing-images\//i.test(url)) return "";
+  if (/\/800x600\.jpe?g$/i.test(url)) return "";
+  return url.replace(/\/\d+x\d+\.jpe?g$/i, "") + "/800x600.jpg";
 }
 
 function acceptBytes(url: string, status: number, buf: Buffer, contentType: string): ListingPhotoFetch {
@@ -116,24 +109,15 @@ function acceptBytes(url: string, status: number, buf: Buffer, contentType: stri
 
 async function nodeFetchBytes(url: string, headers: Record<string, string>): Promise<ListingPhotoFetch> {
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000), redirect: "follow" });
+    const res = await fetch(url, {
+      headers: Object.keys(headers).length ? headers : undefined,
+      signal: AbortSignal.timeout(10_000),
+      redirect: "follow",
+    });
     const buf = Buffer.from(await res.arrayBuffer());
     return acceptBytes(url, res.status, buf, res.headers.get("content-type") || "");
   } catch (err) {
     const message = err instanceof Error ? err.message : "fetch-failed";
-    return { dataUri: null, url, status: null, bytes: 0, reason: message };
-  }
-}
-
-async function chromeFetchBytes(url: string, headers: Record<string, string>): Promise<ListingPhotoFetch> {
-  try {
-    const client = await getChromeClient();
-    if (!client) return { dataUri: null, url, status: null, bytes: 0, reason: "chrome-client-unavailable" };
-    const res = await client.fetch(url, { headers });
-    const buf = Buffer.from(await res.arrayBuffer());
-    return acceptBytes(url, res.status, buf, "");
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "chrome-fetch-failed";
     return { dataUri: null, url, status: null, bytes: 0, reason: message };
   }
 }

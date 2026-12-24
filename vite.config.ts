@@ -137,13 +137,6 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
-  ssr: {
-    // Native Chrome-TLS client — must not be bundled into the Vercel lambda.
-    external: ["impit", "impit-linux-x64-gnu", "impit-linux-x64-musl"],
-  },
-  optimizeDeps: {
-    exclude: ["impit", "impit-linux-x64-gnu", "impit-linux-x64-musl"],
-  },
   plugins: [
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
@@ -165,13 +158,6 @@ export default defineConfig(({ command }) => ({
                 maxDuration: 120,
                 memory: 1024,
               },
-            },
-            // Native .node binary — Rolldown cannot inline it as UTF-8.
-            rolldownConfig: {
-              external: [/^impit/],
-            },
-            rollupConfig: {
-              external: [/^impit/],
             },
           }),
         ]
