@@ -4,11 +4,11 @@ export type HeritageKey = keyof typeof EN;
 
 const EN = {
   robots: "noindex,nofollow",
-  title: "Leasing since 1918 | Paul Motor Co.",
+  title: "Since 1918 | Paul Motor Co.",
   description:
-    "Paul Motor Co. started in 1918. Buy from your dealer, lease through Palmetto. Powered by Paul Motor Leasing.",
+    "Paul Motor Co. started leasing in 1918. Buy from your dealer, lease through Palmetto. Powered by Paul Motor Leasing.",
   kicker: "Paul Motor Co.",
-  hero: "Leasing since 1918.",
+  hero: "Since 1918.",
   heroLead:
     "Family-owned, based in Montréal, and leasing across Canada and the United States.",
   positioning: "Built on reputation, ethics, service, technology and fast turnarounds.",
@@ -18,7 +18,7 @@ const EN = {
   apply: "See cars and apply",
   storyTitle: "Oxford, Charleston, and a Ford franchise",
   storyBody:
-    "In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. That is when Paul Motor Co. started, in 1918.",
+    "In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. started leasing in 1918.",
   charterKicker: "Paul Motor Co. charter, February 19th, 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
   charterNote:
@@ -45,11 +45,11 @@ const EN = {
 
 const FR: Record<HeritageKey, string> = {
   robots: "noindex,nofollow",
-  title: "Crédit-bail depuis 1918 | Paul Motor Co.",
+  title: "Depuis 1918 | Paul Motor Co.",
   description:
-    "Paul Motor Co. a vu le jour en 1918. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. Propulsé par Paul Motor Leasing.",
+    "Paul Motor Co. a commencé à offrir le crédit-bail en 1918. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. Propulsé par Paul Motor Leasing.",
   kicker: "Paul Motor Co.",
-  hero: "Crédit-bail depuis 1918.",
+  hero: "Depuis 1918.",
   heroLead:
     "Entreprise familiale établie à Montréal, qui offre le crédit-bail partout au Canada et aux États-Unis.",
   positioning: "Bâti sur la réputation, l’éthique, le service, la technologie et des délais rapides.",
@@ -59,7 +59,7 @@ const FR: Record<HeritageKey, string> = {
   apply: "Voir les voitures et faire une demande",
   storyTitle: "Oxford, Charleston et une concession Ford",
   storyBody:
-    "En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. C’est ainsi que Paul Motor Co. a vu le jour, en 1918.",
+    "En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. a commencé à offrir le crédit-bail en 1918.",
   charterKicker: "Charte de Paul Motor Co., 19 février 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
   charterNote:
