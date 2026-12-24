@@ -4,10 +4,13 @@ import test from "node:test";
 
 const root = new URL("..", import.meta.url);
 const consumerFiles = [
-  "src/routes/index.tsx",
+  "src/routes/_shopper.tsx",
+  "src/routes/_shopper.index.tsx",
+  "src/components/inventory/inventory-page.tsx",
   "src/routes/how-it-works.tsx",
   "src/routes/__root.tsx",
-  "src/routes/vehicle/$slug.tsx",
+  "src/routes/_shopper.vehicle.$slug.tsx",
+  "src/components/inventory/vehicle-not-found.tsx",
   "src/components/layout/header.tsx",
   "src/components/layout/footer.tsx",
   "src/router.tsx",

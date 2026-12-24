@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
@@ -124,12 +123,14 @@ export function VehicleCard({
   index = 0,
   expanded,
   onToggleLease,
+  onLearnMore,
   quoteSettings,
 }: {
   vehicle: VehicleCardType;
   index?: number;
   expanded: boolean;
   onToggleLease: () => void;
+  onLearnMore?: () => void;
   quoteSettings?: QuoteSettings;
 }) {
   const title = vehicleDisplayTitle(vehicle);
@@ -169,6 +170,7 @@ export function VehicleCard({
   return (
     <article
       ref={articleRef}
+      data-vehicle-slug={vehicle.slug}
       className={cn(
         "stagger-item group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border/80 bg-surface shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-[var(--motion-fast)] ease-[var(--ease-smooth-out)]",
         expanded
@@ -186,20 +188,21 @@ export function VehicleCard({
         )}
       >
         <div className={cn("flex h-full min-h-0 min-w-0 flex-col", expanded && "overflow-hidden")}>
-          {/* Square stage — open the on-site vehicle page */}
-          <Link
-            to="/vehicle/$slug"
-            params={{ slug: vehicle.slug }}
-            aria-label={`View ${title}`}
+          {/* Square stage — click the car to open the lease quote */}
+          <button
+            type="button"
+            onClick={onToggleLease}
+            aria-expanded={expanded}
+            aria-label={expanded ? `Close lease quote for ${title}` : `Open lease quote for ${title}`}
             className={cn(
-              "relative block w-full cursor-pointer overflow-hidden bg-white text-left",
+              "relative w-full cursor-pointer overflow-hidden bg-white text-left",
               expanded
                 ? "h-[22vh] max-h-40 shrink-0 md:h-auto md:max-h-none md:min-h-0 md:flex-1"
                 : "aspect-square",
             )}
           >
             <TileThumb vehicle={vehicle} title={title} priority={index < 3} />
-          </Link>
+          </button>
 
           <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", expanded && "shrink-0")}>
             <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
@@ -207,13 +210,7 @@ export function VehicleCard({
             </p>
 
             <h3 className="max-w-full px-1 text-[13px] leading-snug font-normal tracking-wide break-words text-fg-muted sm:text-sm">
-              <Link
-                to="/vehicle/$slug"
-                params={{ slug: vehicle.slug }}
-                className="transition-colors hover:text-fg"
-              >
-                {title}
-              </Link>
+              {title}
             </h3>
 
             <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-price sm:text-sm">
@@ -239,14 +236,14 @@ export function VehicleCard({
               >
                 {expanded ? "Close" : "Lease"}
               </button>
-              <Link
-                to="/vehicle/$slug"
-                params={{ slug: vehicle.slug }}
+              <button
+                type="button"
+                onClick={onLearnMore ?? onToggleLease}
                 className="inline-flex items-center gap-0.5 text-[13px] font-medium text-fg-muted transition-colors duration-[var(--motion-quick)] hover:text-fg"
               >
                 Learn More
                 <ChevronRight className="size-3.5 opacity-60" aria-hidden />
-              </Link>
+              </button>
             </div>
           </div>
         </div>
