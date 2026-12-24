@@ -48,6 +48,12 @@ test("unknown or empty values are not treated as a province", () => {
   assert.equal(isLeaseProvince(""), false);
 });
 
+test("shopper province is remembered in localStorage and never guessed", () => {
+  const src = readFileSync(new URL("src/lib/leasing/shopper-province.ts", root), "utf8");
+  assert.match(src, /localStorage/);
+  assert.match(src, /Never inferred/);
+});
+
 test("public submitLeaseQuote requires a shopper province and dealer_application does not", () => {
   const queries = readFileSync(new URL("src/lib/leasing/queries.ts", root), "utf8");
   assert.match(queries, /publicSource && !isLeaseProvince\(province\)/);

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
+import { QuoteSheet } from "@/components/inventory/quote-sheet";
+import { shopperGridColumns } from "@/lib/leasing/shopper-viewport";
+import { useShopperViewport } from "@/lib/leasing/use-shopper-viewport";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
   MONTHLY_RANGES,
@@ -64,6 +67,8 @@ export function InventoryPage() {
   const gridRef = useRef<HTMLDivElement>(null);
   const gridHeaderRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const originRectRef = useRef<DOMRect | null>(null);
+  const viewport = useShopperViewport();
   const revealSlug = useRef<string | null>(openSlug);
   const skipPageSizeClose = useRef(true);
   const loadedOnce = useRef(false);
@@ -132,7 +137,8 @@ export function InventoryPage() {
 
   useEffect(() => {
     const onScroll = () => {
-      if (window.innerWidth >= 640) {
+      const compact = window.innerWidth < 640 || window.innerHeight <= 500;
+      if (!compact) {
         setMiniBar(false);
         return;
       }
@@ -215,7 +221,7 @@ export function InventoryPage() {
   const rangeTo = Math.min(pageStart + pageSize, filteredCount);
   const columns = useGridColumns();
   const ordered = useMemo(() => {
-    if (!expandedId) return paged;
+    if (!expandedId || viewport.sheet) return paged;
     const index = paged.findIndex((v) => v.id === expandedId);
     if (index < 0) return paged;
     const rowStart = index - (index % columns);
@@ -225,7 +231,7 @@ export function InventoryPage() {
     if (!item) return paged;
     next.splice(rowStart, 0, item);
     return next;
-  }, [paged, expandedId, columns]);
+  }, [paged, expandedId, columns, viewport.sheet]);
 
   useEffect(() => {
     if (skipPageSizeClose.current) {
@@ -313,6 +319,8 @@ export function InventoryPage() {
   ]);
 
   const openVehicle = (vehicle: VehicleCardType) => {
+    const tile = document.querySelector(`[data-vehicle-slug="${CSS.escape(vehicle.slug)}"] img`);
+    originRectRef.current = tile instanceof HTMLElement ? tile.getBoundingClientRect() : null;
     void navigate({
       to: "/vehicle/$slug",
       params: { slug: vehicle.slug },
@@ -452,11 +460,11 @@ export function InventoryPage() {
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
 
-      <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3">
-        <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
+      <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3 short:pt-2 short:pb-2">
+        <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase short:hidden">
           Secure application · Fast credit review · Canada-wide leasing
         </p>
-        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl short:mt-0 short:text-xl">
           Lease a luxury, exotic, or collector car in Canada.
         </h1>
         {welcomeOpen ? (
@@ -498,7 +506,10 @@ export function InventoryPage() {
 
       <div
         id="inventory-filters"
-        className="border-b border-border/70 bg-[var(--color-bg)] py-2.5 sm:sticky sm:top-[5.25rem] sm:z-30 sm:bg-[var(--color-bg)]/95 sm:backdrop-blur-md"
+        className={cn(
+          "border-b border-border/70 bg-[var(--color-bg)] py-2.5",
+          !viewport.phone && !viewport.short && "sm:sticky sm:top-[5.25rem] sm:z-30 sm:bg-[var(--color-bg)]/95 sm:backdrop-blur-md",
+        )}
       >
         <label className="relative flex h-11 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm text-fg-muted">
           <Search className="size-4 shrink-0 opacity-60" aria-hidden />
@@ -561,7 +572,7 @@ export function InventoryPage() {
               </span>
             ) : null}
             {!loading ? (
-              <span className="ml-2 hidden align-baseline sm:inline-flex">
+              <span className={cn("ml-2 hidden align-baseline", !viewport.short && "sm:inline-flex")}>
                 <FilterSelect
                   label="Per page"
                   value={String(pageSize)}
@@ -577,7 +588,10 @@ export function InventoryPage() {
           </p>
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg sm:hidden"
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg",
+              viewport.short ? "inline-flex" : "sm:hidden",
+            )}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpenAndRemember(!filtersOpen)}
           >
@@ -592,7 +606,13 @@ export function InventoryPage() {
           </button>
         </div>
 
-        <div className={cn("mt-2 flex-wrap items-center gap-x-5 gap-y-2", filtersOpen ? "flex" : "hidden", "sm:flex")}>
+        <div
+          className={cn(
+            "mt-2 flex-wrap items-center gap-x-5 gap-y-2",
+            filtersOpen ? "flex" : "hidden",
+            !viewport.phone && !viewport.short && "sm:flex",
+          )}
+        >
           <FilterSelect
             label="Dealer"
             value={dealer}
@@ -632,7 +652,7 @@ export function InventoryPage() {
             options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
             allowEmpty={false}
           />
-          <span className="sm:hidden">
+          <span className={viewport.short ? undefined : "sm:hidden"}>
             <FilterSelect
               label="Per page"
               value={String(pageSize)}
@@ -660,7 +680,10 @@ export function InventoryPage() {
       {miniBar ? (
         <div
           id="inventory-mini-bar"
-          className="sticky top-[4.75rem] z-30 -mx-4 h-11 border-b border-border/70 bg-[var(--color-bg)] px-4 sm:hidden"
+          className={cn(
+            "sticky z-30 -mx-4 h-11 border-b border-border/70 bg-[var(--color-bg)] px-4",
+            viewport.short ? "top-12" : "top-[4.75rem] sm:hidden",
+          )}
         >
           <div className="flex h-full items-center justify-between gap-3">
             <button
@@ -712,7 +735,14 @@ export function InventoryPage() {
           <div ref={gridRef} id="inventory-grid" className="scroll-mt-32 sm:scroll-mt-36">
             <div
               key={currentPage}
-              className="grid min-w-0 grid-cols-1 gap-4 overflow-x-clip sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+              className={cn(
+                "grid min-w-0 overflow-x-clip",
+                viewport.short
+                  ? viewport.width >= 700
+                    ? "grid-cols-3 gap-3"
+                    : "grid-cols-2 gap-3"
+                  : "grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3",
+              )}
             >
               {ordered.map((v, i) => (
                 <VehicleCard
@@ -720,6 +750,7 @@ export function InventoryPage() {
                   vehicle={v}
                   index={i}
                   expanded={expandedId === v.id}
+                  sheetMode={viewport.sheet}
                   onToggleLease={() => {
                     if (expandedId === v.id) closeVehicle();
                     else openVehicle(v);
@@ -740,6 +771,21 @@ export function InventoryPage() {
         )}
       </div>
 
+      {viewport.sheet && expandedId
+        ? (() => {
+            const open = vehicles.find((v) => v.id === expandedId);
+            if (!open) return null;
+            return (
+              <QuoteSheet
+                vehicle={open}
+                quoteSettings={quoteSettings}
+                originRect={originRectRef.current}
+                onClose={closeVehicle}
+              />
+            );
+          })()
+        : null}
+
       <p className="mt-8 text-center text-[12px] text-fg-subtle">
         New to leasing?{" "}
         <Link to="/how-it-works" className="text-fg-muted underline-offset-2 hover:underline">
@@ -754,12 +800,15 @@ function useGridColumns() {
   const [cols, setCols] = useState(1);
   useEffect(() => {
     const read = () => {
-      const width = window.innerWidth;
-      setCols(width >= 1024 ? 3 : width >= 640 ? 2 : 1);
+      setCols(shopperGridColumns(window.innerWidth, window.innerHeight));
     };
     read();
     window.addEventListener("resize", read);
-    return () => window.removeEventListener("resize", read);
+    window.addEventListener("orientationchange", read);
+    return () => {
+      window.removeEventListener("resize", read);
+      window.removeEventListener("orientationchange", read);
+    };
   }, []);
   return cols;
 }

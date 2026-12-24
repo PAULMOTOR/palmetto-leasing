@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant short (@media (max-height: 500px));
+@custom-variant sheet (@media (max-width: 639px), (max-height: 500px));
+
 @theme {
   /* Light ultra-minimal Palmetto sales funnel */
   --color-bg: #ececec;
@@ -96,6 +99,33 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes quote-tile-fly {
+  to {
+    top: var(--fly-to-top);
+    left: var(--fly-to-left);
+    width: var(--fly-to-width);
+    height: var(--fly-to-height);
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 639px), (max-height: 500px) {
+  [data-shopper-inline-quote] {
+    display: none !important;
+  }
+
+  article[data-lease-expanded="true"] {
+    grid-column: auto !important;
+    max-height: none !important;
+  }
+}
+
+@media (max-height: 500px) {
+  #inventory-filters {
+    position: static !important;
   }
 }
 

@@ -13,14 +13,43 @@ import { CONTACT, telHref } from "@/lib/leasing/contact";
 export function Header() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const short = window.innerHeight <= 500;
+      if (!short) {
+        setHidden(false);
+        lastY = window.scrollY;
+        return;
+      }
+      const y = window.scrollY;
+      if (y < 12) setHidden(false);
+      else if (y > lastY + 6) setHidden(true);
+      else if (y < lastY - 6) setHidden(false);
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-md">
-      <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6">
+    <header
+      data-shopper-header=""
+      className={`sticky top-0 z-40 border-b border-border bg-surface/95 shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-md transition-transform duration-[var(--motion-fast)] ${
+        hidden ? "-translate-y-full" : "translate-y-0"
+      }`}
+    >
+      <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6 short:h-12">
         <button
           type="button"
           onClick={() => setLeaseOpen(true)}
-          className="absolute bottom-2.5 left-4 z-10 text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:bottom-3 sm:left-6 sm:text-[11px]"
+          className="absolute bottom-2.5 left-4 z-10 text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:bottom-3 sm:left-6 sm:text-[11px] short:bottom-3.5"
         >
           Why lease
         </button>
@@ -29,25 +58,25 @@ export function Header() {
         <button
           type="button"
           onClick={() => setAboutOpen(true)}
-          className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 transition-opacity duration-[var(--motion-quick)] hover:opacity-70 sm:bottom-3"
+          className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 transition-opacity duration-[var(--motion-quick)] hover:opacity-70 sm:bottom-3 short:bottom-1.5 short:flex-row short:gap-1.5"
           aria-label="About Palmetto"
         >
           <img
             src="/palmetto-logo.png"
             alt=""
-            className="h-9 w-auto object-contain object-center sm:h-11"
+            className="h-9 w-auto object-contain object-center sm:h-11 short:h-7"
             /* trunk is ~3.5% left of image center — nudge so trunk hits true page center */
             style={{ transform: "translateX(2px)" }}
             width={48}
             height={72}
           />
-          <span className="text-[10px] font-medium tracking-[0.28em] text-fg uppercase sm:text-[11px]">
+          <span className="text-[10px] font-medium tracking-[0.28em] text-fg uppercase sm:text-[11px] short:text-[10px]">
             Palmetto
           </span>
         </button>
 
         {/* Right cluster — does not affect logo centering */}
-        <div className="absolute right-4 bottom-2.5 flex flex-col items-end gap-1.5 sm:right-6 sm:bottom-3">
+        <div className="absolute right-4 bottom-2.5 flex flex-col items-end gap-1.5 sm:right-6 sm:bottom-3 short:bottom-3.5">
           <a
             href={telHref()}
             className="text-[11px] font-medium tracking-[0.12em] text-fg-muted uppercase transition-colors hover:text-fg"
@@ -58,7 +87,7 @@ export function Header() {
             href="https://www.paulmotorleasing.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block"
+            className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block short:hidden"
           >
             {POWERED_BY_LINE}
           </a>
