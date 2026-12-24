@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import {
@@ -659,15 +659,22 @@ export function VehicleQuotePanel({
   ) : null;
 
   const detailsBlock = (
-    <div className="border-t border-border/70 pt-1" data-vehicle-details="">
+    <div className="pt-1" data-vehicle-details="">
       <button
         type="button"
-        className="flex w-full items-center justify-between py-1 text-left text-[12px] font-medium text-fg"
+        className="flex min-h-11 w-full items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-surface-2 px-3 text-left text-[12px] font-medium text-fg transition-[background-color,border-color,transform] duration-[var(--motion-quick)] hover:border-border-strong hover:bg-surface-3 active:scale-[0.99] active:bg-surface-3"
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((o) => !o)}
       >
-        Vehicle details
-        <span className="text-fg-subtle">{detailsOpen ? "Hide" : "Show"}</span>
+        <span>Vehicle details</span>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-fg-muted transition-transform duration-[var(--motion-quick)]",
+            detailsOpen && "rotate-180",
+          )}
+          aria-hidden
+        />
+        <span className="text-fg-muted">{detailsOpen ? "Hide details" : "Show details"}</span>
       </button>
       {detailsOpen ? (
         <div className="space-y-3 pb-2">
@@ -846,7 +853,7 @@ export function VehicleQuotePanel({
           <div
             className={cn(
               "flex min-h-0 min-w-0 flex-1 flex-col",
-              detailsOpen || step !== "quote" ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+              detailsOpen || step !== "quote" ? "overflow-x-hidden overflow-y-auto overscroll-contain" : "overflow-hidden",
             )}
           >
             <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-2 pb-2 short:gap-2 short:px-4 short:pt-2">
@@ -875,7 +882,7 @@ export function VehicleQuotePanel({
         <div
           className={cn(
             "flex min-h-0 flex-1 flex-col gap-2",
-            detailsOpen || step !== "quote" ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+            detailsOpen || step !== "quote" ? "overflow-x-hidden overflow-y-auto overscroll-contain" : "overflow-hidden",
           )}
         >
           {step === "quote" ? (
@@ -1001,9 +1008,35 @@ function ListingGallery({
   }
 
   const count = photos.length;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateOverflow = () => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 2);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+
+  useEffect(() => {
+    updateOverflow();
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", updateOverflow, { passive: true });
+    window.addEventListener("resize", updateOverflow);
+    return () => {
+      el.removeEventListener("scroll", updateOverflow);
+      window.removeEventListener("resize", updateOverflow);
+    };
+  }, [photos.length]);
+
+  const scrollByDir = (dir: -1 | 1) => {
+    scrollerRef.current?.scrollBy({ left: dir * 160, behavior: "smooth" });
+  };
 
   return (
-    <div className={compact ? "mb-0" : "mb-3"} data-quote-gallery="">
+    <div className={cn("relative min-w-0 max-w-full", compact ? "mb-0" : "mb-3")} data-quote-gallery="">
       {compact ? null : (
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Gallery</p>
@@ -1023,8 +1056,36 @@ function ListingGallery({
       {count === 0 && !loading ? (
         <p className="text-[12px] text-fg-subtle">No dealer photos available</p>
       ) : (
+        <div className="relative min-w-0 max-w-full">
+          {canLeft ? (
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-[1] w-8 bg-gradient-to-r from-surface to-transparent" />
+          ) : null}
+          {canRight ? (
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-gradient-to-l from-surface to-transparent" />
+          ) : null}
+          {canLeft ? (
+            <button
+              type="button"
+              aria-label="Previous photos"
+              onClick={() => scrollByDir(-1)}
+              className="absolute top-1/2 left-0 z-[2] hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-fg shadow-sm md:inline-flex"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+          ) : null}
+          {canRight ? (
+            <button
+              type="button"
+              aria-label="More photos"
+              onClick={() => scrollByDir(1)}
+              className="absolute top-1/2 right-0 z-[2] hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-fg shadow-sm md:inline-flex"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          ) : null}
         <div
-          className="-mx-0.5 flex gap-1.5 overflow-x-auto px-0.5 pb-1 [scrollbar-width:thin]"
+          ref={scrollerRef}
+          className="flex max-w-full gap-1.5 overflow-x-auto overflow-y-hidden px-0.5 pb-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
           {photos.slice(0, 12).map((src, i) => (
@@ -1042,16 +1103,18 @@ function ListingGallery({
                 alt=""
                 loading="lazy"
                 className="h-full w-full object-cover object-center"
+                onError={() => rejectPhoto(src)}
                 onLoad={(e) => {
                   const img = e.currentTarget;
                   if (img.naturalWidth > 0 && img.naturalWidth < MIN_GALLERY_WIDTH) {
                     rejectPhoto(src);
                   }
+                  updateOverflow();
                 }}
-                onError={() => rejectPhoto(src)}
               />
             </button>
           ))}
+        </div>
         </div>
       )}
     </div>
