@@ -31,7 +31,12 @@ async function writeStudioTile(
     returning tile_rev
   `;
   const tileRev = Number(rows[0]?.tile_rev || 1);
-  const specs = { ...parseSpecs(opts.specs), tileQcRev: String(tileRev), tileQcPending: "" };
+  const incoming = parseSpecs(opts.specs);
+  const specs = {
+    ...incoming,
+    tileQcRev: String(tileRev),
+    tileQcPending: incoming.tileQc === "pending" || incoming.tileQcPending === "1" ? "1" : "",
+  };
   await sql`
     update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${opts.id}
   `;
@@ -238,6 +243,7 @@ export async function generateMissingImagineThumbs(opts?: {
           tileQc: imag.tileQc || "pass",
           tileQcReason: imag.tileQcReason || imag.qa || "pass",
           tileQcAction: imag.tileQcAction || "pass",
+          tileQcPending: imag.tileQc === "pending" ? "1" : "",
         });
         await writeStudioTile(sql, { id: r.id, url: imag.url, source, specs });
         succeeded += 1;
@@ -389,6 +395,7 @@ export async function generateVehicleThumbById(vehicleId: string): Promise<{
     tileQc: imag.tileQc || "pass",
     tileQcReason: imag.tileQcReason || imag.qa || "pass",
     tileQcAction: imag.tileQcAction || "pass",
+    tileQcPending: imag.tileQc === "pending" ? "1" : "",
   });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,
@@ -491,6 +498,7 @@ export async function generateVehicleThumbFromUploads(
     tileQc: imag.tileQc || "pass",
     tileQcReason: imag.tileQcReason || imag.qa || "pass",
     tileQcAction: imag.tileQcAction || "pass",
+    tileQcPending: imag.tileQc === "pending" ? "1" : "",
   });
   const tileRev = await writeStudioTile(sql, {
     id: r.id,

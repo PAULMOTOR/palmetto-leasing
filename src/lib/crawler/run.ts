@@ -394,6 +394,7 @@ async function runInventoryCrawlInner(opts?: {
             tileQc: imag.tileQc || "pass",
             tileQcReason: imag.tileQcReason || imag.qa || "pass",
             tileQcAction: imag.tileQcAction || "pass",
+            tileQcPending: imag.tileQc === "pending" ? "1" : "",
             tileQcRev: "1",
           };
           delete specs.imagineQaFails;
