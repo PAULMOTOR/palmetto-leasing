@@ -15,6 +15,7 @@ import { type QuoteSettings } from "./calc";
 import { calculatePublicLease } from "./public-quote";
 import type { VehicleCard } from "./types";
 import { loadQuoteSettings } from "./quote-config";
+import { isShopperEligible } from "./screening";
 
 export function activeDealers(): SeedDealer[] {
   return DEALERS.filter((d) => d.active);
@@ -75,6 +76,7 @@ export function listCatalogVehicles(settings?: QuoteSettings): VehicleCard[] {
       const d = dealers.get(v.dealership_id)!;
       return toVehicleCard(v, d, qs);
     })
+    .filter((v) => isShopperEligible(v))
     .sort((a, b) => b.price_cents - a.price_cents);
 }
 
@@ -88,7 +90,7 @@ export function getCatalogVehicleById(id: string, settings?: QuoteSettings): Veh
 
 export function listCatalogDealerSummaries() {
   const counts = new Map<string, number>();
-  for (const v of allSeedVehicles()) {
+  for (const v of listCatalogVehicles()) {
     counts.set(v.dealership_id, (counts.get(v.dealership_id) || 0) + 1);
   }
   return activeDealers().map((d) => ({
