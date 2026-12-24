@@ -63,6 +63,8 @@ test("shopper quote UI uses a sheet, quote-first order, and height-based chrome"
   assert.match(sheet, /document\.body\.style\.overflow = "hidden"/);
   assert.match(card, /presentation\?: "inline" \| "sheet"/);
   assert.match(card, /Vehicle details/);
+  assert.match(card, /data-quote-gallery/);
+  assert.match(card, /km · /);
   assert.match(card, /Total with tax/);
   assert.match(card, /Apply now/);
   assert.match(card, /‹/);

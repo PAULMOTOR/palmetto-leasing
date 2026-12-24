@@ -490,7 +490,7 @@ export function VehicleQuotePanel({
       <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Est. monthly</p>
       <p
         key={quote.monthlyPaymentCents}
-        className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 lg:text-4xl short:text-2xl"
+        className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 short:text-2xl"
       >
         {formatCadExact(quote.monthlyPaymentCents)}
         <span className="ml-1 text-sm font-normal text-fg-muted">/mo</span>
@@ -535,7 +535,7 @@ export function VehicleQuotePanel({
         className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
         aria-label="Down payment percent"
       />
-      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden">
+      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden lg:hidden">
         <span>Min {(minDown * 100).toFixed(0)}%</span>
         <span>Max {(MAX_DOWN_RATE * 100).toFixed(0)}%</span>
       </div>
@@ -586,7 +586,7 @@ export function VehicleQuotePanel({
           </button>
         ) : null}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden">
+      <div className="mt-1 flex justify-between text-[10px] text-fg-subtle short:hidden lg:hidden">
         <span>{formatNumber(BASE_KM_PER_YEAR)} included</span>
         <span>+{formatNumber(KM_STEP)} km steps</span>
       </div>
@@ -622,11 +622,23 @@ export function VehicleQuotePanel({
     </dl>
   );
 
+  const stripMeta = `${formatNumber(vehicle.mileage)} km · ${vehicle.dealer_name || "Partner dealer"}`;
+
+  const galleryStrip = galleryAllowed ? (
+    <ListingGallery
+      photos={gallery}
+      loading={galleryLoading}
+      onOpen={(i) => setLightboxIndex(i)}
+      onPhotosChange={setGallery}
+      compact
+    />
+  ) : null;
+
   const detailsBlock = (
-    <div className="border-t border-border/70 pt-2" data-vehicle-details="">
+    <div className="border-t border-border/70 pt-1" data-vehicle-details="">
       <button
         type="button"
-        className="flex w-full items-center justify-between py-1.5 text-left text-[12px] font-medium text-fg"
+        className="flex w-full items-center justify-between py-1 text-left text-[12px] font-medium text-fg"
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((o) => !o)}
       >
@@ -636,20 +648,14 @@ export function VehicleQuotePanel({
       {detailsOpen ? (
         <div className="space-y-3 pb-2">
           <div className="grid grid-cols-1 gap-y-1 text-[11px] sm:grid-cols-2 sm:gap-x-3 sm:text-[12px]">
-            {specRows.map(([k, v]) => (
-              <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
-                <span className="shrink-0 text-fg-muted">{k}</span>
-                <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
-              </div>
-            ))}
-            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-              <span className="text-fg-muted">Mileage</span>
-              <span className="tabular-nums font-medium text-fg">{formatNumber(vehicle.mileage)} km</span>
-            </div>
-            <div className="flex justify-between gap-2 border-b border-border/40 py-1">
-              <span className="text-fg-muted">Dealer</span>
-              <span className="truncate text-right font-medium text-fg">{vehicle.dealer_name}</span>
-            </div>
+            {specRows
+              .filter(([k]) => k === "Body")
+              .map(([k, v]) => (
+                <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
+                  <span className="shrink-0 text-fg-muted">{k}</span>
+                  <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
+                </div>
+              ))}
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
               <span className="text-fg-muted">Financed amount</span>
               <span className="tabular-nums font-medium text-fg">{formatCad(quote.capCostCents)}</span>
@@ -675,20 +681,6 @@ export function VehicleQuotePanel({
             </span>{" "}
             per extra km
           </p>
-          {quote.kmSliderClicks > 0 ? (
-            <p className="text-[10px] leading-snug text-fg-subtle">
-              Extra {formatNumber(quote.kmSliderClicks * KM_STEP)} km/yr lowers residual by{" "}
-              {(quote.kmSliderClicks * rvDeductionPerClick(termMonths) * 100).toFixed(2)} pp
-            </p>
-          ) : null}
-          {galleryAllowed ? (
-            <ListingGallery
-              photos={gallery}
-              loading={galleryLoading}
-              onOpen={(i) => setLightboxIndex(i)}
-              onPhotosChange={setGallery}
-            />
-          ) : null}
         </div>
       ) : null}
     </div>
@@ -799,7 +791,7 @@ export function VehicleQuotePanel({
       id={`quote-panel-${vehicle.id}`}
       className={cn(
         "flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden",
-        sheet ? "bg-surface" : "p-3 sm:p-5 lg:p-6",
+        sheet ? "bg-surface" : "p-3 sm:p-4 lg:p-5",
       )}
     >
       {sheet ? (
@@ -809,7 +801,7 @@ export function VehicleQuotePanel({
             <div className="flex items-center gap-3 short:flex-col short:items-stretch">
               <div
                 data-quote-strip-thumb=""
-                className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[72px] short:w-full short:rounded-[var(--radius-lg)]"
+                className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[56px] short:w-full short:rounded-[var(--radius-lg)]"
               >
                 {vehicle.thumbnail_url ? (
                   <img src={vehicle.thumbnail_url} alt="" className="h-full w-full object-cover object-center" />
@@ -818,9 +810,11 @@ export function VehicleQuotePanel({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium tracking-wide text-fg">{title}</p>
                 <p className="text-[13px] font-medium tabular-nums text-price">{formatCad(vehicle.price_cents)}</p>
-                <div className="mt-1.5 hidden short:block">{monthlyBlock}</div>
-                <div className="mt-1.5 hidden short:block">{summaryBlock}</div>
-                <div className="mt-1.5 hidden short:block">{applyCaption}</div>
+                <p className="truncate text-[11px] text-fg-muted">{stripMeta}</p>
+                <div className="mt-1 hidden short:block">{monthlyBlock}</div>
+                <div className="mt-1 hidden short:block">{summaryBlock}</div>
+                <div className="mt-1 hidden short:block">{galleryStrip}</div>
+                <div className="mt-1 hidden short:block">{applyCaption}</div>
               </div>
             </div>
           </div>
@@ -840,6 +834,7 @@ export function VehicleQuotePanel({
                   {kmBlock}
                   {provinceBlock}
                   <div className="short:hidden">{summaryBlock}</div>
+                  <div className="short:hidden">{galleryStrip}</div>
                   <div className="hidden pt-1 short:block">{applyButton("h-11")}</div>
                   {detailsBlock}
                 </>
@@ -854,7 +849,7 @@ export function VehicleQuotePanel({
       ) : (
         <div
           className={cn(
-            "flex min-h-0 flex-1 flex-col gap-3",
+            "flex min-h-0 flex-1 flex-col gap-2",
             detailsOpen || step !== "quote" ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
           )}
         >
@@ -868,6 +863,7 @@ export function VehicleQuotePanel({
               </div>
               {provinceBlock}
               {summaryBlock}
+              {galleryStrip}
               {detailsBlock}
             </>
           ) : step === "apply" ? (
@@ -883,11 +879,11 @@ export function VehicleQuotePanel({
           className={cn(
             "shrink-0 border-t border-border/70 bg-surface px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))]",
             sheet && "short:hidden",
-            !sheet && "mt-3 border-t-0 px-0 pb-0",
+            !sheet && "mt-2 border-t-0 px-0 pb-0",
           )}
         >
           {applyButton(sheet ? "h-12" : "h-11")}
-          <div className="mt-1.5">{applyCaption}</div>
+          <div className={cn("mt-1.5", !sheet && "lg:mt-1")}>{applyCaption}</div>
         </div>
       ) : null}
 
@@ -968,11 +964,13 @@ function ListingGallery({
   loading,
   onOpen,
   onPhotosChange,
+  compact = false,
 }: {
   photos: string[];
   loading: boolean;
   onOpen: (index: number) => void;
   onPhotosChange: (next: string[]) => void;
+  compact?: boolean;
 }) {
   function rejectPhoto(src: string) {
     onPhotosChange(photos.filter((p) => p !== src));
@@ -981,7 +979,8 @@ function ListingGallery({
   const count = photos.length;
 
   return (
-    <div className="mb-3">
+    <div className={compact ? "mb-0" : "mb-3"} data-quote-gallery="">
+      {compact ? null : (
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">Gallery</p>
         {loading ? (
@@ -995,6 +994,7 @@ function ListingGallery({
           </span>
         )}
       </div>
+      )}
 
       {count === 0 && !loading ? (
         <p className="text-[12px] text-fg-subtle">No dealer photos available</p>
@@ -1008,7 +1008,10 @@ function ListingGallery({
               key={`${src}-${i}`}
               type="button"
               onClick={() => onOpen(i)}
-              className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-border/60 bg-white transition-[transform,box-shadow,border-color] hover:z-10 hover:scale-[1.04] hover:border-accent/50 hover:shadow-md sm:h-16 sm:w-16"
+              className={cn(
+                "shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-border/60 bg-white transition-[transform,box-shadow,border-color] hover:z-10 hover:scale-[1.04] hover:border-accent/50 hover:shadow-md",
+                compact ? "h-12 w-12 lg:h-10 lg:w-10" : "h-14 w-14 sm:h-16 sm:w-16",
+              )}
             >
               <img
                 src={src}
