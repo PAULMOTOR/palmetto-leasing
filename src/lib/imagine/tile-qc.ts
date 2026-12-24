@@ -1,6 +1,6 @@
 /**
  * New-tile QC: measure the tile, and composite onto the empty studio when required.
- * Live overhead tiles are always composited. Three-quarter v2 keeps Imagine's raw
+ * Overhead tiles are always composited. Live three-quarter v2 keeps Imagine's raw
  * floor unless the background check fails. Pixel checks reject and re-render.
  */
 import type { ThumbSubject } from "./thumb-prompt";
@@ -11,14 +11,13 @@ import {
   decodeJpegBuffer,
   findCarBox,
   formatPixelFailure,
-  rearWingLikely,
   scoreTileDataUri,
   type Raster,
   type TilePixelScore,
 } from "./tile-pixels";
 import { readFileSync } from "node:fs";
 import { compositeStudioTileDataUri } from "./tile-matte";
-import { raisedWing } from "./photo-pick";
+import { inventedRearWing } from "./tile-wing";
 import { lightingReferencePath, loadStudioTemplate34 } from "./studio-template";
 import type { TilePose } from "./tile-qa";
 import { stampTileQc, tileQcBlocksShopper, visionUnavailableKeepsTile } from "./tile-qc-policy";
@@ -41,6 +40,7 @@ async function visionOrSkip(opts: {
   apiKey?: string;
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
   pose?: TilePose;
+  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no";
 }): Promise<TileQa> {
   if (opts.review) {
     return opts.review({ dataUri: opts.dataUri, car: opts.car, apiKey: opts.apiKey || "" });
@@ -63,6 +63,7 @@ async function visionOrSkip(opts: {
     car: opts.car,
     apiKey: opts.apiKey,
     pose: opts.pose,
+    rearSpoiler: opts.rearSpoiler,
   });
 }
 
@@ -177,6 +178,7 @@ export async function qcNewStudioTile(opts: {
     apiKey: opts.apiKey,
     review: opts.review,
     pose: opts.pose,
+    rearSpoiler: opts.rearSpoiler,
   });
   if (!vision.ok && vision.inverted && opts.pose !== "three-quarter-v2") {
     const rotated = rotate180DataUri(dataUri);
@@ -192,6 +194,7 @@ export async function qcNewStudioTile(opts: {
         apiKey: opts.apiKey,
         review: opts.review,
         pose: opts.pose,
+        rearSpoiler: opts.rearSpoiler,
       });
     }
   }
@@ -299,24 +302,7 @@ export async function qcNewStudioTile(opts: {
   };
 }
 
-function inventedRearWing(
-  tileDataUri: string,
-  rearDataUri: string | undefined,
-  visionWing: boolean,
-  rearSpoiler?: "raised" | "lip" | "none" | "unclear" | "yes" | "no",
-): string | null {
-  const tile = decodeJpegDataUri(tileDataUri);
-  const tileWing = Boolean(tile && rearWingLikely(tile)) || visionWing;
-  if (!tileWing) return null;
-  if (rearSpoiler === "lip") return "invented rear wing; rear photo shows a lip, not a raised wing";
-  if (rearSpoiler === "none" || rearSpoiler === "no") return "invented rear wing; rear photo shows none";
-  if (raisedWing(rearSpoiler)) return null;
-  if (!rearDataUri) return null;
-  const rear = decodeJpegDataUri(rearDataUri);
-  if (!rear || !findCarBox(rear)) return null;
-  if (rearWingLikely(rear)) return null;
-  return "invented rear wing; source rear photo shows none";
-}
+export { inventedRearWing };
 
 /**
  * The F430 Scuderia lighting photo is never an Imagine input.

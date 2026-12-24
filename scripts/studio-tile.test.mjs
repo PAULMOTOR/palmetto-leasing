@@ -11,7 +11,8 @@ const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", imp
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
 test("prompt rev is 21 with hero-shot roles and studio light", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "21"/);
+  assert.match(promptSrc, /OVERHEAD_PROMPT_REV = "21"/);
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = THREE_QUARTER_PROMPT_REV/);
   assert.match(promptSrc, /front bumper must be readable/);
   assert.match(promptSrc, /empty Palmetto studio|empty studio/);
   assert.match(promptSrc, /identity only/);

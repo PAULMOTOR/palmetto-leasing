@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatCad, formatNumber } from "@/lib/utils";
 import { studioTilePath } from "@/lib/leasing/thumb-url";
 import { reviewReason, type SlotPick } from "@/lib/imagine/photo-pick";
+import { qcReasonLooksPassed } from "@/lib/imagine/tile-qc-policy";
 
 type Slot = "front" | "rear" | "interior";
 type Triple = { front?: string; rear?: string; interior?: string };
@@ -43,10 +44,6 @@ function fileToJpegDataUri(file: File): Promise<string> {
   });
 }
 
-function plainReason(raw: string): string {
-  return raw.replace(/^QA:\s*/i, "").replace(/^Failed:\s*/i, "").trim() || "render failed";
-}
-
 function needsPhotosStatus(needs: string): string {
   const slot = needs.replace(/^Needs\s+/i, "").trim();
   return slot ? `Needs photos: ${slot}` : "Needs photos: Front 3/4";
@@ -69,12 +66,22 @@ function photosSummary(row: AdminRenderRow, uploads: Triple): string {
   return review ? `${photos} · ${review} needs review` : photos;
 }
 
+function realFailReason(raw: string): string {
+  const text = (raw || "").replace(/^QA:\s*/i, "").replace(/^Failed:\s*/i, "").trim();
+  if (!text || qcReasonLooksPassed(text)) return "";
+  return text;
+}
+
 function cardStatus(row: AdminRenderRow): string {
   const needs = (row.tileNeeds || "").trim();
   if (needs) return needsPhotosStatus(needs);
   if (!row.hasStudio && !row.hasListingPhoto) return "Failed: No photo";
-  if (row.tileQcAttempt) return `Failed: ${plainReason(row.tileQcAttempt)}`;
-  if (row.tileQc === "fail") return `Failed: ${plainReason(row.tileQcReason || "QC failed")}`;
+  const attempt = realFailReason(row.tileQcAttempt || "");
+  if (attempt) return `Failed: ${attempt}`;
+  if (row.tileQc === "fail") {
+    const reason = realFailReason(row.tileQcReason || "") || "QC failed";
+    return `Failed: ${reason}`;
+  }
   if (!row.hasStudio) {
     const frontReady = Boolean(row.picks?.front?.url);
     const rearReady = Boolean(row.picks?.rear?.url);
@@ -83,10 +90,21 @@ function cardStatus(row: AdminRenderRow): string {
     if (!rearReady) return "Needs photos: Rear 3/4";
     return "";
   }
-  if (row.stale) return "Failed: old recipe";
   if (row.inferred) return "Failed: inferred tile";
   return "Live";
 }
+
+type LiveRerenderUi = {
+  status: string;
+  batchSize: number;
+  dailyCap: number;
+  dayCount: number;
+  done: number;
+  failed: number;
+  remaining: number;
+  lastError: string;
+  callSummary: string;
+};
 
 function TilePreview({ url, hasStudio }: { url: string; hasStudio: boolean }) {
   const [failed, setFailed] = useState(false);
@@ -136,6 +154,10 @@ export function RendersPanel({
   const [flagged, setFlagged] = useState<
     { id: string; title: string; dealerName: string; tileQcReason: string; tileQcAction: string }[]
   >([]);
+  const [liveJob, setLiveJob] = useState<LiveRerenderUi | null>(null);
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [batchSize, setBatchSize] = useState(5);
+  const [dailyCap, setDailyCap] = useState(40);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -150,6 +172,17 @@ export function RendersPanel({
         setFlagged(qc.flagged || []);
       } catch {
         setFlagged([]);
+      }
+      try {
+        const liveRes = await fetch(`/api/admin/live-rerender?token=${encodeURIComponent(token)}`);
+        const live = (await liveRes.json()) as LiveRerenderUi & { ok?: boolean };
+        if (liveRes.ok && live.ok !== false) {
+          setLiveJob(live);
+          setBatchSize(Number(live.batchSize) || 5);
+          setDailyCap(Number(live.dailyCap) || 40);
+        }
+      } catch {
+        /* progress is optional on a failed status read */
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not load renders");
@@ -296,33 +329,57 @@ export function RendersPanel({
     }
   }
 
-  async function postPreview34(row: AdminRenderRow, action: "render" | "clear" | "promote" | "revert") {
+  async function postRevert(row: AdminRenderRow) {
     setBusyId(row.id);
     try {
       const res = await fetch("/api/admin/preview-34", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, vehicleId: row.id, action }),
+        body: JSON.stringify({ token, vehicleId: row.id, action: "revert" }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string; previewReason?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || data.ok === false) {
-        toast.error(data.error || data.previewReason || "3/4 preview failed");
-      } else if (action === "clear") {
-        toast.success("Preview cleared", { description: row.title });
-      } else if (action === "promote") {
-        toast.success("Live tile replaced", { description: row.title });
-      } else if (action === "revert") {
-        toast.success("Previous tile restored", { description: row.title });
-      } else if (data.ok) {
-        toast.success("3/4 preview ready", { description: row.title });
+        toast.error(data.error || "Could not restore the previous tile");
       } else {
-        toast.message(data.previewReason || data.error || "3/4 preview failed QC", { description: row.title });
+        toast.success("Previous tile restored", { description: row.title });
       }
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "3/4 preview failed");
+      toast.error(err instanceof Error ? err.message : "Could not restore the previous tile");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function postLiveJob(action: "start" | "pause" | "resume" | "batch" | "settings") {
+    setLiveBusy(true);
+    try {
+      const res = await fetch("/api/admin/live-rerender", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, action, batchSize, dailyCap }),
+      });
+      const data = (await res.json()) as LiveRerenderUi & {
+        ok?: boolean;
+        error?: string;
+        succeeded?: number;
+        rejected?: number;
+      };
+      if (!res.ok || data.ok === false) {
+        toast.error(data.error || "Could not update the live re-render");
+        return;
+      }
+      setLiveJob(data);
+      if (action === "start" || action === "resume" || action === "batch") {
+        toast.success(
+          `${data.done ?? 0} done · ${data.remaining ?? 0} remaining · ${data.failed ?? 0} failed`,
+        );
+        await load();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update the live re-render");
+    } finally {
+      setLiveBusy(false);
     }
   }
 
@@ -388,8 +445,8 @@ export function RendersPanel({
         <div>
           <h2 className="text-sm font-medium">Studio tiles</h2>
           <p className="mt-0.5 max-w-xl text-[12px] text-fg-subtle">
-            One dealer at a time, three cars per pass. Render identifies photos if needed, then
-            makes the live studio tile. Pick a rooftop, then Next 3.
+            Render identifies photos if needed, then makes the live three-quarter studio tile.
+            One dealer at a time, three cars per pass.
             {imagined != null ? ` ${imagined} studio · ${missing ?? 0} still dealer photos.` : null}
           </p>
         </div>
@@ -430,6 +487,80 @@ export function RendersPanel({
         </div>
       </div>
 
+      <div className="mb-4 rounded-[var(--radius-xl)] border border-border bg-surface px-4 py-3">
+        <p className="text-sm font-medium">Re-render all live tiles</p>
+        <p className="mt-0.5 text-[12px] text-fg-subtle">
+          Shopper-visible cars move to three-quarter v2 in small batches, Tier A first, then highest
+          price. The current tile stays live until the new tile passes QC. The shopper grid can mix
+          overhead and three-quarter tiles while this runs.
+        </p>
+        <p className="mt-2 text-[12px] tabular-nums text-fg-muted">
+          {liveJob
+            ? `${liveJob.done} done · ${liveJob.remaining} remaining · ${liveJob.failed} failed · ${liveJob.status}`
+            : "Progress loads with this tab"}
+          {liveJob ? ` · ${liveJob.dayCount}/${liveJob.dailyCap} today` : ""}
+        </p>
+        {liveJob?.callSummary ? (
+          <p className="mt-1 text-[12px] text-fg-subtle">{liveJob.callSummary}</p>
+        ) : (
+          <p className="mt-1 text-[12px] text-fg-subtle">
+            Each car: 1 Imagine edit + 1 vision QA per attempt, up to 2 attempts. If photo picks are
+            missing, identify adds 1 vision call.
+          </p>
+        )}
+        {liveJob?.lastError ? <p className="mt-1 text-[12px] text-fg-muted">{liveJob.lastError}</p> : null}
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-[11px] text-fg-subtle">
+            Batch size
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={batchSize}
+              onChange={(e) => setBatchSize(Number(e.target.value) || 5)}
+              className="mt-1 block h-9 w-20 rounded-full border border-border bg-canvas px-3 text-sm outline-none focus:border-accent"
+            />
+          </label>
+          <label className="text-[11px] text-fg-subtle">
+            Max renders per day
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={dailyCap}
+              onChange={(e) => setDailyCap(Number(e.target.value) || 40)}
+              className="mt-1 block h-9 w-24 rounded-full border border-border bg-canvas px-3 text-sm outline-none focus:border-accent"
+            />
+          </label>
+          <Button
+            size="sm"
+            disabled={liveBusy || liveJob?.status === "running"}
+            onClick={() => void postLiveJob("start")}
+          >
+            {liveBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            Re-render all live tiles
+          </Button>
+          {liveJob?.status === "running" ? (
+            <Button size="sm" variant="secondary" disabled={liveBusy} onClick={() => void postLiveJob("pause")}>
+              Pause
+            </Button>
+          ) : null}
+          {liveJob?.status === "paused" ? (
+            <Button size="sm" variant="secondary" disabled={liveBusy} onClick={() => void postLiveJob("resume")}>
+              Resume
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={liveBusy}
+            onClick={() => void postLiveJob("settings")}
+          >
+            Save limits
+          </Button>
+        </div>
+      </div>
+
       {rows == null && loading ? (
         <p className="py-12 text-center text-sm text-fg-subtle">Loading tiles…</p>
       ) : (
@@ -445,18 +576,8 @@ export function RendersPanel({
                 key={r.id}
                 className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface"
               >
-                <div className={r.preview34Url ? "grid grid-cols-2 gap-px bg-border" : "relative aspect-square bg-white"}>
-                  <div className="relative aspect-square bg-white">
+                <div className="relative aspect-square bg-white">
                   <TilePreview url={r.tileUrl} hasStudio={r.hasStudio} />
-                  </div>
-                  {r.preview34Url ? (
-                    <div className="relative aspect-square bg-white">
-                      <TilePreview url={r.preview34Url} hasStudio />
-                      <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                        3/4 preview
-                      </span>
-                    </div>
-                  ) : null}
                 </div>
                 <div className="space-y-2 p-3">
                   <p className="text-[9px] tracking-[0.18em] text-fg-subtle uppercase">
@@ -480,48 +601,13 @@ export function RendersPanel({
                     Render
                   </Button>
                   {status ? <p className="text-[11px] leading-snug text-fg-muted">{status}</p> : null}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full"
-                    disabled={busy || identifying || batching}
-                    onClick={() => void postPreview34(r, "render")}
-                  >
-                    {busy ? <Loader2 className="animate-spin" /> : null}
-                    Try 3/4 view
-                  </Button>
-                  {r.preview34Url ? (
-                    <>
-                      <p className="text-[11px] leading-snug text-fg-muted">
-                        3/4 QC {r.preview34Qc || "unchecked"}
-                        {r.preview34Reason ? ` · ${r.preview34Reason}` : ""}
-                      </p>
-                      <Button
-                        size="sm"
-                        className="w-full"
-                        disabled={busy || identifying || batching || r.preview34Qc !== "pass"}
-                        onClick={() => void postPreview34(r, "promote")}
-                      >
-                        Use this tile
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="w-full"
-                        disabled={busy || identifying || batching}
-                        onClick={() => void postPreview34(r, "clear")}
-                      >
-                        Clear preview
-                      </Button>
-                    </>
-                  ) : null}
                   {r.canRevertTile ? (
                     <Button
                       size="sm"
                       variant="secondary"
                       className="w-full"
                       disabled={busy || identifying || batching}
-                      onClick={() => void postPreview34(r, "revert")}
+                      onClick={() => void postRevert(r)}
                     >
                       Revert to previous tile
                     </Button>

@@ -3,9 +3,10 @@ import { getSql } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { sweepDeadListings } from "@/lib/crawler/dead-listings";
 import { sweepNewTileQc } from "@/lib/imagine/tile-qc-sweep";
+import { processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
 
 /** Vercel Cron: drop sold/404 listings so Admin → Renders stays current. */
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 async function handle(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -23,7 +24,8 @@ async function handle(request: Request) {
     const sql = await getSql();
     const result = await sweepDeadListings(sql, { limit: 200, concurrency: 8 });
     const tileQc = await sweepNewTileQc({ limit: 4 });
-    return Response.json({ ok: true, ...result, tileQc });
+    const liveRerender = await processLiveRerenderBatch();
+    return Response.json({ ok: true, ...result, tileQc, liveRerender });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ ok: false, error: message }, { status: 500 });

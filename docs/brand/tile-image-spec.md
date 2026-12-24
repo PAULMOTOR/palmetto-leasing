@@ -27,10 +27,11 @@ Evaluation: the photo is a better camera and lighting picture than the empty flo
 
 ## Camera
 
-- Slight front angle, matching the F430 Scuderia reference: front fascia, headlights, and bumper readable, roof readable.
-- Not a pure top-down / nadir shot, and not a 3/4 hero.
-- Nose toward the bottom of the tile, rear toward the top.
-- Car straight, wheels straight.
+The live shopper-grid recipe is three-quarter v2. The overhead recipe stays in code for rollback and is unused by default.
+
+- Elevated front three-quarter, camera 32° above the floor, turned 38° toward the car's left side.
+- Nose toward the lower-left corner, tail toward the upper-right.
+- Not a pure top-down, not eye level, and not a view of the right flank.
 
 ## Scale and centre
 
@@ -66,11 +67,11 @@ Dealer photos supply car identity only. Their floor, walls, sky, buildings, ligh
 2. Every new tile is matted and placed on the studio template. A vision pass cannot skip that step. Pixel checks run again after the composite.
 3. One small vision check per **new** tile only: which end is the nose, whether the camera is the slight-front standard, and whether a raised rear wing is visible. A small lip or ducktail is not a raised wing. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render. If the tile shows a raised wing and the rear photo shows none, or only a lip, the tile fails. A non-F430 tile that copies the lighting-reference car or its twin silver stripes fails.
 4. A tile that fails QC stays off the shopper grid, the same way non-studio cars stay hidden today.
-5. Existing production tiles are not bulk re-rendered. Dry-run scoring is read-only.
+5. Admin can start **Re-render all live tiles**. That job re-renders shopper-visible cars to three-quarter v2 in small batches. The old tile stays live until the new tile passes QC.
 
-## Candidate: three-quarter v2
+## Live recipe: three-quarter v2
 
-This pose is a candidate only. It is not the shopper-grid standard. Admin Renders can preview it. The preview is stored in `specs_json.preview34`. It replaces `thumbnail_url` only when an admin presses **Use this tile** after the preview passes QC. **Revert to previous tile** restores the tile that was live before that promotion.
+**Render** and the crawler's new-tile path produce this pose. QC is the three-quarter pose check, pixel checks on the raw output, the wing check, and composite only when the background check fails. **Revert to previous tile** restores the tile that was live before the last successful Render.
 
 Locked pose:
 
@@ -86,7 +87,7 @@ Locked pose:
 - Shadow: a soft visible shadow on the floor to the right of the car and slightly toward the bottom, plus a darker contact shadow under the tyres, sills, and underside. No halo and no floating cut-out.
 - Glass: clear, untinted-looking high-gloss glass with bright studio reflections, and glossy clearcoat, unless the photos show matte or satin paint.
 
-Empty floor for this camera: `public/vehicles/palmetto-studio-v3-34.jpg`. The overhead v2 floor stays the live template.
+Empty floor for this camera: `public/vehicles/palmetto-studio-v3-34.jpg`. The overhead v2 floor stays in code for rollback.
 
 Pose-lock QC rejects a preview unless vision confirms this v2 pose. Pixel checks run on the raw Imagine output. The car body is separated from the studio floor by growing the background across the smooth vignette and the soft shadow. Margins and cut-off come from the body only. Long-axis fill is measured along the car, not the axis-aligned box. The edge-band test allows the intended vignette and still rejects a flat grey frame. If the body cannot be separated from the floor, vision QC decides pose, cut-off, and body. The soft-matte composite is not the default for this recipe, because the raw output already lands on the studio floor with its own directional shadow. The composite runs only when the background check fails. A failed pose is re-rendered up to the existing retry limit.
 

@@ -13,6 +13,10 @@ import { compositeStudioTile, matteCar } from "../src/lib/imagine/tile-matte.ts"
 import { lightingReferencePath, renderStudioTemplate, STUDIO_FLOOR } from "../src/lib/imagine/studio-template.ts";
 import { decodeJpegBuffer, findCarBox, scoreTileRaster } from "../src/lib/imagine/tile-pixels.ts";
 import { isInteriorPhoto, isLikelyJunk } from "../src/lib/leasing/gallery.ts";
+import { agreeingQcStatus, qcReasonLooksFailed, qcReasonLooksPassed } from "../src/lib/imagine/tile-qc-policy.ts";
+import { inventedRearWing } from "../src/lib/imagine/tile-wing.ts";
+import { encodeJpegDataUri, makeTestTile, rearWingLikely } from "../src/lib/imagine/tile-pixels.ts";
+import { parseLiveRerenderState, LIVE_RERENDER_CALLS } from "../src/lib/imagine/live-rerender-state.ts";
 
 function photo(i, role, confidence, extra = {}) {
   return {
@@ -169,7 +173,8 @@ test("Renders cards use one Render action and keep Re-pick photos inside Photos"
   assert.doesNotMatch(panel, /Identify photos/);
   assert.doesNotMatch(panel, /Re-identify photos/);
   assert.doesNotMatch(panel, /Identify page/);
-  assert.doesNotMatch(panel, /Re-render/);
+  assert.doesNotMatch(panel, />\s*Re-render\s*</);
+  assert.match(panel, /Re-render all live tiles/);
   assert.match(gen, /ensureTilePicks/);
   assert.match(api, /force: true/);
 });
@@ -221,6 +226,9 @@ test("QC pass label cannot sit beside a pixel failure reason", () => {
   assert.match(panel, /Failed:/);
   assert.match(panel, /Needs photos:/);
   assert.match(panel, /"Live"/);
+  assert.match(panel, /qcReasonLooksPassed/);
+  assert.match(panel, /function realFailReason/);
+  assert.doesNotMatch(panel, /Failed: old recipe/);
   assert.doesNotMatch(panel, /Last render failed/);
   assert.doesNotMatch(panel, />\s*Dealer photo\s*</);
   assert.doesNotMatch(panel, />\s*Needs redo\s*</);
@@ -245,22 +253,25 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.ok(admin.indexOf("Dealership pool") < admin.indexOf("Quote defaults"));
 });
 
-test("three-quarter preview stays off the live tile and the shopper grid", () => {
+test("three-quarter v2 is the live recipe and cards stay simple", () => {
   const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
   const api = readFileSync(new URL("../src/routes/api/admin/preview-34.ts", import.meta.url), "utf8");
   const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
   const thumb = readFileSync(new URL("../src/routes/api/thumb.$id.ts", import.meta.url), "utf8");
   const qa = readFileSync(new URL("../src/lib/imagine/tile-qa.ts", import.meta.url), "utf8");
-  assert.match(panel, /Try 3\/4 view/);
-  assert.match(panel, /Clear preview/);
-  assert.match(api, /preview34/);
-  assert.match(api, /liveTileUnchanged/);
-  assert.match(api, /action === "promote"/);
-  assert.match(api, /Preview has not passed QC/);
-  assert.match(api, /previousTileJson/);
-  assert.match(panel, /Use this tile/);
+  const gen = readFileSync(new URL("../src/lib/imagine/generate-thumb.ts", import.meta.url), "utf8");
+  const live = readFileSync(new URL("../src/lib/imagine/live-rerender-state.ts", import.meta.url), "utf8");
+  const liveJob = readFileSync(new URL("../src/lib/imagine/live-rerender.ts", import.meta.url), "utf8");
+  const sweep = readFileSync(new URL("../src/routes/api/cron/sweep.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(panel, /Try 3\/4 view/);
+  assert.doesNotMatch(panel, /Clear preview/);
+  assert.doesNotMatch(panel, /Use this tile/);
+  assert.doesNotMatch(panel, /3\/4 preview/);
   assert.match(panel, /Revert to previous tile/);
-  assert.match(panel, /preview34Qc !== "pass"/);
+  assert.match(panel, /Re-render all live tiles/);
+  assert.match(panel, /Pause/);
+  assert.match(panel, /Resume/);
+  assert.match(api, /previousTileJson/);
   assert.doesNotMatch(queries, /preview34/);
   assert.doesNotMatch(thumb, /preview34/);
   assert.match(qa, /noseLowerLeft/);
@@ -268,6 +279,14 @@ test("three-quarter preview stays off the live tile and the shopper grid", () =>
   assert.match(qa, /fasciaReadable/);
   assert.match(qa, /three-quarter v2/);
   assert.match(qa, /38 degrees toward the car's left side/);
+  assert.match(qa, /Competizione-style aero lip/);
+  assert.match(gen, /pose: "three-quarter-v2"/);
+  assert.match(gen, /generateOverheadThumbnail/);
+  assert.match(gen, /paintThreeQuarter/);
+  assert.match(live, /DEFAULT_RERENDER_BATCH = 5/);
+  assert.match(live, /dailyCap/);
+  assert.match(liveJob, /processLiveRerenderBatch/);
+  assert.match(sweep, /processLiveRerenderBatch/);
 });
 
 test("identify logs name the vehicle and a cached hit restores scores", () => {
@@ -313,10 +332,11 @@ test("re-identify keeps an admin slot and refreshes the auto slots", () => {
 
 test("QC composites onto the studio and reports measured fill", () => {
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
+  const wing = readFileSync(new URL("../src/lib/imagine/tile-wing.ts", import.meta.url), "utf8");
   assert.match(qc, /compositeStudioTileDataUri/);
   assert.doesNotMatch(qc, /autoFixDataUri/);
   assert.match(qc, /pixel\.fill\.toFixed\(3\)/);
-  assert.match(qc, /lip, not a raised wing/);
+  assert.match(wing, /lip, not a raised wing/);
   assert.match(qc, /copied lighting reference stripes/);
   assert.match(qc, /copied lighting reference car/);
   assert.match(qc, /looksLikeLightingReference/);
@@ -417,6 +437,41 @@ function carMad(a, b) {
   }
   return sum / n;
 }
+
+test("a measured pixel pass is not treated as a QC failure", () => {
+  const reason = "pixel pass; fill 0.917; margin 0.086";
+  assert.equal(qcReasonLooksPassed(reason), true);
+  assert.equal(qcReasonLooksFailed(reason), false);
+  assert.equal(agreeingQcStatus("pass", reason), "pass");
+  assert.equal(qcReasonLooksFailed("cut off; fill 0.917"), true);
+});
+
+test("a factory lip is not an invented wing when vision is fooled and pixels see no stalks", () => {
+  const tile = makeTestTile({
+    side: 200,
+    car: [180, 20, 20],
+    box: { minX: 60, minY: 20, maxX: 140, maxY: 180 },
+  });
+  assert.equal(rearWingLikely(tile), false);
+  const dataUri = encodeJpegDataUri(tile, 80);
+  assert.ok(dataUri);
+  assert.equal(inventedRearWing(dataUri, undefined, true, "lip"), null);
+  assert.equal(
+    inventedRearWing(dataUri, undefined, true, "none"),
+    "invented rear wing; rear photo shows none",
+  );
+});
+
+test("live re-render defaults stay small and count known calls only", () => {
+  const state = parseLiveRerenderState("");
+  assert.equal(state.batchSize, 5);
+  assert.equal(state.dailyCap, 40);
+  assert.equal(state.status, "idle");
+  assert.equal(LIVE_RERENDER_CALLS.imaginePerAttempt, 1);
+  assert.equal(LIVE_RERENDER_CALLS.visionQaPerAttempt, 1);
+  assert.equal(LIVE_RERENDER_CALLS.maxAttempts, 2);
+  assert.equal(LIVE_RERENDER_CALLS.identifyVisionIfUncached, 1);
+});
 
 test("renders cards show the review reason instead of only the confidence percent", () => {
   const panel = readFileSync(new URL("../src/components/admin/renders-panel.tsx", import.meta.url), "utf8");
