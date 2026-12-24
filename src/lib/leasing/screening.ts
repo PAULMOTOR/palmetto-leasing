@@ -1,7 +1,17 @@
 /**
- * Palmetto inventory screening — owner-approved Dec 24, 2026.
+ * Palmetto inventory screening — owner-approved Dec 24, 2026,
+ * with owner follow-up decisions on the same day.
  * Maps a listing to Tier A, Tier B, excluded, or unknown.
  * Unknown fails closed on the shopper grid.
+ *
+ * Precedence:
+ * 1. Tier A (including Pininfarina, Czinger, Singer / Porsche reimagined by Singer)
+ * 2. Mercedes-Maybach → Tier B at any price
+ * 3. Mercedes-Benz / AMG / Maybach at $250,000 CAD or more → Tier B
+ *    (overrides GLS, GLE, S-Class, standard G 63, AMG GT 4-door)
+ * 4. Exclusions, including those Mercedes models below $250,000
+ * 5. Remaining Tier B
+ * 6. Unknown
  */
 import { canonicalMake } from "./makes";
 import {
@@ -12,6 +22,7 @@ import {
 } from "./vehicle-label";
 
 export const SHOPPER_MIN_PRICE_CENTS = 150_000_00;
+export const MERCEDES_ALLOW_MIN_CENTS = 250_000_00;
 
 export type ScreeningTier = "A" | "B" | "excluded" | "unknown";
 
@@ -95,7 +106,12 @@ function makeKeyOf(make: string): string {
   const compact = canonicalMake(make)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
-  if (compact.includes("mercedes") || compact === "amg" || compact === "maybach") return "mercedes";
+  if (compact.includes("mercedes") || compact === "amg" || compact === "maybach" || compact === "mercedesamg") {
+    return "mercedes";
+  }
+  if (compact.includes("pininfarina")) return "pininfarina";
+  if (compact.includes("czinger")) return "czinger";
+  if (compact.includes("singer")) return "singer";
   if (compact.includes("rolls")) return "rollsroyce";
   if (compact.includes("aston")) return "astonmartin";
   if (compact.includes("landrover") || compact.includes("rangerover")) return "landrover";
@@ -311,7 +327,37 @@ function otherTierA(ctx: Ctx): string | null {
   if (mk === "bugatti" || has(h, /\bbugatti\b/)) return "Bugatti";
   if (mk === "pagani" || has(h, /\bpagani\b/)) return "Pagani";
   if (mk === "koenigsegg" || has(h, /\bkoenigsegg\b/)) return "Koenigsegg";
+  if (mk === "pininfarina" || has(h, /\bpininfarina\b/)) return "Pininfarina";
+  if (mk === "czinger" || has(h, /\bczinger\b/)) return "Czinger";
+  if (isSingerListing(ctx)) return "Singer Vehicle Design";
   return recognizedPre2000Classic(ctx);
+}
+
+function isSingerListing(ctx: Ctx): boolean {
+  const h = ctx.hay;
+  if (ctx.makeKey === "singer" || has(h, /\bsinger vehicle design\b/)) return true;
+  if (!has(h, /\bsinger\b/)) return false;
+  return (
+    ctx.makeKey === "porsche" ||
+    has(h, /\bporsche\b/) ||
+    isPorsche911(ctx) ||
+    has(h, /\breimagined by singer\b/)
+  );
+}
+
+function isMercedesListing(ctx: Ctx): boolean {
+  return (
+    ctx.makeKey === "mercedes" ||
+    has(ctx.hay, /\bmercedes\b/) ||
+    has(ctx.hay, /\bamg\b/) ||
+    has(ctx.hay, /\bmaybach\b/)
+  );
+}
+
+function mercedesHighPriceTierB(ctx: Ctx): string | null {
+  if (!isMercedesListing(ctx)) return null;
+  if (ctx.priceCents == null || ctx.priceCents < MERCEDES_ALLOW_MIN_CENTS) return null;
+  return "Mercedes at $250,000 CAD or more";
 }
 
 function recognizedPre2000Classic(ctx: Ctx): string | null {
@@ -434,6 +480,13 @@ export function classifyVehicle(input: ScreeningInput): ScreeningResult {
 
   const a = tierAReason(ctx);
   if (a) return result("A", `Tier A: ${a}`, ctx.priceCents);
+
+  if (has(ctx.hay, /\bmaybach\b/)) {
+    return result("B", "Tier B: Mercedes-Maybach", ctx.priceCents);
+  }
+
+  const mercedesHigh = mercedesHighPriceTierB(ctx);
+  if (mercedesHigh) return result("B", `Tier B: ${mercedesHigh}`, ctx.priceCents);
 
   const excluded = excludedReason(ctx);
   if (excluded) return result("excluded", excluded, ctx.priceCents);

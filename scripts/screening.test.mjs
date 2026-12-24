@@ -29,7 +29,7 @@ writeFileSync(
     .replaceAll('from "./makes"', 'from "./makes.mjs"')
     .replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
 );
-const { classifyVehicle, isShopperEligible, SHOPPER_MIN_PRICE_CENTS } = await import(
+const { classifyVehicle, isShopperEligible, SHOPPER_MIN_PRICE_CENTS, MERCEDES_ALLOW_MIN_CENTS } = await import(
   pathToFileURL(join(dir, "screening.mjs")).href
 );
 
@@ -196,6 +196,16 @@ test("standard G 63 is excluded and G-Class 4x4 squared is Tier A", () => {
     "excluded",
   );
   assert.equal(
+    tier({
+      year: 2027,
+      make: "Mercedes-Benz",
+      model: "G-Class",
+      trim: "G 63 AMG",
+      price_cents: 24_999_999,
+    }),
+    "excluded",
+  );
+  assert.equal(
     tier({ year: 2022, make: "Mercedes-Benz", model: "G-Class", trim: "AMG G 63" }),
     "excluded",
   );
@@ -222,10 +232,104 @@ test("Maybach is Tier B even when the model field says S-Class", () => {
     model: "S-Class",
     trim: "Maybach S 580|Executive Rear Seating Package Plus",
     title: "2023 Mercedes-Benz S-Class Maybach S 580 Executive Rear Seating Package Plus",
+    price_cents: 19_488_800,
   });
   assert.equal(screened.tier, "B");
   assert.match(screened.reason, /Maybach/);
   assert.equal(tier({ year: 2022, make: "Mercedes-Benz", model: "S-Class", trim: "S 580" }), "excluded");
+  assert.equal(
+    tier({
+      year: 2022,
+      make: "Mercedes-Benz",
+      model: "S-Class",
+      trim: "S 580",
+      price_cents: 19_488_800,
+    }),
+    "excluded",
+  );
+});
+
+test("Mercedes at $250,000 CAD or more is Tier B unless already Tier A", () => {
+  assert.equal(MERCEDES_ALLOW_MIN_CENTS, 25_000_000);
+  const g63 = classifyVehicle({
+    year: 2027,
+    make: "Mercedes-Benz",
+    model: "G-Class",
+    trim: "G 63 AMG",
+    price_cents: 31_880_000,
+  });
+  assert.equal(g63.tier, "B");
+  assert.match(g63.reason, /\$250,000/);
+  assert.equal(
+    tier({
+      year: 2027,
+      make: "Mercedes-Benz",
+      model: "G-Class",
+      trim: "G 63 AMG",
+      price_cents: 25_000_000,
+    }),
+    "B",
+  );
+  assert.equal(
+    tier({
+      year: 2024,
+      make: "Mercedes-Benz",
+      model: "S-Class",
+      trim: "S 580",
+      price_cents: 25_000_000,
+    }),
+    "B",
+  );
+  assert.equal(
+    tier({
+      year: 2024,
+      make: "Mercedes-Benz",
+      model: "GLS",
+      trim: "Maybach GLS 600",
+      price_cents: 22_000_000,
+    }),
+    "B",
+  );
+  assert.equal(
+    classifyVehicle({
+      year: 2024,
+      make: "Mercedes-Benz",
+      model: "GLS",
+      trim: "Maybach GLS 600",
+      price_cents: 22_000_000,
+    }).reason,
+    "Tier B: Mercedes-Maybach",
+  );
+  assert.equal(
+    tier({
+      year: 2023,
+      make: "Mercedes-AMG",
+      model: "G 63",
+      trim: "",
+      price_cents: 26_000_000,
+    }),
+    "B",
+  );
+  assert.equal(
+    tier({
+      year: 2021,
+      make: "Mercedes-Benz",
+      model: "AMG GT",
+      trim: "Black Series",
+      price_cents: 40_000_000,
+    }),
+    "A",
+  );
+  assert.equal(
+    tier({
+      year: 2022,
+      make: "Mercedes-Benz",
+      model: "G-Class",
+      trim: "G 550 4x4²",
+      price_cents: 40_000_000,
+    }),
+    "A",
+  );
 });
 
 test("AMG GT Black Series is Tier A and AMG GT 4-door is excluded", () => {
@@ -236,6 +340,26 @@ test("AMG GT Black Series is Tier A and AMG GT 4-door is excluded", () => {
   assert.equal(
     tier({ year: 2022, make: "Mercedes-Benz", model: "AMG GT", trim: "43 4-Door Coupe" }),
     "excluded",
+  );
+  assert.equal(
+    tier({
+      year: 2022,
+      make: "Mercedes-Benz",
+      model: "AMG GT",
+      trim: "43 4-Door Coupe",
+      price_cents: 18_000_000,
+    }),
+    "excluded",
+  );
+  assert.equal(
+    tier({
+      year: 2022,
+      make: "Mercedes-Benz",
+      model: "AMG GT",
+      trim: "43 4-Door Coupe",
+      price_cents: 25_000_000,
+    }),
+    "B",
   );
 });
 
@@ -251,6 +375,26 @@ test("every Lotus is Tier B and excluded daily drivers stay excluded", () => {
   assert.equal(tier({ year: 2024, make: "Lotus", model: "Emira", trim: "V6" }), "B");
   assert.equal(tier({ year: 2024, make: "Lotus", model: "Eletre", trim: "R" }), "B");
   assert.equal(tier({ year: 2025, make: "Land Rover", model: "Range Rover Sport", trim: "SV" }), "excluded");
+  assert.equal(
+    tier({
+      year: 2025,
+      make: "Land Rover",
+      model: "Range Rover Sport",
+      trim: "SV Edition Two",
+      price_cents: 20_999_500,
+    }),
+    "excluded",
+  );
+  assert.equal(
+    tier({
+      year: 2024,
+      make: "Mercedes-Benz",
+      model: "GLS",
+      trim: "580",
+      price_cents: 18_000_000,
+    }),
+    "excluded",
+  );
   assert.equal(tier({ year: 2023, make: "BMW", model: "XM", trim: "Label Red" }), "excluded");
   assert.equal(tier({ year: 2024, make: "Audi", model: "R8", trim: "V10" }), "excluded");
   assert.equal(tier({ year: 2022, make: "Lexus", model: "LC", trim: "500" }), "excluded");
@@ -263,6 +407,30 @@ test("Ford GT, hypercars, and first-generation NSX are Tier A", () => {
   assert.equal(tier({ year: 2017, make: "Ford", model: "GT", trim: "" }), "A");
   assert.equal(tier({ year: 2019, make: "Ford", model: "GT", trim: "Carbon Series" }), "A");
   assert.equal(tier({ year: 2022, make: "Bugatti", model: "Chiron", trim: "" }), "A");
+  assert.equal(tier({ year: 2024, make: "Pininfarina", model: "Battista", trim: "" }), "A");
+  assert.equal(tier({ year: 2023, make: "Czinger", model: "21C", trim: "" }), "A");
+  assert.equal(tier({ year: 2021, make: "Singer", model: "911", trim: "Classic" }), "A");
+  assert.equal(
+    tier({
+      year: 1991,
+      make: "Porsche",
+      model: "911",
+      trim: "Reimagined by Singer",
+      title: "1991 Porsche 911 Reimagined by Singer",
+    }),
+    "A",
+  );
+  assert.equal(
+    tier({
+      year: 2018,
+      make: "Porsche",
+      model: "911",
+      trim: "Singer Dynamics and Lightweighting Study",
+      title: "2018 Porsche 911 Singer DLS",
+    }),
+    "A",
+  );
+  assert.equal(tier({ year: 2018, make: "Porsche", model: "911", trim: "Carrera" }), "B");
   assert.equal(tier({ year: 1997, make: "Acura", model: "NSX", trim: "T" }), "A");
   assert.equal(tier({ year: 2018, make: "Acura", model: "NSX", trim: "" }), "unknown");
   assert.equal(tier({ year: 2020, make: "Nissan", model: "GT-R", trim: "Nismo" }), "A");
@@ -271,13 +439,25 @@ test("Ford GT, hypercars, and first-generation NSX are Tier A", () => {
 test("unknown makes fail closed", () => {
   const screened = classifyVehicle({
     year: 2024,
+    make: "Rimac",
+    model: "Nevera",
+    trim: "",
+    price_cents: 250_000_000,
+  });
+  assert.equal(screened.tier, "unknown");
+  assert.equal(screened.shopperEligible, false);
+});
+
+test("Battista is Tier A and remains shopper-eligible over $150,000", () => {
+  const screened = classifyVehicle({
+    year: 2024,
     make: "Pininfarina",
     model: "Battista",
     trim: "",
     price_cents: 352_371_855,
   });
-  assert.equal(screened.tier, "unknown");
-  assert.equal(screened.shopperEligible, false);
+  assert.equal(screened.tier, "A");
+  assert.equal(screened.shopperEligible, true);
 });
 
 test("Rolls-Royce Bentley and Aston Martin are Tier B", () => {
