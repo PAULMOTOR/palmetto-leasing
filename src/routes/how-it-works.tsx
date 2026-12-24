@@ -6,11 +6,11 @@ export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
   head: () => ({
     meta: [
-      { title: "How it works | Palmetto" },
+      { title: "How it works | Palmetto Leasing" },
       {
         name: "description",
         content:
-          "Buy from your dealer, lease through Palmetto. Get a live payment, review the terms, and apply online.",
+          "Lease a luxury, exotic, or collector car in Canada with Palmetto. Browse, get a live quote, and apply for 5-minute approval.",
       },
     ],
   }),
@@ -19,35 +19,36 @@ export const Route = createFileRoute("/how-it-works")({
 const STEPS = [
   {
     n: "01",
-    title: "See the payment",
-    body: "Start with a live monthly quote. Term, cash down, residual, kilometres, and APR stay visible, plus applicable tax.",
+    title: "Browse",
+    body: "Explore photographed luxury, exotic, and collector cars available to lease across Canada.",
   },
   {
     n: "02",
-    title: "Choose a dealer car",
-    body: "Browse the marketplace. Each listing is offered by the selling dealer. Palmetto does not take the sale.",
+    title: "Quote",
+    body: "Choose term, cash down, and kilometres. See a live monthly payment, plus applicable tax.",
   },
   {
     n: "03",
-    title: "Apply securely",
-    body: "Submit a short application with credit consent. Province is required and never inferred.",
+    title: "Apply",
+    body: "Submit a short application online. Most buyers receive a 5-minute approval decision.",
   },
   {
     n: "04",
-    title: "Lease through Palmetto",
-    body: "After approval, Palmetto structures the lease. The dealer completes the vehicle sale.",
+    title: "Drive",
+    body: "Palmetto arranges Canada-wide leasing and delivery.",
   },
 ];
 
 function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-      <p className="text-center text-[11px] tracking-[0.18em] text-accent uppercase">How it works</p>
-      <h1 className="mt-2 text-center font-display text-3xl tracking-tight">
-        Buy from your dealer. Lease through Palmetto.
-      </h1>
+      <p className="text-center text-[11px] tracking-[0.18em] text-fg-subtle uppercase">
+        Palmetto
+      </p>
+      <h1 className="mt-2 text-center text-lg font-medium tracking-tight">How it works</h1>
       <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-        See the payment first. The selling dealer keeps the sale.
+        A straightforward path for Canadian buyers who want to lease a special car without leaving
+        Palmetto.
       </p>
       <ol className="mt-10 space-y-4">
         {STEPS.map((s) => (
@@ -68,12 +69,9 @@ function HowItWorksPage() {
         </a>
         .
       </p>
-      <div className="mt-6 flex justify-center gap-3">
-        <Button asChild>
-          <Link to="/">Get a quote</Link>
-        </Button>
+      <div className="mt-6 flex justify-center">
         <Button asChild variant="outline">
-          <Link to="/inventory">Browse inventory</Link>
+          <Link to="/">Browse inventory</Link>
         </Button>
       </div>
     </div>

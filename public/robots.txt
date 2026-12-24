@@ -4,6 +4,5 @@ Disallow: /desk
 Disallow: /admin
 Disallow: /login
 Disallow: /portal
-Disallow: /preview
 
 Sitemap: https://www.palmettoleasing.com/sitemap.xml

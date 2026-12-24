@@ -33,7 +33,6 @@ import {
 } from "@/lib/leasing/gallery";
 import { formatCad, formatCadExact, formatNumber, cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
-import { offeredBy } from "@/lib/brand";
 
 const TERM_OPTIONS = LEASE_TERM_OPTIONS;
 
@@ -138,7 +137,7 @@ export function VehicleCard({
   const settings = quoteSettings ?? DEFAULT_QUOTE_SETTINGS;
   const articleRef = useRef<HTMLElement>(null);
 
-  const dealerLabel = offeredBy(vehicle.dealer_name);
+  const dealerLabel = (vehicle.dealer_name || "Partner dealer").toUpperCase();
   const monthlyFrom = vehicle.monthly_payment_cents;
 
   useEffect(() => {
@@ -203,7 +202,7 @@ export function VehicleCard({
           </Link>
 
           <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", expanded && "shrink-0")}>
-            <p className="mb-1.5 max-w-[94%] text-[11px] font-medium tracking-wide text-fg-subtle">
+            <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
               {dealerLabel}
             </p>
 
