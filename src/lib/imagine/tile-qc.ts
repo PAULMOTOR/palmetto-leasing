@@ -7,6 +7,10 @@ import { reviewStudioTile, type TileQa } from "./tile-qa";
 import {
   autoFixDataUri,
   rotate180DataUri,
+  decodeJpegDataUri,
+  findCarBox,
+  formatPixelFailure,
+  rearWingLikely,
   scoreTileDataUri,
   type TilePixelScore,
 } from "./tile-pixels";
@@ -58,6 +62,7 @@ async function visionOrSkip(opts: {
       wrongBody: false,
       noseDown: true,
       slightFront: true,
+      rearWing: false,
       unavailable: true,
       reason: "qa-unavailable",
     };
@@ -79,6 +84,8 @@ export async function qcNewStudioTile(opts: {
   apiKey?: string;
   skipVision?: boolean;
   review?: (input: { dataUri: string; car: ThumbSubject; apiKey: string }) => Promise<TileQa>;
+  /** Rear listing photo, used only to see whether the real car has a wing. */
+  rearDataUri?: string;
 }): Promise<TileQcVerdict> {
   let dataUri = opts.dataUri;
   let pixel = scoreTileDataUri(dataUri);
@@ -98,38 +105,36 @@ export async function qcNewStudioTile(opts: {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: "cutoff",
+      reason: formatPixelFailure(pixel),
       dataUri,
       pixel,
     };
   }
 
-  let action: TileQcVerdict["action"] = "pass";
-  if (pixel.action === "autofix") {
-    const fixed = autoFixDataUri(dataUri);
-    if (!fixed) {
-      return {
-        ok: false,
-        status: "fail",
-        action: "regenerate",
-        reason: pixel.reasons.join(",") || "autofix-failed",
-        dataUri,
-        pixel,
-      };
-    }
-    dataUri = fixed;
-    pixel = scoreTileDataUri(dataUri);
-    action = "autofix";
-    if (!pixel || pixel.cutoff || pixel.action === "regenerate") {
-      return {
-        ok: false,
-        status: "fail",
-        action: "regenerate",
-        reason: "autofix-cutoff",
-        dataUri,
-        pixel,
-      };
-    }
+  // Every new tile is centred, scaled, and edge-cleaned. A vision pass cannot skip this.
+  let action: TileQcVerdict["action"] = "autofix";
+  const fixed = autoFixDataUri(dataUri);
+  if (!fixed) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: formatPixelFailure(pixel),
+      dataUri,
+      pixel,
+    };
+  }
+  dataUri = fixed;
+  pixel = scoreTileDataUri(dataUri);
+  if (!pixel || !pixel.ok) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: pixel ? formatPixelFailure(pixel) : "autofix-unreadable",
+      dataUri,
+      pixel,
+    };
   }
 
   if (opts.skipVision) {
@@ -138,7 +143,7 @@ export async function qcNewStudioTile(opts: {
       ok: pixelOk,
       status: pixelOk ? "pass" : "fail",
       action: pixelOk ? action : "regenerate",
-      reason: pixelOk ? action : pixel?.reasons.join(",") || "pixel-fail",
+      reason: pixelOk ? action : pixel ? formatPixelFailure(pixel) : "pixel-fail",
       dataUri,
       pixel,
     };
@@ -179,7 +184,20 @@ export async function qcNewStudioTile(opts: {
       ok: pixelOk,
       status: decision.status === "pending" ? "pending" : "fail",
       action: pixelOk ? action : "regenerate",
-      reason: pixelOk ? "qa-pending" : pixel?.reasons.join(",") || "pixel-fail",
+      reason: pixelOk ? "qa-pending" : pixel ? formatPixelFailure(pixel) : "pixel-fail",
+      dataUri,
+      pixel,
+      vision,
+    };
+  }
+
+  const wingFail = inventedRearWing(dataUri, opts.rearDataUri, vision.rearWing);
+  if (wingFail) {
+    return {
+      ok: false,
+      status: "fail",
+      action: "regenerate",
+      reason: wingFail,
       dataUri,
       pixel,
       vision,
@@ -191,19 +209,19 @@ export async function qcNewStudioTile(opts: {
       ok: false,
       status: "fail",
       action: "regenerate",
-      reason: vision.reason || "vision-fail",
+      reason: visionFailureReason(vision),
       dataUri,
       pixel,
       vision,
     };
   }
 
-  if (pixel && !pixel.ok && pixel.action !== "pass") {
+  if (!pixel?.ok) {
     return {
       ok: false,
       status: "fail",
-      action: pixel.cutoff ? "regenerate" : "autofix",
-      reason: pixel.reasons.join(",") || "pixel-fail",
+      action: "regenerate",
+      reason: pixel ? formatPixelFailure(pixel) : "pixel-fail",
       dataUri,
       pixel,
       vision,
@@ -214,9 +232,33 @@ export async function qcNewStudioTile(opts: {
     ok: true,
     status: "pass",
     action,
-    reason: vision.reason || action,
+    reason: pixel ? `pixel pass; fill ${pixel.fill.toFixed(3)}; margin ${pixel.minMargin.toFixed(3)}` : action,
     dataUri,
     pixel,
     vision,
   };
+}
+
+function inventedRearWing(
+  tileDataUri: string,
+  rearDataUri: string | undefined,
+  visionWing: boolean,
+): string | null {
+  const tile = decodeJpegDataUri(tileDataUri);
+  const tileWing = Boolean(tile && rearWingLikely(tile)) || visionWing;
+  if (!tileWing) return null;
+  if (!rearDataUri) return null;
+  const rear = decodeJpegDataUri(rearDataUri);
+  if (!rear || !findCarBox(rear)) return null;
+  if (rearWingLikely(rear)) return null;
+  return "invented rear wing; source rear photo shows none";
+}
+
+function visionFailureReason(vision: TileQa): string {
+  const fails: string[] = [];
+  if (vision.inverted || !vision.noseDown) fails.push("nose not toward bottom");
+  if (vision.notOverhead || !vision.slightFront) fails.push("camera angle");
+  if (vision.wrongBody) fails.push("wrong body");
+  if (!fails.length) fails.push("vision rejected");
+  return fails.join("; ");
 }

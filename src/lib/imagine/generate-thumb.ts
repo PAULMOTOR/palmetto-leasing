@@ -4,7 +4,7 @@
  */
 import { buildThumbEditPrompt, STUDIO_PROMPT_REV, type ThumbSubject } from "./thumb-prompt";
 import { persistImagineResult } from "./persist-image";
-import { listingPhotosInDealerOrder, upgradeImageUrl } from "@/lib/leasing/gallery";
+import { listingPhotosInDealerOrder, selectIdentityViews, upgradeImageUrl } from "@/lib/leasing/gallery";
 import { looksLikeCabinDataUri } from "./cabin-detect";
 import { qcNewStudioTile } from "./tile-qc";
 
@@ -61,7 +61,9 @@ export async function generateVehicleThumbnail(opts: {
     }
     const sources = await collectExteriorDataUris(ordered, 2);
     if (sources.length) {
-      return paintFromSources(sources, { car: opts.car, key, fromUploads: false });
+      const rearUrl = selectIdentityViews(ordered).rear;
+      const qcRear = rearUrl ? (await fetchImageAsDataUri(upgradeImageUrl(rearUrl))) || undefined : undefined;
+      return paintFromSources(sources, { car: opts.car, key, fromUploads: false, qcRear });
     }
     const https = ordered
       .map((u) => upgradeImageUrl(u))
@@ -83,6 +85,8 @@ async function paintFromSources(
     key: string;
     fromUploads: boolean;
     rear?: string;
+    /** Rear photo for the invented-wing check only. Not sent to Imagine. */
+    qcRear?: string;
   },
 ): Promise<ImagineThumbResult> {
   const hasRear = Boolean(opts.rear);
@@ -114,6 +118,7 @@ async function paintFromSources(
       dataUri: persisted.durableUrl,
       car: opts.car,
       apiKey: opts.key,
+      rearDataUri: opts.qcRear || opts.rear,
     });
     if (!qc.ok) {
       lastError = `QA: ${qc.reason}`;

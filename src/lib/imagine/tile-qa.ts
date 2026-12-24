@@ -15,6 +15,7 @@ export type TileQa = {
   wrongBody: boolean;
   noseDown: boolean;
   slightFront: boolean;
+  rearWing: boolean;
   unavailable: boolean;
   reason: string;
 };
@@ -30,6 +31,7 @@ function unavailable(reason: string): TileQa {
     wrongBody: false,
     noseDown: false,
     slightFront: false,
+    rearWing: false,
     unavailable: true,
     reason,
   };
@@ -85,7 +87,8 @@ export async function reviewStudioTile(opts: {
                       cabinQa +
                       `Reject if bumpers or mirrors are clipped off the square. ` +
                       `Also say whether the camera is a slight front angle with the front fascia readable, not a pure top-down. ` +
-                      `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"reason":string}`,
+                      `Say whether a rear wing or spoiler is visible at the tail. ` +
+                      `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"notOverhead":boolean,"wrongBody":boolean,"noseDown":boolean,"slightFront":boolean,"rearWing":boolean,"reason":string}`,
                   },
                   { type: "image_url", image_url: { url: preview, detail: "low" } },
                 ],
@@ -152,6 +155,7 @@ export async function reviewStudioTile(opts: {
           wrongBody,
           noseDown,
           slightFront,
+          rearWing: parsed.rearWing === true,
           unavailable: false,
           reason: String(parsed.reason || (ok ? "pass" : "rejected")).slice(0, 180),
         };
