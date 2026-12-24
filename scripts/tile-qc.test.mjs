@@ -222,14 +222,17 @@ test("three-quarter v2 composites only when the background check fails", () => {
 
 test("failed QC hides a tile from the shopper grid", () => {
   const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
+  const shopper = readFileSync(new URL("../src/lib/leasing/shopper-inventory.ts", import.meta.url), "utf8");
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
   const policy = readFileSync(new URL("../src/lib/imagine/tile-qc-policy.ts", import.meta.url), "utf8");
   const support = readFileSync(new URL("../src/lib/admin/image-support.ts", import.meta.url), "utf8");
   assert.match(qc, /tileQcBlocksShopper/);
   assert.match(policy, /agreeingQcStatus/);
-  assert.match(queries, /tileQcBlocksShopper/);
-  assert.match(queries, /tile-qc-policy/);
+  assert.match(shopper, /tileQcBlocksShopper/);
+  assert.match(shopper, /tile-qc-policy/);
+  assert.match(queries, /rowOnShopperGrid/);
   assert.doesNotMatch(queries, /from ["']@\/lib\/imagine\/tile-qc["']/);
+  assert.doesNotMatch(shopper, /from ["']@\/lib\/imagine\/tile-qc["']/);
   assert.doesNotMatch(policy, /node:fs/);
   assert.doesNotMatch(support, /from ["']@\/lib\/mail\/send["']/);
 });
