@@ -39,6 +39,7 @@ export type AdSessionRow = {
   last_vehicle: string;
   applicant_name: string;
   applicant_email: string;
+  is_test?: boolean;
 };
 
 function parseParams(raw: string): Record<string, unknown> {
@@ -70,7 +71,8 @@ export function emailSubject(session: AdSessionRow): string {
     : session.furthest_step
       ? `reached ${session.furthest_step.replaceAll("_", " ")}`
       : "visited";
-  return `[Palmetto Ads] ${variant} · ${lang} · ${car} · ${step}`;
+  const prefix = session.is_test ? "[Palmetto Ads TEST]" : "[Palmetto Ads]";
+  return `${prefix} ${variant} · ${lang} · ${car} · ${step}`;
 }
 
 function timelineLines(events: AdEventRow[]): string[] {

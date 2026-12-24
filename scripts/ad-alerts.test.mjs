@@ -173,6 +173,44 @@ test("summary email includes campaign, drop-off, and subject shape", () => {
     "summary",
   );
   assert.match(rendered.subject, /\[Palmetto Ads\] Heritage · FR · Ferrari 296 · reached Apply step/);
+  assert.equal(session.isTestAdSession({ gclid: "TEST-PALMETTO", utm_campaign: "test" }), true);
+  assert.equal(session.isTestAdSession({ gclid: "abc", utm_campaign: "heritage-jan" }), false);
+  const testMail = email.renderSessionEmail(
+    {
+      id: "ads_TEST",
+      created_at: "2026-01-05T15:00:00.000Z",
+      last_activity_at: "2026-01-05T15:12:00.000Z",
+      anonymous: false,
+      gclid: "TEST-PALMETTO",
+      gbraid: "",
+      wbraid: "",
+      utm_source: "google",
+      utm_medium: "cpc",
+      utm_campaign: "test",
+      utm_term: "",
+      utm_content: "",
+      keyword: "",
+      matchtype: "",
+      campaignid: "",
+      adgroupid: "",
+      variant: "",
+      language: "en",
+      device: "desktop",
+      city: "",
+      province: "",
+      landing_url: "https://www.palmettoleasing.com/?gclid=TEST-PALMETTO",
+      last_field: "",
+      furthest_step: "call_click",
+      last_event: "call_click",
+      last_vehicle: "",
+      applicant_name: "",
+      applicant_email: "",
+      is_test: true,
+    },
+    [],
+    "instant",
+  );
+  assert.match(testMail.subject, /^\[Palmetto Ads TEST\]/);
   assert.match(rendered.text, /heritage-jan/);
   assert.match(rendered.text, /abandoned at Annual income/);
   assert.match(rendered.html, /Palmetto Ads/);
