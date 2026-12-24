@@ -1,13 +1,14 @@
 /**
- * Studio tile recipe (rev 19).
+ * Studio tile recipe (rev 20).
  * Image 0 front, Image 1 rear, Image 2 seats when present, last image the empty studio.
  * Dealer photos are identity only. The studio image has no car.
+ * The F430 Scuderia lighting photo is documentation only — it is never sent to Imagine.
  */
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { STUDIO_TEMPLATE_VERSION } from "./studio-template";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
-export const STUDIO_PROMPT_REV = "19";
+export const STUDIO_PROMPT_REV = "20";
 
 export type ThumbSubject = {
   year: number;
@@ -75,16 +76,19 @@ export function buildThumbEditPrompt(
         : ` SPOILER RULE (Image 1 is the only authority): a raised wing is ALLOWED only if it is unmistakably visible as a physical part standing above the deck on Image 1. A small lip or ducktail is not a raised wing. If Image 1 is ambiguous or shows no wing, render a clean factory rear with NO raised wing. NEVER invent a spoiler.`;
   const studioIndex = opts?.studioIndex ?? (opts?.hasSeats ? 3 : 2);
   const studio =
-    ` Image ${studioIndex} is the studio: copy its floor, light and camera only; it contains no car. It is the empty Palmetto studio template ${STUDIO_TEMPLATE_VERSION}. Do not invent a vehicle from Image ${studioIndex}.`;
+    ` Image ${studioIndex} is the empty studio: copy its floor, light and camera only; it contains no car. It is the empty Palmetto studio template ${STUDIO_TEMPLATE_VERSION}, a slightly elevated front-camera view of the floor. Do not invent a vehicle from Image ${studioIndex}.`;
 
   return (
     `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed ${label}. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, stripes, and mirrors from Image 0.${hint} ` +
+    `Image 0 is the authority for livery: every stripe, racing band, and two-tone panel keeps one consistent colour and finish end to end, exactly as in the photos, with no fading or recolouring along its length. ` +
     `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, and wheels from Image 1.${spoiler}${seats}${studio} ` +
     `The dealer photographs are for car identity only: body, paint, stripes, wheels, wing or lip, and cabin. Ignore their floor, walls, sky, buildings, lighting colour, and logos. ` +
     `${eraInstruction(car)}${bodyInstruction(car)} ` +
-    `Overhead catalog still of this exact ${label}. Slight front angle — front fascia readable, not a pure top-down. ` +
-    `ONE car, right-side up: wheels on the floor, roof toward the camera, nose pointing to the BOTTOM edge of the square. Never invert, never a 3/4 hero, never a collage. ` +
-    `Car centered. Long-axis fill about 86% of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text. Copy the empty studio floor exactly: seamless light floor RGB 236,236,234, edge to edge, no frame lines or grey bands.`
+    `Elevated front-camera catalog still of this exact ${label}. Slight front angle from a boom in front of the nose, looking down: front fascia, headlights, and bumper readable, roof readable. Not a pure top-down, not a vertical satellite or nadir shot, not a 3/4 hero. ` +
+    `ONE car, right-side up: wheels on the floor, roof toward the camera, nose pointing to the BOTTOM edge of the square. Never invert, never a collage. ` +
+    `Studio light is directional: a large softbox key camera-left, with crisp sharp-edged softbox reflections and highlights along the left flank, bonnet, and glass. Soft shadow falls to the right of the car and slightly toward the bottom, with gentle contact darkening under the body. No symmetric halo shadow. ` +
+    `Clear high-gloss automotive glass with crisp studio light reflections and highlights. Glossy clearcoat with specular highlights on the paint, unless the photos show matte or satin paint. ` +
+    `Car centered. Long-axis fill about 86% of the square — even floor on all four sides, bumpers/mirrors/spoiler fully visible with air around them. Not a tiny toy, not clipped, not a close crop. Wheels straight, headlights off. Square, no text. Copy the empty studio floor: smooth light grey with a subtle gradient, camera-left slightly brighter, no frame lines or grey bands.`
   );
 }
 

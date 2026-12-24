@@ -4,7 +4,7 @@ Owner-approved framing for every shopper-grid vehicle tile. Numeric thresholds l
 
 ## Reference
 
-The 2008 Ferrari F430 (Ferrari of Alberta) is the scale and camera reference: slight front angle, nose toward the bottom of the square, full car visible, negative space around the body. That tile is the footprint target. It is not perfectly centred; new tiles must be.
+The 2008 Ferrari F430 (Ferrari of Alberta) is the scale reference: slight front angle, nose toward the bottom of the square, full car visible, negative space around the body. That tile is the footprint target. It is not perfectly centred; new tiles must be.
 
 Live F430 tile measurements used for calibration (1024×1024):
 
@@ -15,9 +15,19 @@ Live F430 tile measurements used for calibration (1024×1024):
 | Minimum margin | 0.038 of the side |
 | Centroid offset | 9.5 px × 5.0 px |
 
+## Lighting and grounding reference
+
+Golden lighting and camera reference: `public/vehicles/palmetto-lighting-f430-scuderia.jpg` (F430 Scuderia overhead).
+
+It feels grounded because camera-left has a hard cast reflection, a sharp edge, and a softbox reflection, and the right side of the car has a soft shadow. The studio light is directional: a large softbox key camera-left, with crisp sharp-edged softbox reflections and highlights along the left flank, bonnet, and glass. The shadow is soft and falls toward the right side of the car on the floor, slightly toward the bottom, with gentle contact darkening under the body. The floor is a smooth light grey with a subtle gradient.
+
+This photo contains a car. It is documentation only. Imagine receives the empty studio template plus the text lighting description. The lighting photo is never sent as an edit input, because a car in a reference image gets copied (the Urus lesson).
+
+Evaluation: the photo is a better camera and lighting picture than the empty floor, but it is a worse Imagine input. A live Imagine A/B was not run in this change. Sending the car photo, even labelled "lighting and camera reference only, never copy its body, stripes, wing or colour", still risks copying the F430 body, twin silver stripes, wing, or red paint. Default is the empty template plus the text description. QC rejects a non-F430 tile that copies the reference car or its twin silver bonnet stripes.
+
 ## Camera
 
-- Slight front angle, matching the F430: front fascia readable, roof readable.
+- Slight front angle, matching the F430 Scuderia reference: front fascia, headlights, and bumper readable, roof readable.
 - Not a pure top-down / nadir shot, and not a 3/4 hero.
 - Nose toward the bottom of the tile, rear toward the top.
 - Car straight, wheels straight.
@@ -32,24 +42,28 @@ Live F430 tile measurements used for calibration (1024×1024):
 
 ## Studio template
 
-Canonical empty studio: `public/vehicles/palmetto-studio-v1.jpg`. It contains no vehicle.
+Canonical empty studio: `public/vehicles/palmetto-studio-v2.jpg`. It contains no vehicle. It is a slightly elevated front-camera view of the floor.
 
 | Region | sRGB |
 | --- | --- |
-| Floor | 236, 236, 234 |
+| Far left | 226, 226, 225 |
+| Far right | 218, 218, 217 |
+| Near left | 236, 236, 235 |
+| Near right | 228, 228, 227 |
 
-Dealer photos supply car identity only. Their floor, walls, sky, buildings, lighting colour, and logos are ignored. After generation the car is soft-matted and composited onto this template with a soft contact shadow. Background pixels of the finished tile come from the template.
+Dealer photos supply car identity only. Their floor, walls, sky, buildings, lighting colour, and logos are ignored. Image 0 is the authority for livery: stripes, racing bands, and two-tone panels keep one colour and finish end to end. After generation the car is soft-matted, defringed, and composited onto this template with a left-key contact shadow and a soft shadow offset to the right. Background pixels of the finished tile come from the template.
 
 ## Background
 
-- One seamless light studio floor, edge to edge, from the v1 template.
-- Soft contact shadow under the car.
+- One seamless light studio floor, edge to edge, from the v2 template, with the documented subtle gradient.
+- Contact shadow under the body, plus a soft shadow to the right. No symmetric halo shadow.
 - No frame lines, letterbox, grey bands, or jagged cut-out halo.
+- Glass stays fully opaque in the matte. Highlights are not blended with the floor.
 
 ## Quality control
 
 1. Deterministic pixel checks measure bounding box, centroid, fill, margins, and edge uniformity on the finished tile. The card shows those measured values. No model call.
 2. Every new tile is matted and placed on the studio template. A vision pass cannot skip that step. Pixel checks run again after the composite.
-3. One small vision check per **new** tile only: which end is the nose, whether the camera is the slight-front standard, and whether a raised rear wing is visible. A small lip or ducktail is not a raised wing. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render. If the tile shows a raised wing and the rear photo shows none, or only a lip, the tile fails.
+3. One small vision check per **new** tile only: which end is the nose, whether the camera is the slight-front standard, and whether a raised rear wing is visible. A small lip or ducktail is not a raised wing. A nose-up tile is rotated 180° and re-checked. Wrong angle or a cut-off car is queued for the existing admin re-render. If the tile shows a raised wing and the rear photo shows none, or only a lip, the tile fails. A non-F430 tile that copies the lighting-reference car or its twin silver stripes fails.
 4. A tile that fails QC stays off the shopper grid, the same way non-studio cars stay hidden today.
 5. Existing production tiles are not bulk re-rendered. Dry-run scoring is read-only.

@@ -30,10 +30,16 @@ export type SlotPick = {
   band: PickBand;
   source: PickSource;
   spoiler?: SpoilerReading;
+  /** Why an auto pick is not accepted. Shown next to "needs review". */
+  reason?: string;
 };
+
+/** Bump when the picker or gallery fetch changes, so a Re-identify ignores older saved results. */
+export const TILE_PICK_REV = "12";
 
 export type TilePicks = {
   fingerprint: string;
+  pickRev?: string;
   spoiler: SpoilerReading;
   front?: SlotPick;
   rear?: SlotPick;
@@ -71,10 +77,54 @@ export function hardReject(photo: PhotoScore, role: "front_3_4" | "rear_3_4" | "
   return null;
 }
 
-export function bandFor(confidence: number, quality: number, gap: number): PickBand {
+export function clearsAccept(confidence: number, quality: number): boolean {
+  return confidence >= PICK_ACCEPT_CONF && quality >= PICK_ACCEPT_QUALITY;
+}
+
+/**
+ * Gap only demotes a pick when the runner-up is a different kind of shot or the two disagree.
+ * Two near-identical good shots of the same angle auto-accept the better quality.
+ */
+export function bandFor(
+  confidence: number,
+  quality: number,
+  gap: number,
+  close?: { runnerClearsAccept?: boolean; agree?: boolean; sameKind?: boolean },
+): PickBand {
   if (confidence < PICK_WEAK_CONF || quality < PICK_WEAK_QUALITY) return "missing";
-  if (confidence >= PICK_ACCEPT_CONF && quality >= PICK_ACCEPT_QUALITY && gap >= PICK_GAP) return "accept";
+  if (!clearsAccept(confidence, quality)) return "weak";
+  if (gap >= PICK_GAP) return "accept";
+  const sameKind = close?.sameKind !== false;
+  const agree = close?.agree !== false;
+  if (sameKind && agree) return "accept";
   return "weak";
+}
+
+export function qualityReason(photo: PhotoScore, quality: number): string {
+  const bits: string[] = [];
+  if (photo.light === "dim") bits.push("dim light");
+  if (photo.light === "harsh") bits.push("harsh light");
+  if (photo.overlay === "light") bits.push("dealer overlay");
+  if (photo.overlay === "heavy") bits.push("heavy overlay");
+  if (!photo.sharp) bits.push("soft focus");
+  if (photo.light === "night") bits.push("night");
+  const detail = bits.length ? bits.join(", ") : "below accept";
+  return `quality ${quality}: ${detail}`;
+}
+
+export function reviewReason(slot: SlotPick | undefined): string {
+  if (!slot || slot.source !== "auto" || slot.band === "accept") return "";
+  if (slot.reason) return slot.reason;
+  if (slot.quality < PICK_ACCEPT_QUALITY) return `quality ${slot.quality}: below accept`;
+  if (slot.confidence < PICK_ACCEPT_CONF) return `confidence ${Math.round(slot.confidence * 100)}`;
+  return "close second";
+}
+
+/** Old saved picks that failed only the gap rule stay usable until Re-identify. */
+export function gapOnlyWeak(slot: SlotPick | undefined): boolean {
+  if (!slot || slot.source !== "auto" || slot.band !== "weak") return false;
+  if (slot.reason && slot.reason !== "close second") return false;
+  return clearsAccept(slot.confidence, slot.quality);
 }
 
 export function raisedWing(reading: SpoilerReading | undefined): boolean {
@@ -107,6 +157,7 @@ export function pickSlots(
   const needs = needsLabel(front, rear);
   return {
     fingerprint: galleryFingerprint(candidates.map((c) => c.url)),
+    pickRev: TILE_PICK_REV,
     spoiler: rear?.spoiler || "unclear",
     front,
     rear,
@@ -131,9 +182,16 @@ export function slotAccepted(slot: SlotPick | undefined): boolean {
   return slot.band === "accept";
 }
 
+/** Gap-only weakness on seats or rear must not block a render. */
+export function slotReadyForRender(slot: SlotPick | undefined, role: "front" | "rear" | "seats"): boolean {
+  if (slotAccepted(slot)) return true;
+  if ((role === "rear" || role === "seats") && gapOnlyWeak(slot)) return true;
+  return false;
+}
+
 export function needsLabel(front?: SlotPick, rear?: SlotPick): string {
-  const missingFront = !slotAccepted(front);
-  const missingRear = !slotAccepted(rear);
+  const missingFront = !slotReadyForRender(front, "front");
+  const missingRear = !slotReadyForRender(rear, "rear");
   if (missingFront && missingRear) return "Needs Front 3/4 and Rear 3/4";
   if (missingFront) return "Needs Front 3/4";
   if (missingRear) return "Needs Rear 3/4";
@@ -153,7 +211,16 @@ export function parseTilePicks(raw: string | undefined): TilePicks | null {
 
 export function picksStillCurrent(picks: TilePicks | null, urls: string[]): boolean {
   if (!picks) return false;
+  if (picks.pickRev !== TILE_PICK_REV) return false;
   return picks.fingerprint === galleryFingerprint(urls);
+}
+
+/** Saved auto picks from before the current picker, or a failed empty result, must be classified again. */
+export function storedPicksReusable(picks: TilePicks | null, fingerprint: string): boolean {
+  if (!picks || picks.pickRev !== TILE_PICK_REV) return false;
+  if (picks.fingerprint !== fingerprint) return false;
+  if (picks.needs) return false;
+  return Boolean(picks.front || picks.rear || picks.seats);
 }
 
 function choose(
@@ -181,7 +248,24 @@ function choose(
   const runner = ranked.find((row) => row.row.key !== winner.row.key && !row.rejected);
   const gap = runner ? winner.confidence - runner.confidence : 1;
   used.add(winner.row.key);
-  const band = winner.rejected ? "missing" : bandFor(winner.confidence, winner.quality, gap);
+  const agree = !runner || shotsAgree(winner.row.score, runner.row.score, role);
+  const sameKind = !runner || runner.row.score.role === winner.row.score.role;
+  const band = winner.rejected
+    ? "missing"
+    : bandFor(winner.confidence, winner.quality, gap, {
+        runnerClearsAccept: runner ? clearsAccept(runner.confidence, runner.quality) : false,
+        agree,
+        sameKind,
+      });
+  const reason = winner.rejected
+    ? winner.rejected
+    : band === "accept"
+      ? undefined
+      : winner.quality < PICK_ACCEPT_QUALITY
+        ? qualityReason(winner.row.score, winner.quality)
+        : winner.confidence < PICK_ACCEPT_CONF
+          ? `confidence ${Math.round(winner.confidence * 100)}`
+          : "close second";
   return {
     key: winner.row.key,
     url: winner.row.url,
@@ -190,7 +274,25 @@ function choose(
     band,
     source: "auto",
     spoiler: role === "rear_3_4" ? winner.row.score.spoilerVisible : undefined,
+    reason,
   };
+}
+
+function shotsAgree(a: PhotoScore, b: PhotoScore, role: "front_3_4" | "rear_3_4" | "seats"): boolean {
+  if (a.role !== b.role) return false;
+  if (a.overlay !== b.overlay && (a.overlay === "heavy" || b.overlay === "heavy")) return false;
+  if (role === "rear_3_4") {
+    const left = normalizeSpoiler(a.spoilerVisible);
+    const right = normalizeSpoiler(b.spoilerVisible);
+    if (left !== "unclear" && right !== "unclear" && left !== right) return false;
+  }
+  return true;
+}
+
+function normalizeSpoiler(reading: SpoilerReading): SpoilerReading {
+  if (reading === "yes") return "raised";
+  if (reading === "no") return "none";
+  return reading;
 }
 
 function emptyScore(i: number): PhotoScore {

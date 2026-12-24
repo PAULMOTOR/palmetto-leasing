@@ -1,15 +1,19 @@
 /**
  * Reuse stored photo picks until the gallery changes or an admin overrides a slot.
+ * A forced Identify ignores cached, failed, and pre-rev fingerprints.
  */
 import {
+  TILE_PICK_REV,
   bestRoleScores,
   galleryFingerprint,
   needsLabel,
   parseTilePicks,
   pickSlots,
+  storedPicksReusable,
   type SlotPick,
   type TilePicks,
 } from "./photo-pick.ts";
+import { imageIdentityKey } from "../leasing/gallery.ts";
 import { loadPhotoCandidatesWithStats } from "./photo-candidates.ts";
 import { classifyGalleryThumbs } from "./photo-classify.ts";
 
@@ -17,12 +21,13 @@ export async function ensureTilePicks(opts: {
   photos: string[];
   stored?: string;
   apiKey?: string;
+  force?: boolean;
 }): Promise<{ picks: TilePicks; classified: boolean; error?: string; inputTokens?: number }> {
   const loaded = await loadPhotoCandidatesWithStats(opts.photos);
   const candidates = loaded.candidates;
   const fingerprint = galleryFingerprint(candidates.map((c) => c.url));
   const stored = parseTilePicks(opts.stored);
-  if (stored && stored.fingerprint === fingerprint && (stored.front || stored.rear || stored.seats)) {
+  if (!opts.force && storedPicksReusable(stored, fingerprint)) {
     logIdentify({
       candidateCount: candidates.length,
       downloadFailures: loaded.downloadFailures,
@@ -30,7 +35,10 @@ export async function ensureTilePicks(opts: {
       visionStatus: "cached",
       best: null,
     });
-    return { picks: { ...stored, needs: needsLabel(stored.front, stored.rear) }, classified: false };
+    return {
+      picks: { ...stored!, pickRev: TILE_PICK_REV, needs: needsLabel(stored!.front, stored!.rear) },
+      classified: false,
+    };
   }
   if (!opts.apiKey) {
     logIdentify({
@@ -41,7 +49,7 @@ export async function ensureTilePicks(opts: {
       best: null,
     });
     return {
-      picks: stored || { fingerprint, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
       classified: false,
       error: "XAI_API_KEY not set",
     };
@@ -55,7 +63,11 @@ export async function ensureTilePicks(opts: {
       best: null,
     });
     return {
-      picks: { fingerprint, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+      picks: keepAdminSlots(
+        { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+        stored,
+        new Set(),
+      ),
       classified: false,
       error: "No listing photos to identify",
     };
@@ -73,7 +85,7 @@ export async function ensureTilePicks(opts: {
       best: null,
     });
     return {
-      picks: { fingerprint, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
+      picks: stored || { fingerprint, pickRev: TILE_PICK_REV, spoiler: "unclear", needs: "Needs Front 3/4 and Rear 3/4" },
       classified: false,
       error: classified.error,
     };
@@ -82,7 +94,10 @@ export async function ensureTilePicks(opts: {
     candidates.map((c) => ({ url: c.url, bytes: c.bytes, index: c.index })),
     classified.scores,
   );
-  const merged = keepAdminSlots(picked, stored, fingerprint);
+  const galleryKeys = new Set(
+    candidates.map((c) => imageIdentityKey(c.url)).concat(opts.photos.map((url) => imageIdentityKey(url))),
+  );
+  const merged = keepAdminSlots(picked, stored, galleryKeys);
   logIdentify({
     candidateCount: candidates.length,
     downloadFailures: loaded.downloadFailures,
@@ -111,13 +126,15 @@ function logIdentify(info: {
   });
 }
 
-function keepAdminSlots(next: TilePicks, stored: TilePicks | null, fingerprint: string): TilePicks {
-  if (!stored || stored.fingerprint !== fingerprint) return next;
-  const front = keepSlot(next.front, stored.front);
-  const rear = keepSlot(next.rear, stored.rear);
-  const seats = keepSlot(next.seats, stored.seats);
+/** Admin and confirmed slots stay. Auto slots refresh. Fingerprint age does not drop a manual pick. */
+export function keepAdminSlots(next: TilePicks, stored: TilePicks | null, galleryKeys: Set<string>): TilePicks {
+  if (!stored) return { ...next, pickRev: TILE_PICK_REV };
+  const front = keepSlot(next.front, stored.front, galleryKeys);
+  const rear = keepSlot(next.rear, stored.rear, galleryKeys);
+  const seats = keepSlot(next.seats, stored.seats, galleryKeys);
   return {
-    fingerprint,
+    fingerprint: next.fingerprint,
+    pickRev: TILE_PICK_REV,
     spoiler: rear?.spoiler || next.spoiler,
     front,
     rear,
@@ -126,7 +143,8 @@ function keepAdminSlots(next: TilePicks, stored: TilePicks | null, fingerprint: 
   };
 }
 
-function keepSlot(auto: SlotPick | undefined, prev: SlotPick | undefined): SlotPick | undefined {
-  if (prev && (prev.source === "admin" || prev.source === "confirmed")) return prev;
-  return auto;
+function keepSlot(auto: SlotPick | undefined, prev: SlotPick | undefined, galleryKeys: Set<string>): SlotPick | undefined {
+  if (!prev || (prev.source !== "admin" && prev.source !== "confirmed")) return auto;
+  if (galleryKeys.size && !galleryKeys.has(prev.key) && !galleryKeys.has(imageIdentityKey(prev.url))) return auto;
+  return prev;
 }

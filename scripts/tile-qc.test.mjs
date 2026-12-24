@@ -200,7 +200,13 @@ test("a dark slab at the tail reads as a rear wing", () => {
 test("failed QC hides a tile from the shopper grid", () => {
   const queries = readFileSync(new URL("../src/lib/leasing/queries.ts", import.meta.url), "utf8");
   const qc = readFileSync(new URL("../src/lib/imagine/tile-qc.ts", import.meta.url), "utf8");
+  const policy = readFileSync(new URL("../src/lib/imagine/tile-qc-policy.ts", import.meta.url), "utf8");
+  const support = readFileSync(new URL("../src/lib/admin/image-support.ts", import.meta.url), "utf8");
   assert.match(qc, /tileQcBlocksShopper/);
-  assert.match(qc, /tileQc \|\| ""\) === "fail"/);
+  assert.match(policy, /tileQc \|\| ""\) === "fail"/);
   assert.match(queries, /tileQcBlocksShopper/);
+  assert.match(queries, /tile-qc-policy/);
+  assert.doesNotMatch(queries, /from ["']@\/lib\/imagine\/tile-qc["']/);
+  assert.doesNotMatch(policy, /node:fs/);
+  assert.doesNotMatch(support, /from ["']@\/lib\/mail\/send["']/);
 });

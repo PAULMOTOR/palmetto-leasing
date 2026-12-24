@@ -47,6 +47,7 @@ async function handle(request: Request) {
       photos,
       stored: specs.tilePickJson,
       apiKey: process.env.XAI_API_KEY?.trim(),
+      force: true,
     });
     await savePicks(sql, vehicleId, specs, ensured.picks);
     return Response.json({ ok: !ensured.error, picks: ensured.picks, gallery: photos, error: ensured.error });

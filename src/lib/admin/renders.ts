@@ -40,9 +40,9 @@ export type AdminRenderRow = {
   picks: {
     fingerprint: string;
     spoiler: string;
-    front?: { url: string; confidence: number; quality: number; band: string; source: string };
-    rear?: { url: string; confidence: number; quality: number; band: string; source: string; spoiler?: string };
-    seats?: { url: string; confidence: number; quality: number; band: string; source: string };
+    front?: { url: string; confidence: number; quality: number; band: string; source: string; reason?: string };
+    rear?: { url: string; confidence: number; quality: number; band: string; source: string; spoiler?: string; reason?: string };
+    seats?: { url: string; confidence: number; quality: number; band: string; source: string; reason?: string };
   } | null;
 };
 

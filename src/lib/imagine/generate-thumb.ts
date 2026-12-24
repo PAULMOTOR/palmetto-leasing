@@ -7,7 +7,7 @@ import { persistImagineResult } from "./persist-image";
 import { qcNewStudioTile } from "./tile-qc";
 import { ensureTilePicks } from "./ensure-picks";
 import { fetchListingImageDataUri } from "./listing-photo-fetch";
-import { slotAccepted, type TilePicks } from "./photo-pick";
+import { slotReadyForRender, type TilePicks } from "./photo-pick";
 import { studioTemplateDataUri } from "./studio-template";
 
 export { STUDIO_PROMPT_REV };
@@ -75,7 +75,7 @@ export async function generateVehicleThumbnail(opts: {
       apiKey: key,
     });
     const picks = ensured.picks;
-    if (!slotAccepted(picks.front) || !slotAccepted(picks.rear)) {
+    if (!slotReadyForRender(picks.front, "front") || !slotReadyForRender(picks.rear, "rear")) {
       const needs = picks.needs || "Needs Front 3/4 and Rear 3/4";
       return { ok: false, mode: "rejected", error: needs, qa: needs, picks, tileNeeds: needs, rev: STUDIO_PROMPT_REV };
     }
@@ -85,7 +85,9 @@ export async function generateVehicleThumbnail(opts: {
       return { ok: false, mode: "error", error: "Could not download the picked photos", picks, rev: STUDIO_PROMPT_REV };
     }
     const seats =
-      slotAccepted(picks.seats) && picks.seats ? (await fetchListingImageDataUri(picks.seats.url)) || undefined : undefined;
+      slotReadyForRender(picks.seats, "seats") && picks.seats
+        ? (await fetchListingImageDataUri(picks.seats.url)) || undefined
+        : undefined;
     const painted = await paintHero({
       car: opts.car,
       key,

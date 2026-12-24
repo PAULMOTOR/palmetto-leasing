@@ -9,9 +9,9 @@ import jpeg from "jpeg-js";
 const promptSrc = readFileSync(new URL("../src/lib/imagine/thumb-prompt.ts", import.meta.url), "utf8");
 const fitSrc = readFileSync(new URL("../src/lib/imagine/normalize-tile.ts", import.meta.url), "utf8");
 
-test("prompt rev is 19 with hero-shot roles and even floor", () => {
-  assert.match(promptSrc, /STUDIO_PROMPT_REV = "19"/);
-  assert.match(promptSrc, /empty Palmetto studio/);
+test("prompt rev is 20 with hero-shot roles and studio light", () => {
+  assert.match(promptSrc, /STUDIO_PROMPT_REV = "20"/);
+  assert.match(promptSrc, /empty Palmetto studio|empty studio/);
   assert.match(promptSrc, /identity only/);
   assert.match(promptSrc, /Never invert/);
   assert.match(promptSrc, /Long-axis fill about 86%/);
@@ -21,14 +21,20 @@ test("prompt rev is 19 with hero-shot roles and even floor", () => {
   assert.match(promptSrc, /Not a tiny toy/);
   assert.match(promptSrc, /never invent yellow/);
   assert.match(promptSrc, /even floor on all four sides/);
-  assert.match(promptSrc, /Slight front angle/);
+  assert.match(promptSrc, /Slight front angle|slight front angle/);
   assert.match(promptSrc, /no frame lines or grey bands/);
   assert.match(promptSrc, /FRONT 3\/4/);
   assert.match(promptSrc, /REAR 3\/4/);
   assert.match(promptSrc, /NEVER invent a spoiler/);
+  assert.match(promptSrc, /authority for livery/);
+  assert.match(promptSrc, /no fading or recolouring/);
+  assert.match(promptSrc, /softbox key camera-left/);
+  assert.match(promptSrc, /Clear high-gloss automotive glass/);
+  assert.match(promptSrc, /Not a pure top-down/);
   assert.doesNotMatch(promptSrc, /greyscale camera plate/);
   assert.doesNotMatch(promptSrc, /contact sheet/i);
   assert.doesNotMatch(promptSrc, /about half the square/);
+  assert.doesNotMatch(promptSrc, /Overhead catalog still/);
 });
 
 test("classics are not rewritten as current Ferraris", () => {
