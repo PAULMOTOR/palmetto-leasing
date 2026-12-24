@@ -68,21 +68,24 @@ Dealer photos supply car identity only. Their floor, walls, sky, buildings, ligh
 4. A tile that fails QC stays off the shopper grid, the same way non-studio cars stay hidden today.
 5. Existing production tiles are not bulk re-rendered. Dry-run scoring is read-only.
 
-## Candidate: three-quarter v1
+## Candidate: three-quarter v2
 
 This pose is a candidate only. It is not the shopper-grid standard. Admin Renders can preview it. The preview is stored in `specs_json.preview34` and never replaces `thumbnail_url`.
 
 Locked pose:
 
-- Elevated front three-quarter, not a pure top-down and not a low hero.
-- Camera elevation 30–35° above the floor.
-- Yaw about 35–40°, so the full near-side profile and both near-side wheels are visible.
-- Front fascia, both headlights, and the front bumper are readable.
-- Nose points toward the lower-left of the square. Rear points toward the upper-right.
-- Whole car in frame, wheels straight, even negative-space buffer, long-axis fill about 0.86.
+- Elevated front three-quarter, matching the viewpoint of the front 3/4 photo but from a higher camera.
+- Camera 32° above the horizontal floor plane, turned 38° from a straight-on front view toward the car's left side. The camera sees the front and the car's left flank, which is on the viewer's right.
+- Long axis on a diagonal of about 40° from vertical. Nose tip toward the lower-left corner. Tail toward the upper-right corner.
+- Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden.
+- Same viewpoint as a front three-quarter photo taken from a ladder. Never straight down, never eye level.
+- Whole car in frame, long-axis fill about 0.86.
 - Inputs: identified front 3/4, rear 3/4, optional seats, and the empty studio template. No reference car. The F430 lighting photo is lighting documentation only and is never sent to Imagine.
-- Studio look: seamless light floor, camera-left softbox, high-gloss paint, clear glass, grounded soft shadow to the right and slightly down.
+- Livery: every stripe, panel, wing endplate, and aero piece keeps the exact colour from the photos.
+- Light: one large rectangular softbox high on camera-left, with long crisp straight-edged reflection strips on the left flank, bonnet edge, windshield, and side glass. The right side of the body is slightly darker.
+- Shadow: a soft visible shadow on the floor to the right of the car and slightly toward the bottom, plus a darker contact shadow under the tyres, sills, and underside. No halo and no floating cut-out.
+- Glass: clear, untinted-looking high-gloss glass with bright studio reflections, and glossy clearcoat, unless the photos show matte or satin paint.
 
 Empty floor for this camera: `public/vehicles/palmetto-studio-v3-34.jpg`. The overhead v2 floor stays the live template.
 
-Pose-lock QC rejects a preview unless vision confirms nose toward the lower-left, elevated three-quarter, side and wheels visible, fascia readable, and nothing cut off. Pixel checks and the soft-matte composite still run. A failed pose is re-rendered up to the existing retry limit.
+Pose-lock QC rejects a preview unless vision confirms this v2 pose. Pixel checks still run on the raw Imagine output: cutoff, fill, margin, and background uniformity. The soft-matte composite is not the default for this recipe, because the raw output already lands on the studio floor with its own directional shadow. The composite runs only when the background check fails. A failed pose is re-rendered up to the existing retry limit.

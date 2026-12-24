@@ -25,7 +25,7 @@ export type TileQa = {
   fasciaReadable?: boolean;
 };
 
-export type TilePose = "overhead" | "three-quarter-v1";
+export type TilePose = "overhead" | "three-quarter-v2";
 
 const QA_TIMEOUT_MS = 25_000;
 const QA_MODELS = ["grok-4.5", "grok-4.7"] as const;
@@ -86,7 +86,7 @@ export async function reviewStudioTile(opts: {
                 content: [
                   {
                     type: "text",
-                    text: opts.pose === "three-quarter-v1"
+                    text: opts.pose === "three-quarter-v2"
                       ? threeQuarterQaPrompt(label, cabinQa)
                       : `QA a Palmetto studio tile of this exact ${label}. It MUST be an overhead boom still of ONE car on a seamless light floor. ` +
                       `The car is right-side up (wheels toward the floor of the scene, roof to camera) with its NOSE pointing to the BOTTOM edge of the square. ` +
@@ -151,7 +151,7 @@ export async function reviewStudioTile(opts: {
           });
           continue;
         }
-        if (opts.pose === "three-quarter-v1") {
+        if (opts.pose === "three-quarter-v2") {
           const noseLowerLeft = parsed.noseLowerLeft === true;
           const elevatedThreeQuarter = parsed.elevatedThreeQuarter === true;
           const sideVisible = parsed.sideVisible === true;
@@ -224,10 +224,11 @@ export async function reviewStudioTile(opts: {
 
 function threeQuarterQaPrompt(label: string, cabinQa: string): string {
   return (
-    `QA a Palmetto studio tile of this exact ${label}. It MUST be the locked three-quarter v1 pose of ONE car on a seamless light floor. ` +
-    `Camera elevation about 30 to 35 degrees. Yaw about 35 to 40 degrees. Nose points toward the LOWER-LEFT of the square. ` +
-    `The full near-side profile and both near-side wheels must be visible. The front fascia, headlights, and bumper must be readable. The whole car must be in frame. ` +
-    `Reject a pure top-down, a roof-only view, a nose pointing straight down or to the bottom edge, a side view with no fascia, a low hero, an inverted car, a collage, or a cut-off bumper or mirror. ` +
+    `QA a Palmetto studio tile of this exact ${label}. It MUST be the locked three-quarter v2 pose of ONE car on a seamless light floor. ` +
+    `Camera 32 degrees above the floor, turned 38 degrees toward the car's left side, so the front and the car's LEFT flank are visible. The left flank is on the viewer's right. ` +
+    `The long axis runs on a diagonal of about 40 degrees from vertical. The nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. ` +
+    `Visible: front fascia, both headlights, front bumper and hood from above; full left-side profile with front-left and rear-left wheels and the left door; roof and part of the rear deck. The right flank is mostly hidden. ` +
+    `Reject a pure top-down, straight-down, or eye-level view, a nose pointing straight down or to the bottom edge, a view of the right flank instead of the left, a side view with no fascia, an inverted car, a collage, or a cut-off bumper or mirror. ` +
     cabinQa +
     `Say whether a RAISED rear wing is visible. A small lip is not a raised wing. ` +
     `Return ONLY JSON: {"ok":boolean,"inverted":boolean,"wrongBody":boolean,"noseLowerLeft":boolean,"elevatedThreeQuarter":boolean,"sideVisible":boolean,"wheelsVisible":boolean,"fasciaReadable":boolean,"rearWing":boolean,"reason":string}`

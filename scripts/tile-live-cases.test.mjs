@@ -231,6 +231,8 @@ test("three-quarter preview stays off the live tile and the shopper grid", () =>
   assert.match(qa, /noseLowerLeft/);
   assert.match(qa, /elevatedThreeQuarter/);
   assert.match(qa, /fasciaReadable/);
+  assert.match(qa, /three-quarter v2/);
+  assert.match(qa, /38 degrees toward the car's left side/);
 });
 
 test("identify logs name the vehicle and a cached hit restores scores", () => {

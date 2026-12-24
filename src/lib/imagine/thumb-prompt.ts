@@ -8,7 +8,7 @@ import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { STUDIO_TEMPLATE_34_VERSION, STUDIO_TEMPLATE_VERSION } from "./studio-template";
 
 /** Candidate recipe. Not the live shopper-grid recipe. */
-export const THREE_QUARTER_PROMPT_REV = "34-v1";
+export const THREE_QUARTER_PROMPT_REV = "34-v2";
 
 /** Bump when the recipe changes so dealer batches can skip already-good tiles. */
 export const STUDIO_PROMPT_REV = "21";
@@ -127,17 +127,12 @@ export function buildThreeQuarterPrompt(
   const studioIndex = opts?.studioIndex ?? (opts?.hasSeats ? 3 : 2);
   return (
     `IDENTITY LOCK: There is no template car. Image 0 is the FRONT 3/4 photograph of THIS listed ${label}. Copy EXACT exterior paint color, body shape, grille, headlights, front bumper, badges, hood, vents, stripes, and mirrors from Image 0.${hint} ` +
-    `Image 0 is the authority for livery: every stripe, racing band, and two-tone panel keeps one consistent colour and finish end to end, exactly as in the photos, with no fading or recolouring along its length. ` +
+    `Image 0 is the authority for livery: every stripe, racing band, and two-tone panel keeps one consistent colour and finish end to end, exactly as in the photos, with no fading or recolouring along its length. Keep the exact colour of every body panel, wing endplate and aero piece as in the photos. ` +
     `Image 1 is the REAR 3/4 photograph of THIS listed car. Copy tail lights, exhaust tips, rear bumper, rear fenders, and wheels from Image 1.${spoiler}${seats} ` +
     `Image ${studioIndex} is the empty studio template ${STUDIO_TEMPLATE_34_VERSION}: copy its floor and light only; it contains no car. Do not invent a vehicle from Image ${studioIndex}. ` +
     `The dealer photographs are for car identity only. Ignore their floor, walls, sky, buildings, lighting colour, and logos. Re-stage this same car. Do not invent a roof, deck, wing, or stripe that the photos do not show. ` +
     `${eraInstruction(car)}${bodyInstruction(car)} ` +
-    `LOCKED POSE three-quarter v1: elevated front three-quarter of this exact ${label}. Camera elevation 30 to 35 degrees above the floor. Yaw about 35 to 40 degrees so the full near-side profile and both near-side wheels are visible, and the front fascia, both headlights, and the front bumper are readable. ` +
-    `Nose points toward the LOWER-LEFT of the square, not straight down and not toward the bottom edge. Rear points toward the upper-right. ` +
-    `ONE car, right-side up, wheels straight, whole car in frame with an even floor buffer on every side. Not a pure top-down, not a roof-only view, not a side profile with no fascia, not a low hero. ` +
-    `Studio light is directional: a large softbox key camera-left, with crisp softbox reflections on the left flank, bonnet, and glass. Soft shadow falls to the right of the car and slightly toward the bottom, with gentle contact darkening under the body. No symmetric halo shadow. ` +
-    `Clear high-gloss automotive glass and glossy clearcoat, unless the photos show matte or satin paint. Headlights off. Square, no text. ` +
-    `Long-axis fill about 86% of the square. Copy the empty studio floor: seamless light grey, far edge a little darker, camera-left slightly brighter, no frame lines or grey bands.`
+    `LOCKED POSE three-quarter v2: elevated front three-quarter of this exact ${label}, matching the viewpoint of Image 0 but from a higher camera. GEOMETRY: camera 32 degrees above the horizontal floor plane, turned 38 degrees around the car from a straight-on front view toward the car's left side, so the camera sees the front and the car's LEFT flank (the flank on the viewer's right). ORIENTATION IN FRAME: the car's long axis runs on a diagonal of about 40 degrees from vertical; the nose tip points toward the LOWER-LEFT corner and the tail points toward the UPPER-RIGHT corner. VISIBLE: the front fascia, both headlights, the front bumper and the hood from above; the full left-side profile with the front-left and rear-left wheels and the left door; the roof and part of the rear deck. The right flank is mostly hidden behind the body. Same viewpoint as a front three-quarter photo taken from a ladder, never straight down, never eye level. Studio light is directional: one large rectangular softbox key high on camera-left, giving long crisp straight-edged softbox reflection strips along the left flank, the bonnet edge, and the windshield and side glass, with the right side of the body slightly darker. A soft, clearly visible shadow is cast on the floor to the RIGHT of the car and slightly toward the bottom, plus a darker contact shadow directly under the tyres, sills and underside so the car sits on the floor. No symmetric halo shadow, no floating cut-out look. Clear, untinted-looking high-gloss glass with bright crisp studio reflections on the windshield, and glossy clearcoat with bright specular highlights, unless the photos show matte or satin paint. Headlights off. Square, no text. Long-axis fill about 86% of the square. Copy the empty studio floor: seamless light grey, far edge a little darker, camera-left slightly brighter, no frame lines or grey bands.`
   );
 }
 

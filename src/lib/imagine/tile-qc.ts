@@ -1,6 +1,7 @@
 /**
- * New-tile QC: composite onto the empty studio template, then measure.
- * Pixel checks reject and re-render. They do not refill a dealer floor.
+ * New-tile QC: measure the tile, and composite onto the empty studio when required.
+ * Live overhead tiles are always composited. Three-quarter v2 keeps Imagine's raw
+ * floor unless the background check fails. Pixel checks reject and re-render.
  */
 import type { ThumbSubject } from "./thumb-prompt";
 import { reviewStudioTile, type TileQa } from "./tile-qa";
@@ -71,7 +72,8 @@ function measuredReason(pixel: TilePixelScore | null, prefix: string): string {
 }
 
 /**
- * QC one newly generated tile. Places the car on the studio template, then measures.
+ * QC one newly generated tile. Overhead tiles are placed on the studio template, then measured.
+ * Three-quarter v2 is measured raw and composited only if the background check fails.
  * Does not call Imagine. Vision runs at most twice (original, then after a 180° rotate).
  */
 export async function qcNewStudioTile(opts: {
@@ -108,35 +110,40 @@ export async function qcNewStudioTile(opts: {
     };
   }
 
-  // Place the matted car on the canonical studio. Background pixels come from the template.
-  let action: TileQcVerdict["action"] = "composite";
-  const threeQuarter = opts.pose === "three-quarter-v1";
-  const placed = compositeStudioTileDataUri(
-    dataUri,
-    threeQuarter ? "three-quarter" : "directional",
-    threeQuarter ? loadStudioTemplate34() : undefined,
-  );
-  if (!placed) {
-    return {
-      ok: false,
-      status: "fail",
-      action: "regenerate",
-      reason: "studio-composite-failed",
+  // Live overhead tiles are always matted onto the studio. Background pixels come from the template.
+  // Three-quarter v2 keeps Imagine's raw floor and shadow unless the background check fails.
+  let action: TileQcVerdict["action"] = "pass";
+  const threeQuarter = opts.pose === "three-quarter-v2";
+  const backgroundFailed = pixel.backgroundUniform === false;
+  if (!threeQuarter || backgroundFailed) {
+    action = "composite";
+    const placed = compositeStudioTileDataUri(
       dataUri,
-      pixel,
-    };
-  }
-  dataUri = placed;
-  pixel = scoreTileDataUri(dataUri);
-  if (!pixel) {
-    return {
-      ok: false,
-      status: "fail",
-      action: "regenerate",
-      reason: "composite-unreadable",
-      dataUri,
-      pixel,
-    };
+      threeQuarter ? "three-quarter" : "directional",
+      threeQuarter ? loadStudioTemplate34() : undefined,
+    );
+    if (!placed) {
+      return {
+        ok: false,
+        status: "fail",
+        action: "regenerate",
+        reason: "studio-composite-failed",
+        dataUri,
+        pixel,
+      };
+    }
+    dataUri = placed;
+    pixel = scoreTileDataUri(dataUri);
+    if (!pixel) {
+      return {
+        ok: false,
+        status: "fail",
+        action: "regenerate",
+        reason: "composite-unreadable",
+        dataUri,
+        pixel,
+      };
+    }
   }
 
   const copiedEarly = copiedLightingReference(dataUri, opts.car);
@@ -170,7 +177,7 @@ export async function qcNewStudioTile(opts: {
     review: opts.review,
     pose: opts.pose,
   });
-  if (!vision.ok && vision.inverted && opts.pose !== "three-quarter-v1") {
+  if (!vision.ok && vision.inverted && opts.pose !== "three-quarter-v2") {
     const rotated = rotate180DataUri(dataUri);
     if (rotated) {
       dataUri = rotated;

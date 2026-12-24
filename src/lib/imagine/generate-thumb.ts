@@ -172,13 +172,13 @@ export async function generateThreeQuarterPreview(opts: {
       apiKey: key,
       rearDataUri: rear,
       rearSpoiler: picks.spoiler || "unclear",
-      pose: "three-quarter-v1",
+      pose: "three-quarter-v2",
     });
     console.info("[tile-qc]", {
       vehicleId: opts.vehicle?.id || "",
       slug: opts.vehicle?.slug || "",
       dealer: opts.vehicle?.dealer || "",
-      pose: "three-quarter-v1",
+      pose: "three-quarter-v2",
       status: qc.status,
       ok: qc.ok,
       reason: qc.reason,
