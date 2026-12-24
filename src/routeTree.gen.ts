@@ -20,6 +20,7 @@ import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
 import { Route as PortalDealerRouteImport } from './routes/portal/dealer'
+import { Route as PreviewDirectionRouteImport } from './routes/preview/$direction'
 import { Route as VehicleSlugRouteImport } from './routes/vehicle/$slug'
 import { Route as ApiAdminCrawlRouteImport } from './routes/api/admin/crawl'
 import { Route as ApiAdminMailRouteImport } from './routes/api/admin/mail'
@@ -88,6 +89,11 @@ const PortalClientRoute = PortalClientRouteImport.update({
 const PortalDealerRoute = PortalDealerRouteImport.update({
   id: '/portal/dealer',
   path: '/portal/dealer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviewDirectionRoute = PreviewDirectionRouteImport.update({
+  id: '/preview/$direction',
+  path: '/preview/$direction',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VehicleSlugRoute = VehicleSlugRouteImport.update({
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/preview/$direction': typeof PreviewDirectionRoute
   '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/preview/$direction': typeof PreviewDirectionRoute
   '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   '/lease/$slug': typeof LeaseSlugRoute
   '/portal/client': typeof PortalClientRoute
   '/portal/dealer': typeof PortalDealerRoute
+  '/preview/$direction': typeof PreviewDirectionRoute
   '/vehicle/$slug': typeof VehicleSlugRoute
   '/api/admin/crawl': typeof ApiAdminCrawlRoute
   '/api/admin/mail': typeof ApiAdminMailRoute
@@ -256,6 +265,7 @@ export interface FileRouteTypes {
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/preview/$direction'
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/preview/$direction'
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/lease/$slug'
     | '/portal/client'
     | '/portal/dealer'
+    | '/preview/$direction'
     | '/vehicle/$slug'
     | '/api/admin/crawl'
     | '/api/admin/mail'
@@ -337,6 +349,7 @@ export interface RootRouteChildren {
   LeaseSlugRoute: typeof LeaseSlugRoute
   PortalClientRoute: typeof PortalClientRoute
   PortalDealerRoute: typeof PortalDealerRoute
+  PreviewDirectionRoute: typeof PreviewDirectionRoute
   VehicleSlugRoute: typeof VehicleSlugRoute
   ApiAdminCrawlRoute: typeof ApiAdminCrawlRoute
   ApiAdminMailRoute: typeof ApiAdminMailRoute
@@ -425,6 +438,13 @@ declare module '@tanstack/react-router' {
       path: '/portal/dealer'
       fullPath: '/portal/dealer'
       preLoaderRoute: typeof PortalDealerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preview/$direction': {
+      id: '/preview/$direction'
+      path: '/preview/$direction'
+      fullPath: '/preview/$direction'
+      preLoaderRoute: typeof PreviewDirectionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vehicle/$slug': {
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaseSlugRoute: LeaseSlugRoute,
   PortalClientRoute: PortalClientRoute,
   PortalDealerRoute: PortalDealerRoute,
+  PreviewDirectionRoute: PreviewDirectionRoute,
   VehicleSlugRoute: VehicleSlugRoute,
   ApiAdminCrawlRoute: ApiAdminCrawlRoute,
   ApiAdminMailRoute: ApiAdminMailRoute,

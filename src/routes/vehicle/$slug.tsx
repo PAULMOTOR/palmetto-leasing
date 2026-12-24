@@ -8,6 +8,7 @@ import { getVehicleBySlug } from "@/lib/leasing/queries";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard } from "@/lib/leasing/types";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
+import { offeredBy } from "@/lib/brand";
 import { formatCad, formatCadExact, formatNumber } from "@/lib/utils";
 
 function vehicleCanonical(slug: string) {
@@ -33,7 +34,8 @@ export const Route = createFileRoute("/vehicle/$slug")({
     }
     const title = vehicleDisplayTitle(loaderData);
     const monthly = formatCadExact(loaderData.monthly_payment_cents);
-    const description = `Lease the ${title} with Palmetto, a division of Paul Motor Co. From ${monthly}/mo ${PLUS_APPLICABLE_TAX}. Canada-wide leasing and delivery.`;
+    const dealer = offeredBy(loaderData.dealer_name);
+    const description = `Lease the ${title} through Palmetto. ${dealer}. From ${monthly}/mo ${PLUS_APPLICABLE_TAX}. Buy from your dealer, lease through Palmetto.`;
     const url = vehicleCanonical(loaderData.slug);
     const image = vehicleOgImage(loaderData);
     return {
@@ -67,7 +69,7 @@ function VehicleNotFound() {
         This car is no longer listed for lease on Palmetto.
       </p>
       <Link
-        to="/"
+        to="/inventory"
         className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-fg px-5 text-sm font-medium text-primary-fg"
       >
         Browse inventory
@@ -94,7 +96,7 @@ function VehicleDetailPage() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 sm:py-10">
       <Link
-        to="/"
+        to="/inventory"
         className="text-[12px] font-medium tracking-[0.14em] text-fg-muted uppercase transition-colors hover:text-fg"
       >
         ← Inventory
@@ -113,8 +115,8 @@ function VehicleDetailPage() {
               ) : null}
             </div>
           </div>
-          <p className="mt-4 text-[10px] font-medium tracking-[0.22em] text-fg-subtle uppercase">
-            {(vehicle.dealer_name || "Palmetto").toUpperCase()}
+          <p className="mt-4 text-[12px] font-medium tracking-wide text-fg-muted">
+            {offeredBy(vehicle.dealer_name)}
           </p>
           <h1 className="mt-1 text-2xl font-medium tracking-tight text-fg sm:text-3xl">{title}</h1>
           <p className="mt-2 text-sm tabular-nums text-fg-muted">

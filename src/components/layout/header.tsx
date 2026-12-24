@@ -1,71 +1,75 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
+import { BRAND_NAME, BRAND_TAGLINE, POWERED_BY_LINE } from "@/lib/brand";
 import { CONTACT, telHref } from "@/lib/leasing/contact";
 
-/**
- * Logo is absolutely centered on the same max-width axis as the inventory grid
- * (max-w 1280 + equal horizontal padding), so the palm trunk lines up with
- * the vertical center of the middle car tile on desktop 3-col layout.
- * Small optical nudge: the mark’s trunk sits slightly left of the PNG center.
- */
 export function Header() {
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [leaseOpen, setLeaseOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-md">
-      <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6">
-        <button
-          type="button"
-          onClick={() => setLeaseOpen(true)}
-          className="absolute bottom-2.5 left-4 z-10 text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:bottom-3 sm:left-6 sm:text-[11px]"
-        >
-          Why lease
-        </button>
-
-        {/* Dead-center of content column = center of middle inventory card */}
-        <button
-          type="button"
-          onClick={() => setAboutOpen(true)}
-          className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 transition-opacity duration-[var(--motion-quick)] hover:opacity-70 sm:bottom-3"
-          aria-label="About Palmetto"
-        >
+    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 shadow-[0_1px_0_rgba(18,24,38,0.04)] backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:h-[4.5rem] sm:px-6">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label={`${BRAND_NAME} home`}>
           <img
-            src="/palmetto-logo.png"
+            src="/palmetto-mark.svg"
             alt=""
-            className="h-9 w-auto object-contain object-center sm:h-11"
-            /* trunk is ~3.5% left of image center — nudge so trunk hits true page center */
-            style={{ transform: "translateX(2px)" }}
-            width={48}
-            height={72}
+            className="h-8 w-auto object-contain"
+            width={24}
+            height={32}
           />
-          <span className="text-[10px] font-medium tracking-[0.28em] text-fg uppercase sm:text-[11px]">
-            Palmetto
-          </span>
-        </button>
+          <span className="font-display text-lg tracking-tight text-fg sm:text-xl">{BRAND_NAME}</span>
+        </Link>
 
-        {/* Right cluster — does not affect logo centering */}
-        <div className="absolute right-4 bottom-2.5 flex flex-col items-end gap-1.5 sm:right-6 sm:bottom-3">
-          <a
-            href={telHref()}
-            className="text-[11px] font-medium tracking-[0.12em] text-fg-muted uppercase transition-colors hover:text-fg"
+        <nav className="hidden items-center gap-6 text-[13px] font-medium text-fg-muted md:flex">
+          <Link to="/" className="transition-colors hover:text-fg">
+            Quote
+          </Link>
+          <Link to="/inventory" className="transition-colors hover:text-fg">
+            Inventory
+          </Link>
+          <Link to="/how-it-works" className="transition-colors hover:text-fg">
+            How it works
+          </Link>
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="transition-colors hover:text-fg"
           >
-            {CONTACT.phoneDisplay}
-          </a>
-          <a
-            href="https://www.paulmotorleasing.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block"
+            About
+          </button>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <div className="hidden flex-col items-end sm:flex">
+            <p className="text-[10px] tracking-[0.08em] text-fg-subtle">{POWERED_BY_LINE}</p>
+            <a
+              href={telHref()}
+              className="text-[12px] font-medium tracking-wide text-fg-muted transition-colors hover:text-fg"
+            >
+              {CONTACT.phoneDisplay}
+            </a>
+          </div>
+          <div className="flex max-w-[8.5rem] flex-col items-end sm:hidden">
+            <p className="text-right text-[9px] leading-tight tracking-[0.04em] text-fg-subtle">
+              {POWERED_BY_LINE}
+            </p>
+            <a href={telHref()} className="text-[11px] font-medium text-fg-muted">
+              {CONTACT.phoneDisplay}
+            </a>
+          </div>
+          <Link
+            to="/"
+            hash="quote"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90"
           >
-            A division of Paul Motor Co.
-          </a>
+            Get a quote
+          </Link>
         </div>
       </div>
 
       {aboutOpen && <AboutPalmettoDialog onClose={() => setAboutOpen(false)} />}
-      {leaseOpen && <LeaseTheSmartWayDialog onClose={() => setLeaseOpen(false)} />}
     </header>
   );
 }
@@ -86,107 +90,15 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <DialogPortal>
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="about-palmetto-title"
-      onClick={onClose}
-    >
       <div
-        className="relative w-full max-w-md rounded-[var(--radius-xl)] border border-border bg-surface p-7 shadow-[var(--shadow-card-hover)] sm:p-8"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-palmetto-title"
+        onClick={onClose}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-3 right-3 rounded-full p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
-          aria-label="Close"
-        >
-          <X className="size-4" />
-        </button>
-
-        <div className="mb-5 flex flex-col items-center gap-2">
-          <img
-            src="/palmetto-logo.png"
-            alt=""
-            className="h-12 w-auto object-contain"
-            width={48}
-            height={72}
-          />
-          <p className="text-[11px] font-medium tracking-[0.28em] text-fg uppercase">Palmetto</p>
-        </div>
-
-        <h2
-          id="about-palmetto-title"
-          className="text-center text-base font-medium tracking-tight text-fg sm:text-lg"
-        >
-          What is Palmetto?
-        </h2>
-        <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Palmetto is the leasing house of{" "}
-          <span className="font-medium text-fg">Paul Motor Co., est. 1918</span> — luxury, exotic,
-          and collector cars for Canadian buyers, with{" "}
-          <span className="font-medium text-fg">5-minute approval</span>.
-        </p>
-        <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          Browse inventory, run a live lease estimate, and apply without leaving the site.
-        </p>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
-        >
-          Explore inventory
-        </button>
-      </div>
-    </div>
-    </DialogPortal>
-  );
-}
-
-const SMART_LEASE_POINTS = [
-  {
-    lead: "You lock in today’s price instead of watching it run away.",
-    rest: "In a rising market, waiting until you have the full cash amount often means paying more for the same car. Leasing lets you secure the vehicle now and still benefit if values keep climbing.",
-  },
-  {
-    lead: "Your capital stays productive.",
-    rest: "Paying cash ties the entire purchase price up in one car. A lease leaves most of that money free to stay invested elsewhere; often at a higher return than the lease cost. Over several years the opportunity-cost difference is usually substantial.",
-  },
-  {
-    lead: "The same money can support a collection, not just one car.",
-    rest: "Instead of putting the full price into a single vehicle, a properly structured lease lets many clients acquire several high-performance or collector cars and still keep flexibility to change vehicles when a better opportunity appears; while often building equity if residuals hold or rise.",
-  },
-];
-
-function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  return (
-    <DialogPortal>
-    <div
-      className="fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-black/40 px-4 py-[max(1rem,env(safe-area-inset-top))] backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lease-smart-title"
-      onClick={onClose}
-    >
-      <div className="flex min-h-full items-start justify-center sm:items-center">
         <div
-          className="relative my-4 w-full max-w-lg rounded-[var(--radius-xl)] border border-border bg-surface p-6 shadow-[var(--shadow-card-hover)] sm:my-8 sm:p-8"
+          className="relative w-full max-w-md rounded-[var(--radius-xl)] border border-border bg-surface p-7 shadow-[var(--shadow-card-hover)] sm:p-8"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -198,34 +110,28 @@ function LeaseTheSmartWayDialog({ onClose }: { onClose: () => void }) {
             <X className="size-4" />
           </button>
 
+          <p className="text-[11px] font-medium tracking-[0.22em] text-accent uppercase">{BRAND_NAME}</p>
           <h2
-            id="lease-smart-title"
-            className="pr-8 text-base font-bold tracking-tight text-fg sm:text-lg"
+            id="about-palmetto-title"
+            className="mt-2 font-display text-2xl tracking-tight text-fg"
           >
-            Why leasing exotic and collector cars is a smart, strategic move
+            Lease finance, not a dealership
           </h2>
-
-          <ul className="mt-5 space-y-4">
-            {SMART_LEASE_POINTS.map((p) => (
-              <li key={p.lead} className="flex gap-2.5 text-sm leading-relaxed text-fg-muted">
-                <span className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-fg" />
-                <p>
-                  <span className="font-bold text-fg">{p.lead}</span> {p.rest}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-3 text-sm leading-relaxed text-fg-muted">{BRAND_TAGLINE}</p>
+          <p className="mt-3 text-sm leading-relaxed text-fg-muted">
+            Palmetto quotes the payment, takes the application, and stays with you through approval.
+            The selling dealer keeps the sale. Every listing names the dealer who offers the car.
+          </p>
 
           <button
             type="button"
             onClick={onClose}
-            className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
+            className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
           >
-            Browse inventory
+            Continue
           </button>
         </div>
       </div>
-    </div>
     </DialogPortal>
   );
 }

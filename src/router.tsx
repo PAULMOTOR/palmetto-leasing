@@ -10,7 +10,7 @@ function NotFound() {
         Page not found
       </h1>
       <p className="mt-2 text-sm text-fg-muted">
-        That route is not part of the Paul Motor Leasing site.
+        That page is not part of Palmetto.
       </p>
       <Link
         to="/"
