@@ -8,7 +8,8 @@ import { useI18n } from "@/lib/i18n/context";
 export function Footer() {
   const wa = whatsappHref();
   const { region, openBanner } = useConsent();
-  const { t, locale, pagePath } = useI18n();
+  const { t, locale, pagePath, switchPath } = useI18n();
+  const otherLocale = locale === "fr" ? "en" : "fr";
   const phoneOpen = isPhoneLineOpen();
   const identity =
     locale === "fr"
@@ -92,6 +93,16 @@ export function Footer() {
           <Link to="/login" className="transition-colors hover:text-fg">
             {t("dealerLogin")}
           </Link>
+        </p>
+        <p className="text-[11px] text-fg-subtle">
+          <a
+            href={switchPath(otherLocale)}
+            hrefLang={otherLocale === "fr" ? "fr-CA" : "en"}
+            lang={otherLocale === "fr" ? "fr-CA" : "en"}
+            className="transition-colors hover:text-fg"
+          >
+            {t("languageFooter")}
+          </a>
         </p>
         <p className="text-[11px] text-fg-subtle">{t("footerEstimates")}</p>
         <p className="text-[11px] text-fg-subtle">{locale === "fr" ? t("lessorLine") : LEGAL_LESSOR_LINE}</p>
