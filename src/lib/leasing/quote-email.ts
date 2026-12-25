@@ -62,29 +62,6 @@ export type QuoteEmailRecord = {
   attribution: QuoteEmailAttribution;
 };
 
-export const QUOTE_LEAD_CRM_SUBJECT = "[Leasing] Email me this quote";
-
-export type QuoteLeadCrmFields = {
-  name: string;
-  email: string;
-  phone: string;
-  vehicle: string;
-  stock: string;
-  term: string;
-  km: string;
-  downPayment: string;
-  dealer: string;
-  dealerSlug: string;
-  listing: string;
-  vin: string;
-  price: string;
-  province: string;
-  monthly: string;
-  page: string;
-  gclid: string;
-  utm: string;
-};
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function clip(value: string | null | undefined, max: number): string {
@@ -118,79 +95,6 @@ export function validateQuoteEmail(input: QuoteEmailInput):
       phone,
       pageUrl: clip(input.pageUrl, 500),
     },
-  };
-}
-
-function attributionTouch(attribution: QuoteEmailAttribution | null | undefined): Record<string, string> {
-  return { ...(attribution?.firstTouch || {}), ...(attribution?.lastTouch || {}) };
-}
-
-function dollarsPlain(cents: number, fractionDigits = 0): string {
-  const amount = Math.max(0, Number(cents) || 0) / 100;
-  return fractionDigits > 0 ? amount.toFixed(fractionDigits) : String(Math.round(amount));
-}
-
-function utmLine(touch: Record<string, string>): string {
-  return ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]
-    .map((key) => (touch[key] ? `${key}=${touch[key]}` : ""))
-    .filter(Boolean)
-    .join(" ");
-}
-
-export function quoteLeadCrmFieldsFromRecord(record: QuoteEmailRecord): QuoteLeadCrmFields {
-  const touch = attributionTouch(record.attribution);
-  return {
-    name: `${record.firstName} ${record.lastName}`.trim(),
-    email: record.email,
-    phone: record.phone,
-    vehicle: record.vehicleLabel,
-    stock: record.stockNumber,
-    term: String(record.termMonths),
-    km: String(record.kmPerYear),
-    downPayment: dollarsPlain(record.downPaymentCents),
-    dealer: record.dealerName,
-    dealerSlug: record.dealerSlug,
-    listing: record.vehicleSlug,
-    vin: record.vin,
-    price: dollarsPlain(record.priceCents),
-    province: record.province,
-    monthly: dollarsPlain(record.monthlyCents, 2),
-    page: record.pageUrl || record.carUrl,
-    gclid: touch.gclid || "",
-    utm: utmLine(touch),
-  };
-}
-
-/**
- * CRM email-intake body. Isolated so a later lead-only API can replace this
- * without touching shopper or staff mail.
- */
-export function formatQuoteLeadCrmEmail(record: QuoteEmailRecord): { subject: string; text: string } {
-  const fields = quoteLeadCrmFieldsFromRecord(record);
-  return {
-    subject: QUOTE_LEAD_CRM_SUBJECT,
-    text: [
-      "Desk: Leasing",
-      `Name: ${fields.name}`,
-      `Email: ${fields.email}`,
-      `Phone: ${fields.phone}`,
-      `Vehicle: ${fields.vehicle}`,
-      `Stock: ${fields.stock}`,
-      `Term: ${fields.term}`,
-      `Km: ${fields.km}`,
-      `Down payment: ${fields.downPayment}`,
-      "Source: Palmetto",
-      `Dealer: ${fields.dealer}`,
-      `Dealer slug: ${fields.dealerSlug}`,
-      `Listing: ${fields.listing}`,
-      `VIN: ${fields.vin}`,
-      `Price: ${fields.price}`,
-      `Province: ${fields.province}`,
-      `Monthly: ${fields.monthly}`,
-      `Page: ${fields.page}`,
-      `gclid: ${fields.gclid}`,
-      `utm: ${fields.utm}`,
-    ].join("\n"),
   };
 }
 

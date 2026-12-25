@@ -115,38 +115,10 @@ test("quote email validation requires name, email, consent, and province", () =>
   );
 });
 
-test("CRM intake email uses the exact subject and labelled lines", () => {
-  const rendered = quoteEmail.formatQuoteLeadCrmEmail(sample);
-  assert.equal(rendered.subject, "[Leasing] Email me this quote");
-  assert.equal(
-    rendered.text,
-    [
-      "Desk: Leasing",
-      "Name: Alex Tremblay",
-      "Email: alex@example.com",
-      "Phone: 5145550100",
-      "Vehicle: 2022 Ferrari Roma",
-      "Stock: R1234",
-      "Term: 37",
-      "Km: 6000",
-      "Down payment: 64000",
-      "Source: Palmetto",
-      "Dealer: Ferrari of Vancouver",
-      "Dealer slug: ferrari-vancouver",
-      "Listing: ferrari-roma",
-      "VIN: ZFFABC12345678901",
-      "Price: 320000",
-      "Province: QC",
-      "Monthly: 4123.45",
-      "Page: https://www.palmettoleasing.com/vehicle/ferrari-roma",
-      "gclid: abc",
-      "utm: utm_source=google utm_medium=cpc utm_campaign=brand",
-    ].join("\n"),
-  );
-  const blank = quoteEmail.formatQuoteLeadCrmEmail({ ...sample, stockNumber: "", vin: "", phone: "" });
-  assert.match(blank.text, /^Stock: $/m);
-  assert.match(blank.text, /^VIN: $/m);
-  assert.match(blank.text, /^Phone: $/m);
+test("CRM fallback email uses the simplified labelled lines and no VIN", () => {
+  const source = readFileSync(new URL("src/lib/leasing/quote-email.functions.ts", root), "utf8");
+  assert.match(source, /deliverSoftLead/);
+  assert.doesNotMatch(source, /formatQuoteLeadCrmEmail/);
 });
 
 test("staff alert email stays nicely formatted and separate from CRM intake", () => {

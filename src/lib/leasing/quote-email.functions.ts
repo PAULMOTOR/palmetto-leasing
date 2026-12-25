@@ -11,9 +11,7 @@ import { applyUsdCadPrices } from "./usd-cad";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import {
   QUOTE_EMAIL_SOURCE,
-  formatQuoteLeadCrmEmail,
   parseQuoteAlertRecipients,
-  parseQuoteCrmRecipients,
   renderQuoteAlertEmail,
   renderShopperQuoteEmail,
   shopperCarUrl,
@@ -21,6 +19,7 @@ import {
   type QuoteEmailAttribution,
   type QuoteEmailRecord,
 } from "./quote-email";
+import { deliverSoftLead, SOFT_LEAD_FORMS } from "@/lib/crm/soft-lead";
 import type { Vehicle } from "./types";
 
 const attributionSchema = z
@@ -195,18 +194,43 @@ export const submitQuoteEmail = createServerFn({ method: "POST" })
       errors.push(shopperSent.error || "Shopper email failed");
     }
 
-    const crmMail = formatQuoteLeadCrmEmail(record);
+    const crm = await deliverSoftLead({
+      form: SOFT_LEAD_FORMS.quoteEmail,
+      listingSlug: record.vehicleSlug,
+      attribution: record.attribution,
+      customer: {
+        firstName: record.firstName,
+        lastName: record.lastName,
+        email: record.email,
+        phone: record.phone,
+        province: record.province,
+      },
+      car: {
+        stock: record.stockNumber,
+        year: Number(vehicle.year) || null,
+        make: vehicle.make,
+        model: vehicle.model,
+        trim: vehicle.trim,
+        odometerKm: Number(vehicle.mileage) || 0,
+        vin: record.vin,
+        label: record.vehicleLabel,
+      },
+      dealer: {
+        slug: record.dealerSlug,
+        name: record.dealerName,
+      },
+      quote: {
+        price: Math.round(record.priceCents / 100),
+        term: record.termMonths,
+        kmPerYear: record.kmPerYear,
+        down: Math.round(record.downPaymentCents / 100),
+        monthly: Math.round(record.monthlyCents) / 100,
+      },
+    });
+    let leadSent = crm.ok;
+    if (!crm.ok && crm.error) errors.push(crm.error);
+
     const alertMail = renderQuoteAlertEmail(record);
-    let leadSent = false;
-    for (const to of parseQuoteCrmRecipients()) {
-      const result = await sendMail({
-        to,
-        subject: crmMail.subject,
-        text: crmMail.text,
-      });
-      if (result.ok) leadSent = true;
-      else errors.push(result.error || `CRM email failed for ${to}`);
-    }
     for (const to of parseQuoteAlertRecipients()) {
       const result = await sendMail({
         to,

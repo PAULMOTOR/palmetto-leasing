@@ -42,6 +42,7 @@ Production (and Preview if you want):
 | `DEALER_PIN` | Optional | *(strong secret)* | Dealer portal demo PIN |
 | `CRM_HANDOFF_URL` | When CRM ready | `https://your-crm.vercel.app/api/handoff/lease` | Server-only |
 | `CRM_HANDOFF_SECRET` | When CRM ready | *(long random)* | **Never** `VITE_` prefix |
+| `CRM_SOFT_LEAD_API` | Optional | `on` | Soft-lead POST to the existing `/api/handoff/lease`. Default OFF; `client@` email fallback stays on |
 | `CRM_STATUS_URL` | Optional | `https://your-crm.vercel.app/api/status` | Client status lookup |
 | `VITE_AUTH_ENABLED` | Optional | `false` | Marketing site default |
 | `SEND_ATTRIBUTION_TO_CRM` | Optional | `true` | Default ON. Set `false` to omit the attribution object from CRM handoff |
@@ -57,7 +58,7 @@ Production (and Preview if you want):
 | `VITE_CLARITY_ID` | Optional | Clarity project id | Microsoft Clarity, still env-gated |
 | `AD_LEAD_ALERT_TO` | Optional | `jeremy@…,guillaume@…` | Comma-separated. Unset = store sessions, send no email |
 | `AD_LEAD_ALERTS` | Optional | `instant` | `off`, `instant`, or `digest` (8am ET). Auto-digest after 50 emails/day |
-| `QUOTE_LEAD_CRM_TO` | Optional | `client@paulmotorcompany.com` | CRM email-lead intake for shopper quote emails. Lead mail also goes to `AD_LEAD_ALERT_TO` |
+| `QUOTE_LEAD_CRM_TO` | Optional | `client@paulmotorcompany.com` | Plain-text CRM intake for soft leads when the API flag is off or the POST fails |
 
 ### Do **not** set on this project
 
