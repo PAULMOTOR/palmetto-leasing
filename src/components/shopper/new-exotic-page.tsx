@@ -11,6 +11,7 @@ import {
   QUOTE_TERMS,
   QUOTE_TIMELINES,
   brandFromLocation,
+  brandName,
   type NewExoticBrandSlug,
   type NewExoticSearch,
 } from "@/lib/leasing/new-exotic";
@@ -19,16 +20,28 @@ import { attributionForLead } from "@/lib/analytics/attribution";
 import { trackQuoteOpen, trackQuoteRequestSubmit } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
+import { NewExoticGrid } from "@/components/shopper/new-exotic-grid";
+import { NEW_EXOTIC_MODELS } from "@/lib/leasing/new-exotic-inventory";
+import type { NewExoticLandingPayload } from "@/lib/leasing/queries";
+import { DEFAULT_QUOTE_SETTINGS } from "@/lib/leasing/calc";
 
 const fieldClass =
   "h-11 w-full rounded-full border border-border bg-surface px-4 text-sm text-fg outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/20";
 const labelClass = "mb-1 block text-[11px] tracking-[0.14em] text-fg-subtle uppercase";
 
-export function NewExoticPage({ search }: { search: NewExoticSearch }) {
-  const { locale } = useI18n();
+export function NewExoticPage({
+  search,
+  landing,
+}: {
+  search: NewExoticSearch;
+  landing?: NewExoticLandingPayload | null;
+}) {
+  const { locale, formatCad } = useI18n();
   const [hashBrand, setHashBrand] = useState<NewExoticBrandSlug | "">("");
-  const brand = brandFromLocation({ search, hash: hashBrand }) || "";
+  const brand = brandFromLocation({ search, hash: hashBrand }) || landing?.brand || "";
   const phoneOpen = isPhoneLineOpen();
+  const classic = search.layout === "classic";
+  const showInventory = !classic && Boolean(landing?.hero && landing.count > 0);
 
   useEffect(() => {
     const readHash = () => setHashBrand(brandFromLocation({ hash: window.location.hash }));
@@ -36,6 +49,77 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
     window.addEventListener("hashchange", readHash);
     return () => window.removeEventListener("hashchange", readHash);
   }, []);
+
+  if (showInventory && landing?.hero) {
+    const hero = landing.hero;
+    const stockBrand = (brand || landing.brand || "") as NewExoticBrandSlug | "";
+    return (
+      <div>
+        <section className="mx-auto max-w-[920px] px-4 pt-6 pb-4 text-center sm:px-6 sm:pt-10">
+          <img
+            src={hero.thumbnail_url}
+            alt={`${hero.year} ${hero.make} ${hero.model}`}
+            className="mx-auto aspect-[4/3] w-full max-w-[640px] rounded-[var(--radius-xl)] object-cover"
+          />
+          <h1 className="mt-5 font-display text-3xl font-medium tracking-tight text-fg sm:text-5xl sm:leading-[1.08]">
+            {newExoticHero(locale, stockBrand)}
+          </h1>
+          {landing.fromMonthlyCents > 0 ? (
+            <p className="mt-3 text-sm text-fg-muted sm:text-base">
+              {newExoticText(locale, "fromMonthly", {
+                price: formatCad(landing.fromMonthlyCents),
+                n: landing.count,
+              })}
+            </p>
+          ) : null}
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a
+              href="#new-stock"
+              className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-full bg-fg px-6 text-sm font-medium text-primary-fg"
+            >
+              {stockBrand
+                ? newExoticText(locale, "seeInStock", { brand: brandName(stockBrand) })
+                : newExoticText(locale, "seeInStock", { brand: locale === "fr" ? "voitures" : "cars" })}
+            </a>
+            <a
+              href="#quote-form"
+              className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-full border border-border bg-surface px-6 text-sm font-medium text-fg"
+            >
+              {newExoticText(locale, "requestQuote")}
+            </a>
+          </div>
+          <p className="mx-auto mt-4 max-w-2xl text-[12px] leading-relaxed text-fg-subtle">
+            {newExoticText(locale, "trustLine")}
+          </p>
+        </section>
+
+        <NewExoticGrid vehicles={landing.cars} quoteSettings={landing.quoteSettings || DEFAULT_QUOTE_SETTINGS} />
+
+        <QuoteForm
+          brand={stockBrand}
+          search={search}
+          modelHint={landing.model}
+          specificTitle
+        />
+
+        <nav className="mx-auto max-w-[920px] px-4 pb-12 text-center sm:px-6" aria-label={newExoticText(locale, "otherMarques")}>
+          <p className="text-[11px] tracking-[0.16em] text-fg-subtle uppercase">{newExoticText(locale, "otherMarques")}</p>
+          <ul className="mt-3 flex flex-wrap justify-center gap-2">
+            {NEW_EXOTIC_BRANDS.filter((item) => item.slug !== stockBrand).map((item) => (
+              <li key={item.slug}>
+                <a
+                  href={`?brand=${item.slug}${search.layout === "classic" ? "&layout=classic" : ""}`}
+                  className="inline-flex h-10 items-center rounded-full border border-border bg-surface px-4 text-sm text-fg"
+                >
+                  {item.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -103,7 +187,7 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
         </nav>
       </section>
 
-      <QuoteForm brand={brand} search={search} />
+      <QuoteForm brand={brand} search={search} modelHint={landing?.model || ""} />
 
       <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
         <h2 className="text-center text-xl font-medium tracking-tight text-fg">
@@ -138,9 +222,13 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
 function QuoteForm({
   brand,
   search,
+  modelHint = "",
+  specificTitle = false,
 }: {
   brand: NewExoticBrandSlug | "";
   search: NewExoticSearch;
+  modelHint?: string;
+  specificTitle?: boolean;
 }) {
   const { locale } = useI18n();
   const { consent: cookieConsent, region } = useConsent();
@@ -150,7 +238,7 @@ function QuoteForm({
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     brand: brand || "",
-    modelTrim: "",
+    modelTrim: modelHint || "",
     allocationStatus: "",
     dealerName: "",
     termMonths: "36",
@@ -170,6 +258,10 @@ function QuoteForm({
   useEffect(() => {
     if (brand) setForm((prev) => ({ ...prev, brand }));
   }, [brand]);
+
+  useEffect(() => {
+    if (modelHint) setForm((prev) => ({ ...prev, modelTrim: prev.modelTrim || modelHint }));
+  }, [modelHint]);
 
   const privacyHref = pagePath("privacy", locale);
   const brandParam = search.brand || brand || "";
@@ -248,7 +340,25 @@ function QuoteForm({
   return (
     <section id="quote-form" className="mx-auto max-w-2xl px-4 pb-6 sm:px-6">
       <div className="rounded-[var(--radius-xl)] border border-border bg-surface px-5 py-6 shadow-[var(--shadow-card)] sm:px-8 sm:py-8">
-        <h2 className="text-xl font-medium tracking-tight text-fg">{newExoticText(locale, "formTitle")}</h2>
+        <h2 className="text-xl font-medium tracking-tight text-fg">
+          {newExoticText(locale, specificTitle ? "formTitleSpecific" : "formTitle")}
+        </h2>
+        {specificTitle && brand ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {NEW_EXOTIC_MODELS[brand].map((model) => (
+              <button
+                key={model}
+                type="button"
+                onClick={() => setField("modelTrim", model)}
+                className={`inline-flex h-9 items-center rounded-full border px-3 text-sm ${
+                  form.modelTrim === model ? "border-fg bg-fg text-primary-fg" : "border-border bg-surface text-fg"
+                }`}
+              >
+                {model}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <p className="mt-2 text-sm leading-relaxed text-fg-muted">{newExoticText(locale, "formLead")}</p>
         <p className="mt-2 text-sm leading-relaxed text-fg-muted">{newExoticText(locale, "applyOnline")}</p>
 

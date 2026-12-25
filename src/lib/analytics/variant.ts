@@ -1,4 +1,4 @@
-export type LandingVariant = "payment" | "heritage";
+export type LandingVariant = "payment" | "heritage" | "inventory" | "classic";
 
 export const LANDING_VARIANT_KEY = "palmetto.landingVariant";
 
@@ -30,6 +30,15 @@ export function rememberLandingVariant(pathname: string): LandingVariant {
   return fromPath || "payment";
 }
 
+export function newExoticLayoutVariant(search = ""): LandingVariant {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return params.get("layout") === "classic" ? "classic" : "inventory";
+}
+
 export function landingVariant(pathname: string): LandingVariant {
+  if (pathname === "/lease-new" || pathname === "/fr/credit-bail-neuf") {
+    const search = typeof window === "undefined" ? "" : window.location.search;
+    return newExoticLayoutVariant(search);
+  }
   return rememberLandingVariant(pathname);
 }

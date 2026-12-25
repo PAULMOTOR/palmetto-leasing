@@ -34,6 +34,11 @@ import {
 } from "./shopper-inventory";
 import type { MonthlyRangeId } from "./calc";
 import type { SortId } from "./inventory-search";
+import {
+  selectNewExoticLanding,
+  type NewExoticLandingSelection,
+} from "./new-exotic-inventory";
+import { parseBrandParam, parseNewExoticModelParam } from "./new-exotic";
 
 async function toCard(
   row: Vehicle & {
@@ -677,6 +682,104 @@ export const triggerImagineThumbs = createServerFn({ method: "POST" })
       match: data?.match,
       dealer: data?.dealer,
     });
+  });
+
+export type NewExoticLandingPayload = NewExoticLandingSelection<VehicleCard> & {
+  quoteSettings: Awaited<ReturnType<typeof loadQuoteSettingsAsync>>;
+};
+
+export const getNewExoticLanding = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        brand: z.string().optional(),
+        model: z.string().optional(),
+        utm_term: z.string().optional(),
+        adSafe: z.boolean().optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data }): Promise<NewExoticLandingPayload> => {
+    const quoteSettings = await loadQuoteSettingsAsync();
+    const brand = parseBrandParam(data.brand || "");
+    const modelHit = parseNewExoticModelParam(data.model || data.utm_term || "", brand);
+    const resolvedBrand = brand || modelHit?.brand || "";
+    const empty = selectNewExoticLanding<VehicleCard>({
+      cars: [],
+      brand: resolvedBrand,
+      model: modelHit?.model || "",
+    });
+    try {
+      await ensureSeededInventory();
+      await ensurePortalSchema();
+      const sql = await getSql();
+      await applyUsdCadPrices(sql);
+      const adSafe = await requestAdSafe(data.adSafe);
+      const { loadShopperCandidates, loadCardsByIds } = await import("./shopper-inventory");
+      const { filterAdSafeListings } = await import("./ad-safe");
+      let catalog = filterAdSafeListings(await loadShopperCandidates(sql), adSafe);
+      // Local preview can crawl listings before studio tiles exist. Production
+      // already has a studio catalog, so this path stays off there.
+      let photoFallback = false;
+      if (!catalog.length) {
+        const { isShopperEligible } = await import("./screening");
+        const { listingHasActualDealerPhotos, isPlaceholderListing } = await import("@/lib/imagine/thumb-source");
+        const rows = await sql.query<{
+          id: string;
+          year: number;
+          make: string;
+          model: string;
+          trim: string;
+          mileage: number;
+          price_cents: number;
+          currency: string;
+          description: string;
+          specs_json: string;
+          photo_urls: string;
+          dealer_listing_url: string;
+          slug: string;
+        }>(
+          `select v.id, v.year, v.make, v.model, v.trim, v.mileage, v.price_cents, v.currency,
+                  v.description, v.specs_json, v.photo_urls, v.dealer_listing_url, v.slug
+           from vehicles v
+           join dealerships d on d.id = v.dealership_id
+           where v.status = 'active' and d.active = true and v.price_cents > $1`,
+          [15000000],
+        );
+        catalog = filterAdSafeListings(
+          rows.filter((row) => {
+            if (!isShopperEligible(row)) return false;
+            return listingHasActualDealerPhotos(parsePhotos(row.photo_urls || ""), {
+              placeholder: isPlaceholderListing(row.specs_json),
+            });
+          }),
+          adSafe,
+        ) as typeof catalog;
+        photoFallback = catalog.length > 0;
+      }
+      const cards = (
+        await loadCardsByIds(
+          sql,
+          catalog.map((row) => row.id),
+          (row) => toCard(row, quoteSettings),
+        )
+      ).map((card) =>
+        photoFallback && !card.thumbnail_url && card.photos[0]
+          ? { ...card, thumbnail_url: card.photos[0] }
+          : card,
+      );
+      return {
+        ...selectNewExoticLanding({
+          cars: cards,
+          brand: resolvedBrand,
+          model: modelHit?.model || "",
+        }),
+        quoteSettings,
+      };
+    } catch (err) {
+      console.warn("[getNewExoticLanding] DB unavailable:", err);
+      return { ...empty, quoteSettings };
+    }
   });
 
 export const getRecentCrawlRuns = createServerFn({ method: "GET" }).handler(async () => {

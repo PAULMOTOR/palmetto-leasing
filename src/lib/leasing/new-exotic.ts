@@ -42,6 +42,8 @@ export type QuoteTerm = (typeof QUOTE_TERMS)[number];
 
 export type NewExoticSearch = {
   brand?: NewExoticBrandSlug;
+  model?: string;
+  layout?: "classic";
   gclid?: string;
   gbraid?: string;
   wbraid?: string;
@@ -143,11 +145,44 @@ export function brandFromLocation(input: {
   return parseBrandParam(fromQuery) || parseBrandParam(input.hash);
 }
 
+export function parseNewExoticModelParam(
+  raw: string | null | undefined,
+  brand?: NewExoticBrandSlug | "",
+): { brand: NewExoticBrandSlug; model: string } | null {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  const hay = text.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const brands = brand
+    ? NEW_EXOTIC_BRANDS.filter((item) => item.slug === brand)
+    : NEW_EXOTIC_BRANDS;
+  const models: Record<NewExoticBrandSlug, readonly string[]> = {
+    "rolls-royce": ["Cullinan", "Ghost", "Spectre", "Phantom"],
+    ferrari: ["296", "Roma", "Purosangue", "12Cilindri", "SF90"],
+    lamborghini: ["Revuelto", "Temerario", "Urus"],
+    mclaren: ["Artura", "750S", "GTS"],
+    "aston-martin": ["DB12", "Vantage", "DBX"],
+    bentley: ["Continental GT", "Flying Spur", "Bentayga"],
+  };
+  let best: { brand: NewExoticBrandSlug; model: string; size: number } | null = null;
+  for (const item of brands) {
+    for (const model of models[item.slug]) {
+      const key = model.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      if (hay === key || hay.includes(key)) {
+        if (!best || key.length > best.size) best = { brand: item.slug, model, size: key.length };
+      }
+    }
+  }
+  return best ? { brand: best.brand, model: best.model } : null;
+}
+
 export function parseNewExoticSearch(raw: Record<string, unknown> | undefined): NewExoticSearch {
   const src = raw || {};
   const brand = parseBrandParam(String(src.brand || ""));
   const out: NewExoticSearch = {};
   if (brand) out.brand = brand;
+  const model = clip(src.model, 40);
+  if (model) out.model = model;
+  if (String(src.layout || "").trim().toLowerCase() === "classic") out.layout = "classic";
   for (const key of [
     "gclid",
     "gbraid",

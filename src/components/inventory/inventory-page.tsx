@@ -6,9 +6,13 @@ import { QuoteSheet } from "@/components/inventory/quote-sheet";
 import { shopperGridColumns } from "@/lib/leasing/shopper-viewport";
 import { useShopperViewport } from "@/lib/leasing/use-shopper-viewport";
 import {
+  defaultShopperViewMode,
+  phoneLandscape,
+  readSavedShopperViewMode,
+  readShopperViewHintLargeSeen,
   readShopperViewHintSeen,
-  readShopperViewMode,
   shopperViewToggleVisible,
+  writeShopperViewHintLargeSeen,
   writeShopperViewHintSeen,
   writeShopperViewMode,
   type ShopperViewMode,
@@ -92,6 +96,7 @@ export function InventoryPage({
   const [miniBar, setMiniBar] = useState(false);
   const [viewMode, setViewMode] = useState<ShopperViewMode>("large");
   const [viewHintOpen, setViewHintOpen] = useState(false);
+  const [viewHintLargeOpen, setViewHintLargeOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const gridHeaderRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -169,7 +174,29 @@ export function InventoryPage({
   }, []);
 
   useEffect(() => {
-    setViewMode(readShopperViewMode());
+    const apply = () => {
+      if (readSavedShopperViewMode()) return;
+      setViewMode(
+        defaultShopperViewMode({
+          saved: null,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }),
+      );
+    };
+    setViewMode(
+      defaultShopperViewMode({
+        saved: readSavedShopperViewMode(),
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }),
+    );
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+    };
   }, []);
 
   useEffect(() => {
@@ -528,14 +555,40 @@ export function InventoryPage({
     writeShopperViewHintSeen();
   };
 
+  const dismissViewHintLarge = () => {
+    setViewHintLargeOpen(false);
+    writeShopperViewHintLargeSeen();
+  };
+
   const setViewModeAndRemember = (mode: ShopperViewMode) => {
     setViewMode(mode);
     writeShopperViewMode(mode);
     trackViewToggle(mode);
     if (viewHintOpen) dismissViewHint();
+    if (viewHintLargeOpen) dismissViewHintLarge();
   };
 
   useEffect(() => {
+    const landscape = phoneLandscape(viewport.width, viewport.height);
+    const saved = readSavedShopperViewMode();
+    const gridDefault = landscape && !saved;
+    if (gridDefault) {
+      if (readShopperViewHintLargeSeen()) return;
+      let shown = false;
+      const show = () => {
+        if (shown || readShopperViewHintLargeSeen()) return;
+        shown = true;
+        writeShopperViewHintLargeSeen();
+        setViewHintLargeOpen(true);
+      };
+      const timer = window.setTimeout(show, 2000);
+      const onScroll = () => show();
+      window.addEventListener("scroll", onScroll, { passive: true, once: true });
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("scroll", onScroll);
+      };
+    }
     if (!viewport.phone || readShopperViewHintSeen()) return;
     let shown = false;
     const show = () => {
@@ -551,13 +604,19 @@ export function InventoryPage({
       window.clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [viewport.phone]);
+  }, [viewport.phone, viewport.width, viewport.height]);
 
   useEffect(() => {
     if (!viewHintOpen) return;
     const timer = window.setTimeout(() => setViewHintOpen(false), 6000);
     return () => window.clearTimeout(timer);
   }, [viewHintOpen]);
+
+  useEffect(() => {
+    if (!viewHintLargeOpen) return;
+    const timer = window.setTimeout(() => setViewHintLargeOpen(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [viewHintLargeOpen]);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
@@ -696,8 +755,15 @@ export function InventoryPage({
                 onChange={setViewModeAndRemember}
                 largeLabel={t("viewLarge")}
                 gridLabel={t("viewGrid")}
-                hint={viewHintOpen && !miniBar ? t("viewToggleHint") : null}
-                onDismissHint={dismissViewHint}
+                hint={
+                  viewHintLargeOpen && !miniBar
+                    ? t("viewToggleHintLarge")
+                    : viewHintOpen && !miniBar
+                      ? t("viewToggleHint")
+                      : null
+                }
+                hintTarget={viewHintLargeOpen ? "large" : "grid"}
+                onDismissHint={viewHintLargeOpen ? dismissViewHintLarge : dismissViewHint}
               />
             ) : null}
             <button
@@ -863,8 +929,15 @@ export function InventoryPage({
                   onChange={setViewModeAndRemember}
                   largeLabel={t("viewLarge")}
                   gridLabel={t("viewGrid")}
-                  hint={viewHintOpen && miniBar ? t("viewToggleHint") : null}
-                  onDismissHint={dismissViewHint}
+                  hint={
+                    viewHintLargeOpen && miniBar
+                      ? t("viewToggleHintLarge")
+                      : viewHintOpen && miniBar
+                        ? t("viewToggleHint")
+                        : null
+                  }
+                  hintTarget={viewHintLargeOpen ? "large" : "grid"}
+                  onDismissHint={viewHintLargeOpen ? dismissViewHintLarge : dismissViewHint}
                 />
               ) : null}
               <button
@@ -986,6 +1059,7 @@ function ViewModeToggle({
   largeLabel,
   gridLabel,
   hint,
+  hintTarget = "grid",
   onDismissHint,
 }: {
   mode: ShopperViewMode;
@@ -993,6 +1067,7 @@ function ViewModeToggle({
   largeLabel: string;
   gridLabel: string;
   hint: string | null;
+  hintTarget?: "grid" | "large";
   onDismissHint: () => void;
 }) {
   return (
@@ -1027,11 +1102,15 @@ function ViewModeToggle({
           type="button"
           role="status"
           onClick={onDismissHint}
-          className="absolute top-full right-0 z-20 mt-2 w-52 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left text-[12px] leading-snug text-fg shadow-[var(--shadow-card)]"
+          className={`absolute top-full z-20 mt-2 w-52 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left text-[12px] leading-snug text-fg shadow-[var(--shadow-card)] ${
+            hintTarget === "large" ? "left-0" : "right-0"
+          }`}
         >
           <span
             aria-hidden
-            className="absolute -top-1.5 right-3 size-2.5 rotate-45 border-t border-l border-border bg-surface"
+            className={`absolute -top-1.5 size-2.5 rotate-45 border-t border-l border-border bg-surface ${
+              hintTarget === "large" ? "left-3" : "right-3"
+            }`}
           />
           {hint}
         </button>
