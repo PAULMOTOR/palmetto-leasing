@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { POWERED_BY_LINE } from "@/lib/brand";
-import { CONTACT, telHref } from "@/lib/leasing/contact";
+import { CONTACT, isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -17,6 +16,7 @@ export function Header() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const phoneOpen = isPhoneLineOpen();
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -91,21 +91,15 @@ export function Header() {
         </button>
 
         {/* Right cluster — does not affect logo centering */}
-        <div className="absolute right-4 bottom-2.5 flex flex-col items-end gap-1.5 sm:right-6 sm:bottom-3 short:bottom-3.5">
-          <a
-            href={telHref()}
-            className="text-[11px] font-medium tracking-[0.12em] text-fg-muted uppercase transition-colors hover:text-fg"
-          >
-            {CONTACT.phoneDisplay}
-          </a>
-          <a
-            href="https://www.paulmotorleasing.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden text-[9px] tracking-[0.12em] text-fg-subtle uppercase transition-colors hover:text-fg sm:block short:hidden"
-          >
-            {locale === "fr" ? t("poweredBy") : POWERED_BY_LINE}
-          </a>
+        <div className="absolute right-4 bottom-2.5 flex min-h-[2.15rem] flex-col items-end justify-center sm:right-6 sm:bottom-3 sm:min-h-[2.4rem] short:bottom-3.5 short:min-h-0">
+          {phoneOpen ? (
+            <a
+              href={telHref()}
+              className="text-[11px] font-medium tracking-[0.12em] text-fg-muted uppercase transition-colors hover:text-fg"
+            >
+              {CONTACT.phoneDisplay}
+            </a>
+          ) : null}
         </div>
       </div>
 

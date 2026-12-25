@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { CONTACT, telHref } from "@/lib/leasing/contact";
+import { CONTACT, isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
 
 export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
@@ -40,6 +40,7 @@ const STEPS = [
 ];
 
 function HowItWorksPage() {
+  const phoneOpen = isPhoneLineOpen();
   return (
     <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
       <p className="text-center text-[11px] tracking-[0.18em] text-fg-subtle uppercase">
@@ -63,11 +64,17 @@ function HowItWorksPage() {
         ))}
       </ol>
       <p className="mt-8 text-center text-sm text-fg-muted">
-        Questions? Call{" "}
-        <a href={telHref()} className="font-medium text-fg hover:underline">
-          {CONTACT.phoneDisplay}
-        </a>
-        .
+        {phoneOpen ? (
+          <>
+            Questions? Call{" "}
+            <a href={telHref()} className="font-medium text-fg hover:underline">
+              {CONTACT.phoneDisplay}
+            </a>
+            .
+          </>
+        ) : (
+          "Questions? Apply or request a quote online."
+        )}
       </p>
       <div className="mt-6 flex justify-center">
         <Button asChild variant="outline">
