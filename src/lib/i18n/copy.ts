@@ -12,6 +12,8 @@ const EN = {
   aboutBody1Lead: "luxury, exotic, and collector cars",
   aboutBody1Review: "a fast credit review",
   aboutBody2: "Browse inventory, run a live lease estimate, and apply without leaving the site.",
+  buyAboutBody1: "Palmetto lists luxury, exotic, and collector cars for sale across Canada.",
+  buyAboutBody2: "Browse inventory, compare prices, and buy from the listing dealer.",
   exploreInventory: "Explore inventory",
   whyLeaseTitle: "Why leasing exotic and collector cars is a smart, strategic move",
   whyLeaseLead1: "You lock in today’s price instead of watching it run away.",
@@ -346,6 +348,8 @@ const FR: Record<CopyKey, string> = {
   aboutBody1Review: "une étude de crédit rapide",
   aboutBody2:
     "Parcourez l’inventaire, obtenez une estimation de crédit-bail en direct et faites une demande sans quitter le site.",
+  buyAboutBody1: "Palmetto présente des voitures de luxe, exotiques et de collection à vendre partout au Canada.",
+  buyAboutBody2: "Parcourez l’inventaire, comparez les prix et achetez auprès du concessionnaire.",
   exploreInventory: "Voir l’inventaire",
   whyLeaseTitle:
     "Pourquoi le crédit-bail de voitures exotiques et de collection est un choix stratégique",

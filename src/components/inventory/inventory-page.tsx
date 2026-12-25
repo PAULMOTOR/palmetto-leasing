@@ -109,7 +109,8 @@ export function InventoryPage({
   const monthly = search.monthly || "";
   const price = search.price || "";
   const q = search.q != null && search.q !== "" ? String(search.q) : "";
-  const sort: SortId = search.sort || "price_desc";
+  const sort: SortId =
+    search.view === "buy" && search.sort === "monthly" ? "price_desc" : search.sort || "price_desc";
   const page = search.page || 1;
   const tier = search.tier === "A" ? "A" : "";
   const buyMode = isBuyView(search);

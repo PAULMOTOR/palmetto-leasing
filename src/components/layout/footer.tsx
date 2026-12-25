@@ -59,18 +59,22 @@ export function Footer() {
           </p>
         ) : null}
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
-          <Link to={pagePath("howItWorks")} className="transition-colors hover:text-fg">
-            {t("howItWorks")}
-          </Link>
+          {buyMode ? null : (
+            <>
+              <Link to={pagePath("howItWorks")} className="transition-colors hover:text-fg">
+                {t("howItWorks")}
+              </Link>
+              <span aria-hidden>·</span>
+            </>
+          )}
           {locale === "fr" ? (
             <>
-              <span aria-hidden>·</span>
               <Link to={pagePath("faq")} className="transition-colors hover:text-fg">
                 {t("faq")}
               </Link>
+              <span aria-hidden>·</span>
             </>
           ) : null}
-          <span aria-hidden>·</span>
           <Link to={pagePath("privacy")} className="transition-colors hover:text-fg">
             {t("privacy")}
           </Link>

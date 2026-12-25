@@ -107,7 +107,7 @@ export function Header() {
         </div>
       </div>
 
-      {aboutOpen && <AboutPalmettoDialog onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && <AboutPalmettoDialog buyMode={buyMode} onClose={() => setAboutOpen(false)} />}
       {leaseOpen && <LeaseTheSmartWayDialog onClose={() => setLeaseOpen(false)} />}
     </header>
   );
@@ -118,7 +118,7 @@ function DialogPortal({ children }: { children: React.ReactNode }) {
   return createPortal(children, document.body);
 }
 
-function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
+function AboutPalmettoDialog({ buyMode, onClose }: { buyMode: boolean; onClose: () => void }) {
   const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -168,10 +168,10 @@ function AboutPalmettoDialog({ onClose }: { onClose: () => void }) {
           {t("whatIsPalmetto")}
         </h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          {t("aboutBody1")}
+          {buyMode ? t("buyAboutBody1") : t("aboutBody1")}
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-fg-muted">
-          {t("aboutBody2")}
+          {buyMode ? t("buyAboutBody2") : t("aboutBody2")}
         </p>
 
         <button
