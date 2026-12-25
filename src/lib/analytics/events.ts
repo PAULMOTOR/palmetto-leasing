@@ -115,7 +115,9 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
     );
     pendingApplyTransactionId = "";
   }
-  if (name === "quote_open") fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  if (name === "quote_open" || name === "save_quote") {
+    fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  }
   if (name === "quote_request_submit") {
     fireAdsConversion(
       "quote_request_submit",
@@ -205,9 +207,8 @@ export function trackWhatsappClick(): void {
   trackEvent("whatsapp_click");
 }
 
-/** Save-quote is not on the shopper UI yet. */
-export function trackSaveQuote(): void {
-  trackEvent("save_quote");
+export function trackSaveQuote(extra: EventParams = {}): void {
+  trackEvent("save_quote", extra);
 }
 
 export function trackViewToggle(mode: "large" | "grid"): void {

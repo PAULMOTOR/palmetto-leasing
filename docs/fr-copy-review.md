@@ -26,13 +26,12 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `languageFr` | FR | FR |
 | `languageEn` | EN | EN |
 | `languageSwitch` | Language | Langue |
-| `poweredBy` | Powered by Paul Motor Leasing | Propulsé par Paul Motor Leasing |
+| `languageFooter` | Français | English |
 
 ## /fr homepage and inventory
 
 | Key | English | French |
 | --- | --- | --- |
-| `heroKicker` | Secure application · Fast credit review · Canada-wide leasing | Demande sécurisée · Étude de crédit rapide · Crédit-bail partout au Canada |
 | `heroTitle` | Lease a luxury, exotic, or collector car in Canada. | Prenez en crédit-bail une voiture de luxe, exotique ou de collection au Canada. |
 | `welcomeHint` | Find a car · Tap Lease · Apply in minutes | Trouvez une voiture · Touchez Crédit-bail · Faites une demande en quelques minutes |
 | `dismissWelcome` | Dismiss welcome | Fermer le message d’accueil |
@@ -45,13 +44,14 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `collectorCars` | Collector cars | Voitures de collection |
 | `under5000` | Under $5,000/mo | Moins de 5 000 $/mois |
 | `loading` | Loading… | Chargement… |
-| `availableVehicle` | Available Vehicle | véhicule disponible |
-| `availableVehicles` | Available Vehicles | véhicules disponibles |
-| `ofCatalog` | of {n} | sur {n} |
+| `carsOfCatalog` | {shown} of {total} cars | {shown} sur {total} voitures |
 | `perPage` | Per page | Par page |
 | `nPerPage` | {n} per page | {n} par page |
 | `hideFilters` | Hide filters | Masquer les filtres |
 | `filters` | Filters | Filtres |
+| `viewLarge` | Large tiles | Grandes tuiles |
+| `viewGrid` | Grid view | Vue grille |
+| `viewToggleHint` | Tap here to see more cars at once | Touchez ici pour voir plus de voitures |
 | `dealer` | Dealer | Concessionnaire |
 | `year` | Year | Année |
 | `make` | Make | Marque |
@@ -156,6 +156,17 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `back` | Back | Retour |
 | `submitApplication` | Submit application | Soumettre la demande |
 | `applyNow` | Apply now | Faire une demande |
+| `emailQuote` | Email me this quote | M’envoyer cette estimation |
+| `emailQuoteHint` | We’ll email this estimate. This is not a credit application. | Nous vous enverrons cette estimation par courriel. Ce n’est pas une demande de crédit. |
+| `emailQuoteSubmit` | Email this quote | Envoyer cette estimation |
+| `emailQuoteConsent` | I agree to receive this quote by email. | J’accepte de recevoir cette estimation par courriel. |
+| `emailQuoteConsentRequired` | Please agree to receive this quote by email | Veuillez accepter de recevoir cette estimation par courriel |
+| `emailQuoteSent` | Quote sent | Estimation envoyée |
+| `emailQuoteSentBody` | Check your inbox for the estimate. | Consultez votre boîte de réception pour l’estimation. |
+| `emailQuoteSaved` | Quote saved | Estimation enregistrée |
+| `emailQuoteSavedBody` | We saved this estimate. The email could not be sent just now. | Nous avons enregistré cette estimation. Le courriel n’a pas pu être envoyé pour le moment. |
+| `emailQuoteNameRequired` | First and last name are required | Le prénom et le nom sont requis |
+| `phoneOptional` | Phone (optional) | Téléphone (facultatif) |
 | `applyCaption` | Apply online · Fast credit review · {tax} | Demande en ligne · Étude de crédit rapide · {tax} |
 | `quoteDisclosure` | Estimates only, on approved credit. Rate shown 7.99% APR; taxes extra; excess km charges as listed. No fee to apply. | Estimations seulement, sous réserve d’approbation de crédit. Taux indiqué : 7,99 % TAC ; plus taxes applicables ; frais de km excédentaires selon l’estimation. Aucuns frais pour faire une demande. |
 | `applicationN` | Application #{id} | Demande n° {id} |

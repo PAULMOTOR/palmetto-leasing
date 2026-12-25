@@ -534,10 +534,7 @@ export function InventoryPage({
 
       {landing === "home" ? (
       <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3 short:pt-2 short:pb-2">
-        <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase short:hidden">
-          {t("heroKicker")}
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl short:mt-0 short:text-xl">
+        <h1 className="font-display text-[1.05rem] leading-[1.25] font-medium tracking-tight text-fg sm:text-4xl short:text-xl">
           {t("heroTitle")}
         </h1>
         {welcomeOpen ? (
@@ -555,32 +552,28 @@ export function InventoryPage({
             </button>
           </div>
         ) : null}
-        <p className="mt-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
-          {isPhoneLineOpen() ? (
-            <>
-              {t("notSure")}{" "}
-              <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
-                {t("call")}
-              </a>
-              {advisorWhatsApp ? (
-                <>
-                  {` ${t("or")} `}
-                  <a
-                    href={advisorWhatsApp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-fg underline-offset-2 hover:underline"
-                  >
-                    WhatsApp
-                  </a>
-                </>
-              ) : null}
-              {` ${t("anAdvisor")}`}
-            </>
-          ) : (
-            t("questionsOnline")
-          )}
-        </p>
+        {isPhoneLineOpen() ? (
+          <p className="mt-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
+            {t("notSure")}{" "}
+            <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
+              {t("call")}
+            </a>
+            {advisorWhatsApp ? (
+              <>
+                {` ${t("or")} `}
+                <a
+                  href={advisorWhatsApp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-fg underline-offset-2 hover:underline"
+                >
+                  WhatsApp
+                </a>
+              </>
+            ) : null}
+            {` ${t("anAdvisor")}`}
+          </p>
+        ) : null}
       </section>
       ) : null}
 
@@ -641,10 +634,7 @@ export function InventoryPage({
           <p className="min-w-0 text-[13px] text-fg-muted">
             {loading
               ? t("loading")
-              : `${filteredCount} ${filteredCount === 1 ? t("availableVehicle") : t("availableVehicles")}`}
-            {hasFilters && catalogCount > 0 && filteredCount !== catalogCount ? (
-              <span className="text-fg-subtle"> · {t("ofCatalog", { n: catalogCount })}</span>
-            ) : null}
+              : t("carsOfCatalog", { shown: filteredCount, total: catalogCount || filteredCount })}
             {!loading && filteredCount > pageSize ? (
               <span className="text-fg-subtle">
                 {" "}

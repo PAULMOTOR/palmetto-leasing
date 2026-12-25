@@ -57,6 +57,7 @@ Production (and Preview if you want):
 | `VITE_CLARITY_ID` | Optional | Clarity project id | Microsoft Clarity, still env-gated |
 | `AD_LEAD_ALERT_TO` | Optional | `jeremy@…,guillaume@…` | Comma-separated. Unset = store sessions, send no email |
 | `AD_LEAD_ALERTS` | Optional | `instant` | `off`, `instant`, or `digest` (8am ET). Auto-digest after 50 emails/day |
+| `QUOTE_LEAD_CRM_TO` | Optional | `client@paulmotorcompany.com` | CRM email-lead intake for shopper quote emails. Lead mail also goes to `AD_LEAD_ALERT_TO` |
 
 ### Do **not** set on this project
 

@@ -23,6 +23,7 @@ import {
   writeShopperProvince,
 } from "@/lib/leasing/shopper-province";
 import { ProvincePill, ProvinceSelect } from "@/components/inventory/province-select";
+import { EmailQuoteDone, EmailQuoteForm } from "@/components/inventory/email-quote-form";
 import { getVehicleGallery, submitLeaseQuote } from "@/lib/leasing/queries";
 import {
   buildVehicleGalleryPool,
@@ -338,7 +339,7 @@ export function VehicleQuotePanel({
     setDownRate((r) => Math.min(MAX_DOWN_RATE, Math.max(floor, r)));
     setKmPerYear(BASE_KM_PER_YEAR);
   }, [vehicle.price_cents, vehicle.id]);
-  const [step, setStep] = useState<"quote" | "apply" | "done">("quote");
+  const [step, setStep] = useState<"quote" | "apply" | "email" | "done" | "email-done">("quote");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -353,6 +354,7 @@ export function VehicleQuotePanel({
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [leadId, setLeadId] = useState<string | number | null>(null);
+  const [quoteEmailed, setQuoteEmailed] = useState(false);
   const [gallery, setGallery] = useState<string[]>(() =>
     selectGalleryPhotos(
       buildVehicleGalleryPool({
@@ -891,19 +893,48 @@ export function VehicleQuotePanel({
     ) : null;
 
   const applyButton = (heightClass: string) => (
-    <button
-      type="button"
-      onClick={() => {
-        trackApplyStart();
-        setStep("apply");
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={() => setStep("email")}
+        className={cn(
+          "inline-flex min-w-0 flex-1 items-center justify-center rounded-full border border-border bg-surface px-2 text-center text-[12px] font-medium leading-tight text-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:bg-surface-2 active:scale-[0.98] sm:text-sm",
+          heightClass,
+        )}
+      >
+        {t("emailQuote")}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          trackApplyStart();
+          setStep("apply");
+        }}
+        className={cn(
+          "inline-flex min-w-0 flex-1 items-center justify-center rounded-full bg-fg px-2 text-center text-[12px] font-medium leading-tight text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98] sm:text-sm",
+          heightClass,
+        )}
+      >
+        {t("applyNow")}
+      </button>
+    </div>
+  );
+
+  const emailForm = (
+    <EmailQuoteForm
+      vehicleId={vehicle.id}
+      vehicleSlug={vehicle.slug}
+      termMonths={termMonths}
+      downPaymentRate={downRate}
+      kmPerYear={kmPerYear}
+      province={province}
+      onProvince={setProvince}
+      onBack={() => setStep("quote")}
+      onDone={(emailed) => {
+        setQuoteEmailed(emailed);
+        setStep("email-done");
       }}
-      className={cn(
-        "inline-flex w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98]",
-        heightClass,
-      )}
-    >
-      {t("applyNow")}
-    </button>
+    />
   );
 
   const applyCaption = (
@@ -989,6 +1020,10 @@ export function VehicleQuotePanel({
                 </>
               ) : step === "apply" ? (
                 applyForm
+              ) : step === "email" ? (
+                emailForm
+              ) : step === "email-done" ? (
+                <EmailQuoteDone emailed={quoteEmailed} />
               ) : (
                 doneBlock
               )}
@@ -1016,6 +1051,10 @@ export function VehicleQuotePanel({
             </>
           ) : step === "apply" ? (
             applyForm
+          ) : step === "email" ? (
+            emailForm
+          ) : step === "email-done" ? (
+            <EmailQuoteDone emailed={quoteEmailed} />
           ) : (
             doneBlock
           )}
