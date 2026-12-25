@@ -243,7 +243,7 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `faqQ5` | Are the quotes final? | Les estimations sont-elles finales ? |
 | `faqA5` | No. Quotes are estimates only, on approved credit. Final terms are only those in the signed lease. Taxes depend on the province you select. | Non. Les estimations sont indicatives seulement, sous réserve d’approbation de crédit. Les conditions finales sont uniquement celles du contrat signé. Les taxes dépendent de la province que vous sélectionnez. |
 | `faqQ6` | How can I reach Palmetto? | Comment joindre Palmetto ? |
-| `faqA6` | Call (514) 767-0126 or write to Paul Motor Leasing, 4009 Rue Verdun, Montreal, QC H4G 1L1. | Appelez au (514) 767-0126 ou écrivez à Paul Motor Leasing, 4009 Rue Verdun, Montréal, QC H4G 1L1. |
+| `faqA6` | Call (514) 767-0126 or write to 4009 Rue Verdun, Montreal, QC H4G 1L1. | Appelez au (514) 767-0126 ou écrivez au 4009 Rue Verdun, Montréal, QC H4G 1L1. |
 
 ## /fr/confidentialite
 
