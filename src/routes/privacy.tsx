@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
 import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
-import { telHref } from "@/lib/leasing/contact";
+import { isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
 import { hreflangLinks } from "@/lib/i18n/head";
 
 export const Route = createFileRoute("/privacy")({
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function PrivacyPage() {
+  const phoneOpen = isPhoneLineOpen();
   return (
     <LegalPage kicker="Palmetto" title="Privacy">
       <p>
@@ -29,10 +30,15 @@ function PrivacyPage() {
       <section>
         <h2 className="text-sm font-medium text-fg">Who we are</h2>
         <p className="mt-2">
-          {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}. Phone{" "}
-          <a href={telHref()} className="text-fg underline-offset-2 hover:underline">
-            {LEGAL_PHONE_DISPLAY}
-          </a>
+          {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}
+          {phoneOpen ? (
+            <>
+              . Phone{" "}
+              <a href={telHref()} className="text-fg underline-offset-2 hover:underline">
+                {LEGAL_PHONE_DISPLAY}
+              </a>
+            </>
+          ) : null}
           .
         </p>
       </section>
@@ -85,15 +91,17 @@ function PrivacyPage() {
           accept. You can change that later with Cookie settings in the footer.
         </p>
         <p className="mt-2">
-          Privacy officer: {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}, {LEGAL_PHONE_DISPLAY}. You may ask
-          to access or correct personal information we hold about you by calling that number or
-          writing to that address.
+          Privacy officer: {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}
+          {phoneOpen ? `, ${LEGAL_PHONE_DISPLAY}` : ""}. You may ask to access or correct personal
+          information we hold about you by {phoneOpen ? "calling that number or " : ""}writing to
+          that address.
         </p>
       </section>
       <section>
         <h2 className="text-sm font-medium text-fg">Contact</h2>
         <p className="mt-2">
-          Questions about privacy: {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}, {LEGAL_PHONE_DISPLAY}.
+          Questions about privacy: {LEGAL_ENTITY}, {LEGAL_ADDRESS_LINE}
+          {phoneOpen ? `, ${LEGAL_PHONE_DISPLAY}` : ""}.
         </p>
       </section>
     </LegalPage>

@@ -15,6 +15,7 @@ import { enqueueAdEvent } from "./beacon";
 import { ensureTrackSessionId } from "@/lib/ads/session";
 import { localeFromPath } from "@/lib/i18n/locale";
 import { landingVariant, type LandingVariant } from "./variant";
+import { isPhoneLineOpen } from "@/lib/leasing/contact";
 
 let pendingApplyTransactionId = "";
 
@@ -154,6 +155,7 @@ export async function trackApplySubmit(input: {
 }
 
 export function trackCallClick(): void {
+  if (!isPhoneLineOpen()) return;
   trackEvent("call_click");
 }
 

@@ -22,8 +22,8 @@ test("consumer copy drops 1918 heritage and division lockup", () => {
     assert.equal(/1918/.test(text), false, `${file} still mentions 1918`);
     assert.equal(/division of Paul Motor/i.test(text), false, `${file} still uses division lockup`);
     if (file.endsWith("header.tsx")) {
-      assert.match(text, /POWERED_BY_LINE/);
-      assert.equal(/Paul Motor/.test(text), false, "header should use the powered-by constant");
+      assert.equal(/POWERED_BY_LINE|Powered by|Propulsé par/.test(text), false, "header should not show powered-by");
+      assert.equal(/Paul Motor/.test(text), false, "header should not mention Paul Motor");
     } else if (file.endsWith("footer.tsx")) {
       assert.match(text, /LEGAL_LESSOR_LINE/);
       assert.equal(/Paul Motor/.test(text), false, "footer should use the legal-lessor constant");
@@ -39,6 +39,6 @@ test("Paul Motor lines live in config constants", () => {
   const footer = readFileSync(new URL("src/components/layout/footer.tsx", root), "utf8");
   assert.match(brand, /export const POWERED_BY_LINE = "Powered by Paul Motor Leasing"/);
   assert.match(brand, /export const LEGAL_LESSOR_LINE = "Leases are provided by Paul Motor Leasing"/);
-  assert.match(header, /POWERED_BY_LINE/);
+  assert.equal(/POWERED_BY_LINE/.test(header), false);
   assert.match(footer, /LEGAL_LESSOR_LINE/);
 });

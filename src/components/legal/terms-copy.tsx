@@ -1,5 +1,6 @@
 import { LegalPage } from "@/components/layout/legal-page";
 import { LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
+import { isPhoneLineOpen } from "@/lib/leasing/contact";
 import { PUBLIC_APR_PCT } from "@/lib/leasing/public-quote";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -20,7 +21,8 @@ export function TermsCopy() {
         <li>{t("termsFee")}</li>
       </ul>
       <p>
-        {LEGAL_ENTITY}, {t("footerAddress")}, {LEGAL_PHONE_DISPLAY}
+        {LEGAL_ENTITY}, {t("footerAddress")}
+        {isPhoneLineOpen() ? `, ${LEGAL_PHONE_DISPLAY}` : ""}
       </p>
       <p>{t("quoteDisclosure")}</p>
     </LegalPage>

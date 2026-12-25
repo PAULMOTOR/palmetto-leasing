@@ -7,6 +7,7 @@ import { enqueueAdEvent, rememberAbandonField, startAdTrackingLifecycle } from "
 import { sanitizeFieldName } from "@/lib/ads/session";
 import { rememberLandingVariant } from "@/lib/analytics/variant";
 import { slugFromVehiclePath } from "@/lib/leasing/vehicle-path";
+import { isPhoneLineOpen } from "@/lib/leasing/contact";
 import { useConsent } from "@/lib/consent/context";
 
 export function AnalyticsBoot() {
@@ -56,7 +57,7 @@ export function AnalyticsBoot() {
       const link = target.closest("a");
       if (!link) return;
       const href = link.getAttribute("href") || "";
-      if (href.startsWith("tel:")) trackCallClick();
+      if (href.startsWith("tel:") && isPhoneLineOpen()) trackCallClick();
       if (/wa\.me|whatsapp\.com/i.test(href)) trackWhatsappClick();
     };
     document.addEventListener("click", onClick);

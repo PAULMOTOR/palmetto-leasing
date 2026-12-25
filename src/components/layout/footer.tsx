@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LEGAL_LESSOR_LINE } from "@/lib/brand";
-import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
-import { FOOTER_IDENTITY_LINE, LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
+import { CONTACT, isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
+import { FOOTER_IDENTITY_LINE, LEGAL_ADDRESS_LINE, LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
 import { useConsent } from "@/lib/consent/context";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -9,10 +9,13 @@ export function Footer() {
   const wa = whatsappHref();
   const { region, openBanner } = useConsent();
   const { t, locale, pagePath } = useI18n();
+  const phoneOpen = isPhoneLineOpen();
   const identity =
     locale === "fr"
-      ? `${LEGAL_ENTITY} · ${t("footerAddress")} · ${LEGAL_PHONE_DISPLAY}`
-      : FOOTER_IDENTITY_LINE;
+      ? `${LEGAL_ENTITY} · ${t("footerAddress")}${phoneOpen ? ` · ${LEGAL_PHONE_DISPLAY}` : ""}`
+      : phoneOpen
+        ? FOOTER_IDENTITY_LINE
+        : `${LEGAL_ENTITY} · ${LEGAL_ADDRESS_LINE}`;
   return (
     <footer className="mt-auto border-t border-border/60 py-8">
       <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-3 px-4 text-center sm:px-6">
@@ -27,24 +30,28 @@ export function Footer() {
           Palmetto
         </p>
         <p className="text-[12px] text-fg-muted">{identity}</p>
-        <p className="text-[12px] text-fg-muted">
-          <a href={telHref()} className="transition-colors hover:text-fg">
-            {CONTACT.phoneDisplay}
-          </a>
-          {wa ? (
-            <>
-              <span className="mx-2 text-fg-subtle">·</span>
-              <a
-                href={wa}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-fg"
-              >
-                WhatsApp
+        {phoneOpen || wa ? (
+          <p className="text-[12px] text-fg-muted">
+            {phoneOpen ? (
+              <a href={telHref()} className="transition-colors hover:text-fg">
+                {CONTACT.phoneDisplay}
               </a>
-            </>
-          ) : null}
-        </p>
+            ) : null}
+            {wa ? (
+              <>
+                {phoneOpen ? <span className="mx-2 text-fg-subtle">·</span> : null}
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:text-fg"
+                >
+                  WhatsApp
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
           <Link to={pagePath("howItWorks")} className="transition-colors hover:text-fg">
             {t("howItWorks")}

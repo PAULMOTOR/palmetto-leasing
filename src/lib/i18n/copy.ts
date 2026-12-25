@@ -33,7 +33,10 @@ const EN = {
   dealerLogin: "Dealer Login",
   footerEstimates: "Quotes are estimates · Final terms subject to credit approval · plus applicable tax",
   lessorLine: "Leases are provided by Paul Motor Leasing",
-  poweredBy: "Powered by Paul Motor Leasing",
+  holidayClosureNote:
+    "Our team is away for the holidays until January 4. Apply or request a quote online and we'll get back to you first thing.",
+  faqA6Closed: "Write to Paul Motor Leasing, 4009 Rue Verdun, Montreal, QC H4G 1L1, or apply online.",
+  questionsOnline: "Questions? Apply or request a quote online.",
   footerAddress: "4009 Rue Verdun, Montreal, QC H4G 1L1",
   heroKicker: "Secure application · Fast credit review · Canada-wide leasing",
   heroTitle: "Lease a luxury, exotic, or collector car in Canada.",
@@ -221,6 +224,9 @@ const EN = {
   privacyOfficer:
     "Privacy officer: {entity}, {address}, {phone}. You may ask to access or correct personal information we hold about you by calling that number or writing to that address.",
   privacyContact: "Questions about privacy: {entity}, {address}, {phone}.",
+  privacyOfficerClosed:
+    "Privacy officer: {entity}, {address}. You may ask to access or correct personal information we hold about you by writing to that address.",
+  privacyContactClosed: "Questions about privacy: {entity}, {address}.",
   termsTitle: "Terms | Palmetto Leasing",
   termsDescription: "Quote and listing terms for Palmetto leasing estimates.",
   termsIntro:
@@ -325,7 +331,11 @@ const FR: Record<CopyKey, string> = {
   footerEstimates:
     "Les estimations sont indicatives · Les conditions finales sont sous réserve d’approbation de crédit · plus taxes applicables",
   lessorLine: "Les contrats de crédit-bail sont offerts par Paul Motor Leasing",
-  poweredBy: "Propulsé par Paul Motor Leasing",
+  holidayClosureNote:
+    "Notre équipe est en congé jusqu’au 4 janvier. Faites votre demande en ligne et nous vous répondrons dès notre retour.",
+  faqA6Closed:
+    "Écrivez à Paul Motor Leasing, 4009 Rue Verdun, Montréal, QC H4G 1L1, ou faites votre demande en ligne.",
+  questionsOnline: "Des questions ? Faites votre demande ou demandez une estimation en ligne.",
   footerAddress: "4009 Rue Verdun, Montréal, QC H4G 1L1",
   heroKicker: "Demande sécurisée · Étude de crédit rapide · Crédit-bail partout au Canada",
   heroTitle: "Prenez en crédit-bail une voiture de luxe, exotique ou de collection au Canada.",
@@ -517,6 +527,9 @@ const FR: Record<CopyKey, string> = {
   privacyOfficer:
     "Responsable de la protection des renseignements personnels : {entity}, {address}, {phone}. Vous pouvez demander l’accès ou la correction des renseignements personnels que nous détenons à votre sujet en appelant ce numéro ou en écrivant à cette adresse.",
   privacyContact: "Questions sur la confidentialité : {entity}, {address}, {phone}.",
+  privacyOfficerClosed:
+    "Responsable de la protection des renseignements personnels : {entity}, {address}. Vous pouvez demander l’accès ou la correction des renseignements personnels que nous détenons à votre sujet en écrivant à cette adresse.",
+  privacyContactClosed: "Questions sur la confidentialité : {entity}, {address}.",
   termsTitle: "Conditions | Palmetto",
   termsDescription: "Conditions des estimations et des annonces de crédit-bail Palmetto.",
   termsIntro:
@@ -631,7 +644,7 @@ export const COPY_GROUPS: { page: string; keys: CopyKey[] }[] = [
       "languageFr",
       "languageEn",
       "languageSwitch",
-      "poweredBy",
+      "holidayClosureNote",
     ],
   },
   {

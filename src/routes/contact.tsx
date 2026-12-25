@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
-import { CONTACT, telHref, whatsappHref } from "@/lib/leasing/contact";
+import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
+import { CONTACT, isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY } from "@/lib/leasing/legal";
 import { hreflangLinks } from "@/lib/i18n/head";
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const wa = whatsappHref();
+  const phoneOpen = isPhoneLineOpen();
   return (
     <LegalPage kicker="Palmetto" title="Contact">
       <p>
@@ -27,12 +29,23 @@ function ContactPage() {
         <br />
         {LEGAL_ADDRESS_LINE}
       </p>
-      <p>
-        Phone:{" "}
-        <a href={telHref()} className="text-fg underline-offset-2 hover:underline">
-          {CONTACT.phoneDisplay}
-        </a>
-      </p>
+      {phoneOpen ? (
+        <p>
+          Phone:{" "}
+          <a href={telHref()} className="text-fg underline-offset-2 hover:underline">
+            {CONTACT.phoneDisplay}
+          </a>
+        </p>
+      ) : (
+        <>
+          <HolidayClosureNote />
+          <p>
+            <Link to="/" className="text-fg underline-offset-2 hover:underline">
+              Browse inventory
+            </Link>
+          </p>
+        </>
+      )}
       {wa ? (
         <p>
           WhatsApp:{" "}

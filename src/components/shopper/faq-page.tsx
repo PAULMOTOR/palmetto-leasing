@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n/context";
+import { isPhoneLineOpen } from "@/lib/leasing/contact";
 
 export function FaqPage() {
   const { t, homePath } = useI18n();
@@ -9,7 +10,7 @@ export function FaqPage() {
     { q: t("faqQ3"), a: t("faqA3") },
     { q: t("faqQ4"), a: t("faqA4") },
     { q: t("faqQ5"), a: t("faqA5") },
-    { q: t("faqQ6"), a: t("faqA6") },
+    { q: t("faqQ6"), a: isPhoneLineOpen() ? t("faqA6") : t("faqA6Closed") },
   ];
   return (
     <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">

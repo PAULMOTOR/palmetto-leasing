@@ -12,7 +12,7 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   type QuoteSettings,
 } from "@/lib/leasing/calc";
-import { telHref, whatsappHref } from "@/lib/leasing/contact";
+import { isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
@@ -500,24 +500,30 @@ export function InventoryPage({
           </div>
         ) : null}
         <p className="mt-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
-          {t("notSure")}{" "}
-          <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
-            {t("call")}
-          </a>
-          {advisorWhatsApp ? (
+          {isPhoneLineOpen() ? (
             <>
-              {` ${t("or")} `}
-              <a
-                href={advisorWhatsApp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-fg underline-offset-2 hover:underline"
-              >
-                WhatsApp
+              {t("notSure")}{" "}
+              <a href={telHref()} className="font-medium text-fg underline-offset-2 hover:underline">
+                {t("call")}
               </a>
+              {advisorWhatsApp ? (
+                <>
+                  {` ${t("or")} `}
+                  <a
+                    href={advisorWhatsApp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-fg underline-offset-2 hover:underline"
+                  >
+                    WhatsApp
+                  </a>
+                </>
+              ) : null}
+              {` ${t("anAdvisor")}`}
             </>
-          ) : null}
-          {` ${t("anAdvisor")}`}
+          ) : (
+            t("questionsOnline")
+          )}
         </p>
       </section>
       ) : null}
