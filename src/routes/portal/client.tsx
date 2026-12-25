@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** Client area retired — Login is dealer portal and admin only. */
+/** Client area retired. */
 export const Route = createFileRoute("/portal/client")({
   beforeLoad: () => {
-    throw redirect({ to: "/login" });
+    throw redirect({ href: "/", statusCode: 301 });
   },
 });

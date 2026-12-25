@@ -13,6 +13,7 @@ import { Route as ShopperRouteImport } from './routes/_shopper'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CrmRouteImport } from './routes/crm'
+import { Route as DeskRouteImport } from './routes/desk'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FrRouteImport } from './routes/fr'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
@@ -24,7 +25,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WhyLeaseRouteImport } from './routes/why-lease'
 import { Route as ShopperIndexRouteImport } from './routes/_shopper.index'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
-import { Route as DeskSlugRouteImport } from './routes/desk/$slug'
+import { Route as DeskSplatRouteImport } from './routes/desk.$'
 import { Route as FrShopperRouteImport } from './routes/fr._shopper'
 import { Route as FrConditionsRouteImport } from './routes/fr.conditions'
 import { Route as FrConfidentialiteRouteImport } from './routes/fr.confidentialite'
@@ -50,14 +51,9 @@ import { Route as ApiCronCrawlRouteImport } from './routes/api/cron/crawl'
 import { Route as ApiCronLiveRerenderRouteImport } from './routes/api/cron/live-rerender'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiThumbIdRouteImport } from './routes/api/thumb.$id'
-import { Route as DeskSlugIndexRouteImport } from './routes/desk/$slug/index'
-import { Route as DeskSlugDealsRouteImport } from './routes/desk/$slug/deals'
-import { Route as DeskSlugNewRouteImport } from './routes/desk/$slug/new'
-import { Route as DeskSlugPeopleRouteImport } from './routes/desk/$slug/people'
 import { Route as FrShopperIndexRouteImport } from './routes/fr._shopper.index'
 import { Route as FrLpHeritageRouteImport } from './routes/fr.lp.heritage'
 import { Route as FrVehiculeSlugRouteImport } from './routes/fr.vehicule.$slug'
-import { Route as DeskSlugDealsIdRouteImport } from './routes/desk/$slug/deals_.$id'
 import { Route as FrShopperVehicleSlugRouteImport } from './routes/fr._shopper.vehicle.$slug'
 
 const ShopperRoute = ShopperRouteImport.update({
@@ -77,6 +73,11 @@ const ContactRoute = ContactRouteImport.update({
 const CrmRoute = CrmRouteImport.update({
   id: '/crm',
   path: '/crm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeskRoute = DeskRouteImport.update({
+  id: '/desk',
+  path: '/desk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -134,10 +135,10 @@ const ApiTrackRoute = ApiTrackRouteImport.update({
   path: '/api/track',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DeskSlugRoute = DeskSlugRouteImport.update({
-  id: '/desk/$slug',
-  path: '/desk/$slug',
-  getParentRoute: () => rootRouteImport,
+const DeskSplatRoute = DeskSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => DeskRoute,
 } as any)
 const FrShopperRoute = FrShopperRouteImport.update({
   id: '/_shopper',
@@ -263,26 +264,6 @@ const ApiThumbIdRoute = ApiThumbIdRouteImport.update({
   path: '/api/thumb/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DeskSlugIndexRoute = DeskSlugIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => DeskSlugRoute,
-} as any)
-const DeskSlugDealsRoute = DeskSlugDealsRouteImport.update({
-  id: '/deals',
-  path: '/deals',
-  getParentRoute: () => DeskSlugRoute,
-} as any)
-const DeskSlugNewRoute = DeskSlugNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => DeskSlugRoute,
-} as any)
-const DeskSlugPeopleRoute = DeskSlugPeopleRouteImport.update({
-  id: '/people',
-  path: '/people',
-  getParentRoute: () => DeskSlugRoute,
-} as any)
 const FrShopperIndexRoute = FrShopperIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -298,11 +279,6 @@ const FrVehiculeSlugRoute = FrVehiculeSlugRouteImport.update({
   path: '/vehicule/$slug',
   getParentRoute: () => FrRoute,
 } as any)
-const DeskSlugDealsIdRoute = DeskSlugDealsIdRouteImport.update({
-  id: '/deals_/$id',
-  path: '/deals/$id',
-  getParentRoute: () => DeskSlugRoute,
-} as any)
 const FrShopperVehicleSlugRoute = FrShopperVehicleSlugRouteImport.update({
   id: '/vehicle/$slug',
   path: '/vehicle/$slug',
@@ -314,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/desk': typeof DeskRouteWithChildren
   '/faq': typeof FaqRoute
   '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
@@ -324,7 +301,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
-  '/desk/$slug': typeof DeskSlugRouteWithChildren
+  '/desk/$': typeof DeskSplatRoute
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
   '/fr/contact': typeof FrContactRoute
@@ -349,20 +326,16 @@ export interface FileRoutesByFullPath {
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
-  '/desk/$slug/deals': typeof DeskSlugDealsRoute
-  '/desk/$slug/new': typeof DeskSlugNewRoute
-  '/desk/$slug/people': typeof DeskSlugPeopleRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
-  '/desk/$slug/': typeof DeskSlugIndexRoute
   '/fr/': typeof FrShopperIndexRoute
-  '/desk/$slug/deals/$id': typeof DeskSlugDealsIdRoute
   '/fr/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/desk': typeof DeskRouteWithChildren
   '/faq': typeof FaqRoute
   '/fr': typeof FrShopperIndexRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -373,6 +346,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
+  '/desk/$': typeof DeskSplatRoute
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
   '/fr/contact': typeof FrContactRoute
@@ -398,13 +372,8 @@ export interface FileRoutesByTo {
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
-  '/desk/$slug/deals': typeof DeskSlugDealsRoute
-  '/desk/$slug/new': typeof DeskSlugNewRoute
-  '/desk/$slug/people': typeof DeskSlugPeopleRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
-  '/desk/$slug': typeof DeskSlugIndexRoute
-  '/desk/$slug/deals/$id': typeof DeskSlugDealsIdRoute
   '/fr/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRoutesById {
@@ -413,6 +382,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
+  '/desk': typeof DeskRouteWithChildren
   '/faq': typeof FaqRoute
   '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
@@ -423,7 +393,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/why-lease': typeof WhyLeaseRoute
   '/api/track': typeof ApiTrackRoute
-  '/desk/$slug': typeof DeskSlugRouteWithChildren
+  '/desk/$': typeof DeskSplatRoute
   '/fr/_shopper': typeof FrShopperRouteWithChildren
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
@@ -450,14 +420,9 @@ export interface FileRoutesById {
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
-  '/desk/$slug/deals': typeof DeskSlugDealsRoute
-  '/desk/$slug/new': typeof DeskSlugNewRoute
-  '/desk/$slug/people': typeof DeskSlugPeopleRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
-  '/desk/$slug/': typeof DeskSlugIndexRoute
   '/fr/_shopper/': typeof FrShopperIndexRoute
-  '/desk/$slug/deals_/$id': typeof DeskSlugDealsIdRoute
   '/fr/_shopper/vehicle/$slug': typeof FrShopperVehicleSlugRoute
 }
 export interface FileRouteTypes {
@@ -467,6 +432,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/desk'
     | '/faq'
     | '/fr'
     | '/how-it-works'
@@ -477,7 +443,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/why-lease'
     | '/api/track'
-    | '/desk/$slug'
+    | '/desk/$'
     | '/fr/conditions'
     | '/fr/confidentialite'
     | '/fr/contact'
@@ -502,20 +468,16 @@ export interface FileRouteTypes {
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
-    | '/desk/$slug/deals'
-    | '/desk/$slug/new'
-    | '/desk/$slug/people'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
-    | '/desk/$slug/'
     | '/fr/'
-    | '/desk/$slug/deals/$id'
     | '/fr/vehicle/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/desk'
     | '/faq'
     | '/fr'
     | '/how-it-works'
@@ -526,6 +488,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/why-lease'
     | '/api/track'
+    | '/desk/$'
     | '/fr/conditions'
     | '/fr/confidentialite'
     | '/fr/contact'
@@ -551,13 +514,8 @@ export interface FileRouteTypes {
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
-    | '/desk/$slug/deals'
-    | '/desk/$slug/new'
-    | '/desk/$slug/people'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
-    | '/desk/$slug'
-    | '/desk/$slug/deals/$id'
     | '/fr/vehicle/$slug'
   id:
     | '__root__'
@@ -565,6 +523,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/contact'
     | '/crm'
+    | '/desk'
     | '/faq'
     | '/fr'
     | '/how-it-works'
@@ -575,7 +534,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/why-lease'
     | '/api/track'
-    | '/desk/$slug'
+    | '/desk/$'
     | '/fr/_shopper'
     | '/fr/conditions'
     | '/fr/confidentialite'
@@ -602,14 +561,9 @@ export interface FileRouteTypes {
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
     | '/api/thumb/$id'
-    | '/desk/$slug/deals'
-    | '/desk/$slug/new'
-    | '/desk/$slug/people'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
-    | '/desk/$slug/'
     | '/fr/_shopper/'
-    | '/desk/$slug/deals_/$id'
     | '/fr/_shopper/vehicle/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -618,6 +572,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ContactRoute: typeof ContactRoute
   CrmRoute: typeof CrmRoute
+  DeskRoute: typeof DeskRouteWithChildren
   FaqRoute: typeof FaqRoute
   FrRoute: typeof FrRouteWithChildren
   HowItWorksRoute: typeof HowItWorksRoute
@@ -628,7 +583,6 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WhyLeaseRoute: typeof WhyLeaseRoute
   ApiTrackRoute: typeof ApiTrackRoute
-  DeskSlugRoute: typeof DeskSlugRouteWithChildren
   LeaseSlugRoute: typeof LeaseSlugRoute
   LpHeritageRoute: typeof LpHeritageRoute
   PortalClientRoute: typeof PortalClientRoute
@@ -677,6 +631,13 @@ declare module '@tanstack/react-router' {
       path: '/crm'
       fullPath: '/crm'
       preLoaderRoute: typeof CrmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desk': {
+      id: '/desk'
+      path: '/desk'
+      fullPath: '/desk'
+      preLoaderRoute: typeof DeskRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -756,12 +717,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/desk/$slug': {
-      id: '/desk/$slug'
-      path: '/desk/$slug'
-      fullPath: '/desk/$slug'
-      preLoaderRoute: typeof DeskSlugRouteImport
-      parentRoute: typeof rootRouteImport
+    '/desk/$': {
+      id: '/desk/$'
+      path: '/$'
+      fullPath: '/desk/$'
+      preLoaderRoute: typeof DeskSplatRouteImport
+      parentRoute: typeof DeskRoute
     }
     '/fr/_shopper': {
       id: '/fr/_shopper'
@@ -938,34 +899,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiThumbIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/desk/$slug/': {
-      id: '/desk/$slug/'
-      path: '/'
-      fullPath: '/desk/$slug/'
-      preLoaderRoute: typeof DeskSlugIndexRouteImport
-      parentRoute: typeof DeskSlugRoute
-    }
-    '/desk/$slug/deals': {
-      id: '/desk/$slug/deals'
-      path: '/deals'
-      fullPath: '/desk/$slug/deals'
-      preLoaderRoute: typeof DeskSlugDealsRouteImport
-      parentRoute: typeof DeskSlugRoute
-    }
-    '/desk/$slug/new': {
-      id: '/desk/$slug/new'
-      path: '/new'
-      fullPath: '/desk/$slug/new'
-      preLoaderRoute: typeof DeskSlugNewRouteImport
-      parentRoute: typeof DeskSlugRoute
-    }
-    '/desk/$slug/people': {
-      id: '/desk/$slug/people'
-      path: '/people'
-      fullPath: '/desk/$slug/people'
-      preLoaderRoute: typeof DeskSlugPeopleRouteImport
-      parentRoute: typeof DeskSlugRoute
-    }
     '/fr/_shopper/': {
       id: '/fr/_shopper/'
       path: '/'
@@ -986,13 +919,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/fr/vehicule/$slug'
       preLoaderRoute: typeof FrVehiculeSlugRouteImport
       parentRoute: typeof FrRoute
-    }
-    '/desk/$slug/deals_/$id': {
-      id: '/desk/$slug/deals_/$id'
-      path: '/deals/$id'
-      fullPath: '/desk/$slug/deals/$id'
-      preLoaderRoute: typeof DeskSlugDealsIdRouteImport
-      parentRoute: typeof DeskSlugRoute
     }
     '/fr/_shopper/vehicle/$slug': {
       id: '/fr/_shopper/vehicle/$slug'
@@ -1016,6 +942,16 @@ const ShopperRouteChildren: ShopperRouteChildren = {
 
 const ShopperRouteWithChildren =
   ShopperRoute._addFileChildren(ShopperRouteChildren)
+
+interface DeskRouteChildren {
+  DeskSplatRoute: typeof DeskSplatRoute
+}
+
+const DeskRouteChildren: DeskRouteChildren = {
+  DeskSplatRoute: DeskSplatRoute,
+}
+
+const DeskRouteWithChildren = DeskRoute._addFileChildren(DeskRouteChildren)
 
 interface FrShopperRouteChildren {
   FrShopperIndexRoute: typeof FrShopperIndexRoute
@@ -1055,31 +991,12 @@ const FrRouteChildren: FrRouteChildren = {
 
 const FrRouteWithChildren = FrRoute._addFileChildren(FrRouteChildren)
 
-interface DeskSlugRouteChildren {
-  DeskSlugDealsRoute: typeof DeskSlugDealsRoute
-  DeskSlugNewRoute: typeof DeskSlugNewRoute
-  DeskSlugPeopleRoute: typeof DeskSlugPeopleRoute
-  DeskSlugIndexRoute: typeof DeskSlugIndexRoute
-  DeskSlugDealsIdRoute: typeof DeskSlugDealsIdRoute
-}
-
-const DeskSlugRouteChildren: DeskSlugRouteChildren = {
-  DeskSlugDealsRoute: DeskSlugDealsRoute,
-  DeskSlugNewRoute: DeskSlugNewRoute,
-  DeskSlugPeopleRoute: DeskSlugPeopleRoute,
-  DeskSlugIndexRoute: DeskSlugIndexRoute,
-  DeskSlugDealsIdRoute: DeskSlugDealsIdRoute,
-}
-
-const DeskSlugRouteWithChildren = DeskSlugRoute._addFileChildren(
-  DeskSlugRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   ShopperRoute: ShopperRouteWithChildren,
   AdminRoute: AdminRoute,
   ContactRoute: ContactRoute,
   CrmRoute: CrmRoute,
+  DeskRoute: DeskRouteWithChildren,
   FaqRoute: FaqRoute,
   FrRoute: FrRouteWithChildren,
   HowItWorksRoute: HowItWorksRoute,
@@ -1090,7 +1007,6 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WhyLeaseRoute: WhyLeaseRoute,
   ApiTrackRoute: ApiTrackRoute,
-  DeskSlugRoute: DeskSlugRouteWithChildren,
   LeaseSlugRoute: LeaseSlugRoute,
   LpHeritageRoute: LpHeritageRoute,
   PortalClientRoute: PortalClientRoute,
