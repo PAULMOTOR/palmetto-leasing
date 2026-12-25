@@ -717,11 +717,56 @@ export const getNewExoticLanding = createServerFn({ method: "GET" })
       const adSafe = await requestAdSafe(data.adSafe);
       const { loadShopperCandidates, loadCardsByIds } = await import("./shopper-inventory");
       const { filterAdSafeListings } = await import("./ad-safe");
-      const catalog = filterAdSafeListings(await loadShopperCandidates(sql), adSafe);
-      const cards = await loadCardsByIds(
-        sql,
-        catalog.map((row) => row.id),
-        (row) => toCard(row, quoteSettings),
+      let catalog = filterAdSafeListings(await loadShopperCandidates(sql), adSafe);
+      // Local preview can crawl listings before studio tiles exist. Production
+      // already has a studio catalog, so this path stays off there.
+      let photoFallback = false;
+      if (!catalog.length) {
+        const { isShopperEligible } = await import("./screening");
+        const { listingHasActualDealerPhotos, isPlaceholderListing } = await import("@/lib/imagine/thumb-source");
+        const rows = await sql.query<{
+          id: string;
+          year: number;
+          make: string;
+          model: string;
+          trim: string;
+          mileage: number;
+          price_cents: number;
+          currency: string;
+          description: string;
+          specs_json: string;
+          photo_urls: string;
+          dealer_listing_url: string;
+          slug: string;
+        }>(
+          `select v.id, v.year, v.make, v.model, v.trim, v.mileage, v.price_cents, v.currency,
+                  v.description, v.specs_json, v.photo_urls, v.dealer_listing_url, v.slug
+           from vehicles v
+           join dealerships d on d.id = v.dealership_id
+           where v.status = 'active' and d.active = true and v.price_cents > $1`,
+          [15000000],
+        );
+        catalog = filterAdSafeListings(
+          rows.filter((row) => {
+            if (!isShopperEligible(row)) return false;
+            return listingHasActualDealerPhotos(parsePhotos(row.photo_urls || ""), {
+              placeholder: isPlaceholderListing(row.specs_json),
+            });
+          }),
+          adSafe,
+        ) as typeof catalog;
+        photoFallback = catalog.length > 0;
+      }
+      const cards = (
+        await loadCardsByIds(
+          sql,
+          catalog.map((row) => row.id),
+          (row) => toCard(row, quoteSettings),
+        )
+      ).map((card) =>
+        photoFallback && !card.thumbnail_url && card.photos[0]
+          ? { ...card, thumbnail_url: card.photos[0] }
+          : card,
       );
       return {
         ...selectNewExoticLanding({

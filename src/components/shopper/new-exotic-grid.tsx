@@ -121,11 +121,11 @@ export function NewExoticGrid({
                   setHintOpen(false);
                   writeShopperViewHintLargeSeen();
                 }}
-                className="absolute top-full left-0 z-20 mt-2 w-52 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left text-[12px] leading-snug text-fg shadow-[var(--shadow-card)]"
+                className="absolute top-full right-0 z-20 mt-2 w-52 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left text-[12px] leading-snug text-fg shadow-[var(--shadow-card)]"
               >
                 <span
                   aria-hidden
-                  className="absolute -top-1.5 left-3 size-2.5 rotate-45 border-t border-l border-border bg-surface"
+                  className="absolute -top-1.5 left-4 size-2.5 rotate-45 border-t border-l border-border bg-surface"
                 />
                 {t("viewToggleHintLarge")}
               </button>
