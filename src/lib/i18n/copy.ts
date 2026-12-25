@@ -33,8 +33,6 @@ const EN = {
   dealerLogin: "Dealer Login",
   footerEstimates: "Quotes are estimates · Final terms subject to credit approval · plus applicable tax",
   lessorLine: "Leases are provided by Paul Motor Leasing",
-  holidayClosureNote:
-    "Our team is away for the holidays until January 4. Apply or request a quote online and we'll get back to you first thing.",
   faqA6Closed: "Write to Paul Motor Leasing, 4009 Rue Verdun, Montreal, QC H4G 1L1, or apply online.",
   questionsOnline: "Questions? Apply or request a quote online.",
   footerAddress: "4009 Rue Verdun, Montreal, QC H4G 1L1",
@@ -335,8 +333,6 @@ const FR: Record<CopyKey, string> = {
   footerEstimates:
     "Les estimations sont indicatives · Les conditions finales sont sous réserve d’approbation de crédit · plus taxes applicables",
   lessorLine: "Les contrats de crédit-bail sont offerts par Paul Motor Leasing",
-  holidayClosureNote:
-    "Notre équipe est en congé jusqu’au 4 janvier. Faites votre demande en ligne et nous vous répondrons dès notre retour.",
   faqA6Closed:
     "Écrivez à Paul Motor Leasing, 4009 Rue Verdun, Montréal, QC H4G 1L1, ou faites votre demande en ligne.",
   questionsOnline: "Des questions ? Faites votre demande ou demandez une estimation en ligne.",
@@ -653,7 +649,6 @@ export const COPY_GROUPS: { page: string; keys: CopyKey[] }[] = [
       "languageEn",
       "languageSwitch",
       "languageFooter",
-      "holidayClosureNote",
     ],
   },
   {

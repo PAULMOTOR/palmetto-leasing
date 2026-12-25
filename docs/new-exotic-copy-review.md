@@ -23,7 +23,6 @@ Terminology: lease/leasing is always **crédit-bail**. Never use location or lou
 | `pointReview` | Fast credit review by our team | Étude de crédit rapide par notre équipe |
 | `requestQuote` | Request a quote | Demander une estimation |
 | `call` | Call | Appelez |
-| `holidayClosureNote` (shared) | Our team is away for the holidays until January 4. Apply or request a quote online and we'll get back to you first thing. | Notre équipe est en congé jusqu’au 4 janvier. Faites votre demande en ligne et nous vous répondrons dès notre retour. |
 | `brandsNav` | Choose a brand | Choisir une marque |
 | `formTitle` | Request a quote | Demander une estimation |
 | `formLead` | Tell us what you are looking for. This is a quote request, not a credit application. | Dites-nous ce que vous recherchez. Il s’agit d’une demande d’estimation, pas d’une demande de crédit. |

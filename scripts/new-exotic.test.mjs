@@ -121,6 +121,10 @@ test("language switch, sitemap, and indexable robots", () => {
   assert.match(fr, /redirect/);
   assert.equal(exotic.parseNewExoticFrLive(""), false);
   assert.equal(exotic.parseNewExoticFrLive("true"), true);
+  assert.equal(exotic.parseNewExoticFrLive("on"), true);
+  const gate = readFileSync(new URL("../src/lib/leasing/new-exotic-fr.functions.ts", import.meta.url), "utf8");
+  assert.match(gate, /process\.env\.NEW_EXOTIC_FR_LIVE/);
+  assert.match(gate, /createServerFn/);
 });
 
 test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => {
@@ -138,7 +142,7 @@ test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => 
   assert.equal(/creditConsent|SIN|annualIncome/.test(page), false);
   assert.equal(/poweredBy|Powered by Paul Motor|Propulsé par Paul Motor/.test(page), false);
   assert.match(page, /isPhoneLineOpen/);
-  assert.match(page, /HolidayClosureNote/);
+  assert.equal(/HolidayClosureNote|holidayClosureNote/.test(page), false);
   const header = readFileSync(new URL("../src/components/layout/header.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(header, /LanguageSwitch/);
   assert.equal(/POWERED_BY_LINE|Powered by Paul Motor|Propulsé par/.test(header), false);
