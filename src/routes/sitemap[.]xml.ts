@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SITE_ORIGIN } from "@/lib/leasing/contact";
 import { loadShopperVehicleSlugs } from "@/lib/leasing/queries";
+import { newExoticFrLiveFromEnv } from "@/lib/leasing/new-exotic-fr.functions";
 
 function xmlEscape(value: string): string {
   return value
@@ -37,7 +38,7 @@ async function sitemapXml(): Promise<string> {
     urlEntry("/contact", "monthly", "0.3"),
     urlEntry("/fr/contact", "monthly", "0.3"),
     urlEntry("/lease-new", "weekly", "0.7"),
-    urlEntry("/fr/credit-bail-neuf", "weekly", "0.7"),
+    ...(newExoticFrLiveFromEnv() ? [urlEntry("/fr/credit-bail-neuf", "weekly", "0.7")] : []),
     ...slugs.map((slug) => urlEntry(`/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
     ...slugs.map((slug) => urlEntry(`/fr/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
   ];

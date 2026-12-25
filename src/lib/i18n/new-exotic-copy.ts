@@ -6,7 +6,7 @@ export type NewExoticKey = keyof typeof EN;
 const EN = {
   title: "Lease a new exotic | Palmetto",
   description:
-    "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. Flexible terms, any dealer, personal or business. Powered by Paul Motor Leasing.",
+    "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. Flexible terms, any dealer, personal or business.",
   kicker: "New exotic leasing",
   hero: "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada.",
   heroBrand: "Lease a new {brand} in Canada.",
@@ -18,7 +18,6 @@ const EN = {
   pointReview: "Fast credit review by our team",
   requestQuote: "Request a quote",
   call: "Call",
-  poweredBy: "Powered by Paul Motor Leasing",
   brandsNav: "Choose a brand",
   formTitle: "Request a quote",
   formLead: "Tell us what you are looking for. This is a quote request, not a credit application.",
@@ -78,7 +77,7 @@ const EN = {
 const FR: Record<NewExoticKey, string> = {
   title: "Crédit-bail d’une exotique neuve | Palmetto",
   description:
-    "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise. Propulsé par Paul Motor Leasing.",
+    "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise.",
   kicker: "Crédit-bail d’exotiques neuves",
   hero: "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada.",
   heroBrand: "Prenez en crédit-bail une {brand} neuve au Canada.",
@@ -90,7 +89,6 @@ const FR: Record<NewExoticKey, string> = {
   pointReview: "Étude de crédit rapide par notre équipe",
   requestQuote: "Demander une estimation",
   call: "Appelez",
-  poweredBy: "Propulsé par Paul Motor Leasing",
   brandsNav: "Choisir une marque",
   formTitle: "Demander une estimation",
   formLead:

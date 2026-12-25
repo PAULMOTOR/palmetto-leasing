@@ -99,6 +99,7 @@ test("French copy uses crédit-bail and avoids rental wording", () => {
   assert.match(french, /crédit-bail/);
   assert.equal(copy.NEW_EXOTIC_COPY.en.success, "Thanks, our team will contact you shortly.");
   assert.equal(/official|5-minute|instant approval|1918/i.test(english + french), false);
+  assert.equal(/Powered by Paul Motor|Propulsé par Paul Motor|Paul Motor/i.test(english + french), false);
   assert.match(copy.NEW_EXOTIC_COPY.en.hero, /McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley/);
 });
 
@@ -108,6 +109,7 @@ test("language switch, sitemap, and indexable robots", () => {
   assert.equal(paths.equivalentPath("/lease-new#ferrari", "fr"), "/fr/credit-bail-neuf#ferrari");
   const sitemap = readFileSync(new URL("../src/routes/sitemap[.]xml.ts", import.meta.url), "utf8");
   assert.match(sitemap, /\/lease-new/);
+  assert.match(sitemap, /newExoticFrLiveFromEnv/);
   assert.match(sitemap, /\/fr\/credit-bail-neuf/);
   assert.equal(sitemap.includes("/lp/heritage"), false);
   const en = readFileSync(new URL("../src/routes/lease-new.tsx", import.meta.url), "utf8");
@@ -115,6 +117,10 @@ test("language switch, sitemap, and indexable robots", () => {
   assert.match(en, /index,follow/);
   assert.match(fr, /index,follow/);
   assert.match(en, /hreflangLinks\("\/lease-new", "\/fr\/credit-bail-neuf"\)/);
+  assert.match(fr, /getNewExoticFrLive/);
+  assert.match(fr, /redirect/);
+  assert.equal(exotic.parseNewExoticFrLive(""), false);
+  assert.equal(exotic.parseNewExoticFrLive("true"), true);
 });
 
 test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => {
@@ -127,21 +133,28 @@ test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => 
   assert.match(page, /attributionForLead/);
   assert.match(page, /trackQuoteOpen/);
   assert.match(page, /trackQuoteRequestSubmit/);
+  assert.match(page, /enhancedConversionsAllowed/);
+  assert.match(page, /transactionId: result.id/);
   assert.equal(/creditConsent|SIN|annualIncome/.test(page), false);
+  assert.equal(/poweredBy|Powered by Paul Motor|Propulsé par Paul Motor/.test(page), false);
+  const header = readFileSync(new URL("../src/components/layout/header.tsx", import.meta.url), "utf8");
+  assert.match(header, /hidePoweredBy/);
+  assert.match(header, /isNewExoticLandingPath/);
 });
 
-test("quote_request_submit reuses the quote_open Ads label unless a new env is set", () => {
+test("quote_request_submit uses the dedicated Ads label when it is set", () => {
   const events = readFileSync(new URL("../src/lib/analytics/events.ts", import.meta.url), "utf8");
   assert.match(events, /quote_request_submit/);
   assert.match(events, /gadsLabelNewExoticQuote \|\| config\.gadsLabelQuoteOpen/);
   const previousNew = process.env.VITE_GADS_LABEL_NEW_EXOTIC_QUOTE;
   const previousOpen = process.env.VITE_GADS_LABEL_QUOTE_OPEN;
   process.env.VITE_GADS_LABEL_QUOTE_OPEN = "G-ClCLmUgtQdENKWivMC";
-  delete process.env.VITE_GADS_LABEL_NEW_EXOTIC_QUOTE;
+  process.env.VITE_GADS_LABEL_NEW_EXOTIC_QUOTE = "9gjdCJX5k9QdENKWivMC";
   try {
     const cfg = config.readAnalyticsConfig();
+    assert.equal(cfg.gadsLabelNewExoticQuote, "9gjdCJX5k9QdENKWivMC");
     assert.equal(cfg.gadsLabelQuoteOpen, "G-ClCLmUgtQdENKWivMC");
-    assert.equal(cfg.gadsLabelNewExoticQuote, "");
+    assert.equal(cfg.gadsLabelNewExoticQuote || cfg.gadsLabelQuoteOpen, "9gjdCJX5k9QdENKWivMC");
   } finally {
     if (previousNew == null) delete process.env.VITE_GADS_LABEL_NEW_EXOTIC_QUOTE;
     else process.env.VITE_GADS_LABEL_NEW_EXOTIC_QUOTE = previousNew;

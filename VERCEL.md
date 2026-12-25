@@ -49,7 +49,8 @@ Production (and Preview if you want):
 | `VITE_GADS_ID` | Optional | `AW-…` | Google Ads tag |
 | `VITE_GADS_LABEL_APPLY_SUBMIT` | Optional | conversion label | Primary Ads conversion |
 | `VITE_GADS_LABEL_QUOTE_OPEN` | Optional | conversion label | Secondary |
-| `VITE_GADS_LABEL_NEW_EXOTIC_QUOTE` | Optional | conversion label | New-exotic quote submit. Unset = reuse `VITE_GADS_LABEL_QUOTE_OPEN` (`G-ClCLmUgtQdENKWivMC` in production) |
+| `VITE_GADS_LABEL_NEW_EXOTIC_QUOTE` | Optional | `9gjdCJX5k9QdENKWivMC` | Primary new-exotic quote conversion (`AW-778210130/9gjdCJX5k9QdENKWivMC`). When set, submit does not fall back to the quote_open label. Value 600 CAD. |
+| `NEW_EXOTIC_FR_LIVE` | Optional | unset / `false` | French `/fr/credit-bail-neuf` redirects to `/lease-new` until this is `true` |
 | `VITE_GADS_LABEL_CALL` | Optional | conversion label | Secondary |
 | `VITE_GADS_LABEL_WHATSAPP` | Optional | conversion label | Secondary |
 | `VITE_GADS_APPLY_VALUE` | Optional | `600` | Primary apply conversion value in CAD. Default 600 |

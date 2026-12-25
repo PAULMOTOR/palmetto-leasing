@@ -17,6 +17,8 @@ import {
 import { submitNewExoticQuote } from "@/lib/leasing/new-exotic-quote";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import { trackQuoteOpen, trackQuoteRequestSubmit } from "@/lib/analytics/events";
+import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
+import { useConsent } from "@/lib/consent/context";
 
 const fieldClass =
   "h-11 w-full rounded-full border border-border bg-surface px-4 text-sm text-fg outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/20";
@@ -78,9 +80,6 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
             {newExoticText(locale, "call")} {CONTACT.phoneDisplay}
           </a>
         </div>
-        <p className="mt-4 text-[12px] tracking-[0.14em] text-fg-subtle uppercase">
-          {newExoticText(locale, "poweredBy")}
-        </p>
         <nav className="mt-8" aria-label={newExoticText(locale, "brandsNav")}>
           <ul className="flex flex-wrap justify-center gap-2">
             {NEW_EXOTIC_BRANDS.map((item) => (
@@ -141,6 +140,7 @@ function QuoteForm({
   search: NewExoticSearch;
 }) {
   const { locale } = useI18n();
+  const { consent: cookieConsent, region } = useConsent();
   const started = useRef(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -222,12 +222,18 @@ function QuoteForm({
         },
       });
       setDone(true);
-      trackQuoteRequestSubmit({
+      void trackQuoteRequestSubmit({
+        email: form.email,
+        phone: form.phone,
+        name: `${form.firstName} ${form.lastName}`.trim(),
         brand: form.brand,
         language: locale,
-        reference: result.id,
-        applicant_name: `${form.firstName} ${form.lastName}`.trim(),
-        applicant_email: form.email,
+        transactionId: result.id,
+        allowEnhancedConversions: enhancedConversionsAllowed({
+          adsConsent: cookieConsent.ads,
+          requiresConsent: region.requiresConsent,
+          decided: cookieConsent.decided,
+        }),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : newExoticText(locale, "submit"));

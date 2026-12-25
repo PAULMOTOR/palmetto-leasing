@@ -8,6 +8,18 @@ export const NEW_EXOTIC_EN_PATH = "/lease-new";
 export const NEW_EXOTIC_FR_PATH = "/fr/credit-bail-neuf";
 export const NEW_EXOTIC_QUOTE_SOURCE = "palmetto_new_exotic_quote";
 
+export function isNewExoticLandingPath(pathname: string): boolean {
+  return pathname === NEW_EXOTIC_EN_PATH || pathname === NEW_EXOTIC_FR_PATH;
+}
+
+/** Default off until the owner signs off on the French copy. */
+export function parseNewExoticFrLive(raw: string | null | undefined): boolean {
+  const value = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  return value === "1" || value === "true" || value === "on" || value === "yes";
+}
+
 export const NEW_EXOTIC_BRANDS = [
   { slug: "mclaren", name: "McLaren" },
   { slug: "aston-martin", name: "Aston Martin" },

@@ -2,14 +2,16 @@
 
 Owner proofreading table for the Google Ads pages `/lease-new` and `/fr/credit-bail-neuf`.
 
-These pages are indexable and listed in the sitemap. The heritage landings stay `noindex` and out of the sitemap.
+English `/lease-new` is indexable and listed in the sitemap. French `/fr/credit-bail-neuf` stays gated behind `NEW_EXOTIC_FR_LIVE` (default off) until the owner signs off; until then it redirects to English and stays out of the sitemap. The heritage landings stay `noindex` and out of the sitemap.
+
+These ad pages do not show “Powered by Paul Motor Leasing” in the hero or page body. The footer keeps the legally required lessor and address line.
 
 Terminology: lease/leasing is always **crédit-bail**. Never use location or louer.
 
 | Key | English | French |
 | --- | --- | --- |
 | `title` | Lease a new exotic \| Palmetto | Crédit-bail d’une exotique neuve \| Palmetto |
-| `description` | Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. Flexible terms, any dealer, personal or business. Powered by Paul Motor Leasing. | Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise. Propulsé par Paul Motor Leasing. |
+| `description` | Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. Flexible terms, any dealer, personal or business. | Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise. |
 | `kicker` | New exotic leasing | Crédit-bail d’exotiques neuves |
 | `hero` | Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. | Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. |
 | `heroBrand` | Lease a new {brand} in Canada. | Prenez en crédit-bail une {brand} neuve au Canada. |
@@ -21,7 +23,6 @@ Terminology: lease/leasing is always **crédit-bail**. Never use location or lou
 | `pointReview` | Fast credit review by our team | Étude de crédit rapide par notre équipe |
 | `requestQuote` | Request a quote | Demander une estimation |
 | `call` | Call | Appelez |
-| `poweredBy` | Powered by Paul Motor Leasing | Propulsé par Paul Motor Leasing |
 | `brandsNav` | Choose a brand | Choisir une marque |
 | `formTitle` | Request a quote | Demander une estimation |
 | `formLead` | Tell us what you are looking for. This is a quote request, not a credit application. | Dites-nous ce que vous recherchez. Il s’agit d’une demande d’estimation, pas d’une demande de crédit. |
