@@ -27,6 +27,7 @@ test("phone portrait uses the quote sheet and a single column", () => {
   assert.equal(vp.short, false);
   assert.equal(vp.sheet, true);
   assert.equal(shopperGridColumns(390, 844), 1);
+  assert.equal(shopperGridColumns(390, 844, "grid"), 2);
 });
 
 test("iPhone landscape is a short sheet viewport with a multi-column grid", () => {
@@ -46,6 +47,12 @@ test("desktop keeps the in-place card and three columns", () => {
   assert.equal(vp.sheet, false);
   assert.equal(vp.short, false);
   assert.equal(shopperGridColumns(1280, 800), 3);
+  assert.equal(shopperGridColumns(1280, 800, "grid"), 3);
+});
+
+test("narrow tablet compact grid uses three columns", () => {
+  assert.equal(shopperGridColumns(768, 1024), 2);
+  assert.equal(shopperGridColumns(768, 1024, "grid"), 3);
 });
 
 test("shopper quote UI uses a sheet, quote-first order, and height-based chrome", () => {

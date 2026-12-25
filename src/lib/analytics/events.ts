@@ -27,7 +27,8 @@ export type ShopperEventName =
   | "apply_submit"
   | "call_click"
   | "whatsapp_click"
-  | "save_quote";
+  | "save_quote"
+  | "view_toggle";
 
 type EventParams = Record<string, string | number | boolean | undefined>;
 
@@ -166,4 +167,8 @@ export function trackWhatsappClick(): void {
 /** Save-quote is not on the shopper UI yet. */
 export function trackSaveQuote(): void {
   trackEvent("save_quote");
+}
+
+export function trackViewToggle(mode: "large" | "grid"): void {
+  trackEvent("view_toggle", { mode });
 }

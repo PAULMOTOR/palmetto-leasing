@@ -20,13 +20,21 @@ export function readShopperViewport(
   return { width, height, phone, short, sheet: phone || short };
 }
 
-export function shopperGridColumns(width: number, height: number): number {
+export function shopperGridColumns(
+  width: number,
+  height: number,
+  mode: "large" | "grid" = "large",
+): number {
+  if (width >= 1024) return 3;
+  if (mode === "grid") {
+    if (width >= 640) return 3;
+    return 2;
+  }
   if (height <= SHORT_MAX_HEIGHT) {
     if (width >= 700) return 3;
     if (width >= 500) return 2;
     return 2;
   }
-  if (width >= 1024) return 3;
   if (width >= 640) return 2;
   return 1;
 }

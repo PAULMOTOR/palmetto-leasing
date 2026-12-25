@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, Loader2, RectangleVertical, Search, SlidersHorizontal, X } from "lucide-react";
 import { VehicleCard } from "@/components/inventory/vehicle-card";
 import { QuoteSheet } from "@/components/inventory/quote-sheet";
 import { shopperGridColumns } from "@/lib/leasing/shopper-viewport";
 import { useShopperViewport } from "@/lib/leasing/use-shopper-viewport";
+import {
+  readShopperViewHintSeen,
+  readShopperViewMode,
+  shopperViewToggleVisible,
+  writeShopperViewHintSeen,
+  writeShopperViewMode,
+  type ShopperViewMode,
+} from "@/lib/leasing/shopper-view-mode";
+import { trackViewToggle } from "@/lib/analytics/events";
 import { bootstrapInventory, listVehicles } from "@/lib/leasing/queries";
 import {
   MONTHLY_RANGES,
@@ -77,6 +86,8 @@ export function InventoryPage({
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [miniBar, setMiniBar] = useState(false);
+  const [viewMode, setViewMode] = useState<ShopperViewMode>("large");
+  const [viewHintOpen, setViewHintOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const gridHeaderRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -146,6 +157,10 @@ export function InventoryPage({
     } catch {
       /* private mode */
     }
+  }, []);
+
+  useEffect(() => {
+    setViewMode(readShopperViewMode());
   }, []);
 
   useEffect(() => {
@@ -472,6 +487,47 @@ export function InventoryPage({
     window.setTimeout(() => searchInputRef.current?.focus(), 250);
   };
 
+  const viewToggleVisible = shopperViewToggleVisible(viewport.width);
+  const activeViewMode: ShopperViewMode = viewToggleVisible ? viewMode : "large";
+  const gridColumns = shopperGridColumns(viewport.width, viewport.height, activeViewMode);
+  const compactCards = activeViewMode === "grid";
+
+  const dismissViewHint = () => {
+    setViewHintOpen(false);
+    writeShopperViewHintSeen();
+  };
+
+  const setViewModeAndRemember = (mode: ShopperViewMode) => {
+    setViewMode(mode);
+    writeShopperViewMode(mode);
+    trackViewToggle(mode);
+    if (viewHintOpen) dismissViewHint();
+  };
+
+  useEffect(() => {
+    if (!viewport.phone || readShopperViewHintSeen()) return;
+    let shown = false;
+    const show = () => {
+      if (shown || readShopperViewHintSeen()) return;
+      shown = true;
+      writeShopperViewHintSeen();
+      setViewHintOpen(true);
+    };
+    const timer = window.setTimeout(show, 2000);
+    const onScroll = () => show();
+    window.addEventListener("scroll", onScroll, { passive: true, once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [viewport.phone]);
+
+  useEffect(() => {
+    if (!viewHintOpen) return;
+    const timer = window.setTimeout(() => setViewHintOpen(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [viewHintOpen]);
+
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-6">
       <HeroImagePreloads urls={heroThumbs} />
@@ -582,7 +638,7 @@ export function InventoryPage({
         ) : null}
 
         <div ref={gridHeaderRef} id="inventory-grid-header" className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-[13px] text-fg-muted">
+          <p className="min-w-0 text-[13px] text-fg-muted">
             {loading
               ? t("loading")
               : `${filteredCount} ${filteredCount === 1 ? t("availableVehicle") : t("availableVehicles")}`}
@@ -610,24 +666,36 @@ export function InventoryPage({
               </span>
             ) : null}
           </p>
-          <button
-            type="button"
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg",
-              viewport.short ? "inline-flex" : "sm:hidden",
-            )}
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpenAndRemember(!filtersOpen)}
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden />
-            {filtersOpen ? t("hideFilters") : t("filters")}
-            {activeFilterCount ? (
-              <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
-                {activeFilterCount}
-              </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {viewToggleVisible ? (
+              <ViewModeToggle
+                mode={activeViewMode}
+                onChange={setViewModeAndRemember}
+                largeLabel={t("viewLarge")}
+                gridLabel={t("viewGrid")}
+                hint={viewHintOpen && !miniBar ? t("viewToggleHint") : null}
+                onDismissHint={dismissViewHint}
+              />
             ) : null}
-            {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
-          </button>
+            <button
+              type="button"
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg",
+                viewport.short ? "inline-flex" : "sm:hidden",
+              )}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpenAndRemember(!filtersOpen)}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              {filtersOpen ? t("hideFilters") : t("filters")}
+              {activeFilterCount ? (
+                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+              {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
+            </button>
+          </div>
         </div>
 
         <div
@@ -742,21 +810,33 @@ export function InventoryPage({
             >
               <Search className="size-4" aria-hidden />
             </button>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg"
-              aria-expanded={filtersOpen}
-              onClick={openFiltersFromMiniBar}
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden />
-              {t("filters")}
-              {activeFilterCount ? (
-                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
-                  {activeFilterCount}
-                </span>
+            <div className="flex items-center gap-1.5">
+              {viewToggleVisible ? (
+                <ViewModeToggle
+                  mode={activeViewMode}
+                  onChange={setViewModeAndRemember}
+                  largeLabel={t("viewLarge")}
+                  gridLabel={t("viewGrid")}
+                  hint={viewHintOpen && miniBar ? t("viewToggleHint") : null}
+                  onDismissHint={dismissViewHint}
+                />
               ) : null}
-              {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
-            </button>
+              <button
+                type="button"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-fg"
+                aria-expanded={filtersOpen}
+                onClick={openFiltersFromMiniBar}
+              >
+                <SlidersHorizontal className="size-3.5" aria-hidden />
+                {t("filters")}
+                {activeFilterCount ? (
+                  <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] text-primary-fg">
+                    {activeFilterCount}
+                  </span>
+                ) : null}
+                {filtersOpen ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -785,11 +865,15 @@ export function InventoryPage({
               key={currentPage}
               className={cn(
                 "grid min-w-0 overflow-x-clip",
-                viewport.short
-                  ? viewport.width >= 700
+                compactCards
+                  ? gridColumns === 3
                     ? "grid-cols-3 gap-3"
-                    : "grid-cols-2 gap-3"
-                  : "grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3",
+                    : "grid-cols-2 gap-2.5"
+                  : viewport.short
+                    ? viewport.width >= 700
+                      ? "grid-cols-3 gap-3"
+                      : "grid-cols-2 gap-3"
+                    : "grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3",
               )}
             >
               {ordered.map((v, i) => (
@@ -799,6 +883,7 @@ export function InventoryPage({
                   index={i}
                   expanded={expandedId === v.id}
                   sheetMode={viewport.sheet}
+                  compact={compactCards}
                   onToggleLease={() => {
                     if (expandedId === v.id) closeVehicle();
                     else openVehicle(v);
@@ -841,6 +926,66 @@ export function InventoryPage({
           {t("seeHowItWorks")}
         </Link>
       </p>
+    </div>
+  );
+}
+
+function ViewModeToggle({
+  mode,
+  onChange,
+  largeLabel,
+  gridLabel,
+  hint,
+  onDismissHint,
+}: {
+  mode: ShopperViewMode;
+  onChange: (mode: ShopperViewMode) => void;
+  largeLabel: string;
+  gridLabel: string;
+  hint: string | null;
+  onDismissHint: () => void;
+}) {
+  return (
+    <div className="relative inline-flex items-center rounded-full border border-border bg-surface p-0.5">
+      <button
+        type="button"
+        aria-label={largeLabel}
+        aria-pressed={mode === "large"}
+        onClick={() => onChange("large")}
+        className={cn(
+          "inline-flex size-8 items-center justify-center rounded-full",
+          mode === "large" ? "bg-fg text-primary-fg" : "text-fg-muted hover:text-fg",
+        )}
+      >
+        <RectangleVertical className="size-3.5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={gridLabel}
+        aria-pressed={mode === "grid"}
+        data-view-grid=""
+        onClick={() => onChange("grid")}
+        className={cn(
+          "inline-flex size-8 items-center justify-center rounded-full",
+          mode === "grid" ? "bg-fg text-primary-fg" : "text-fg-muted hover:text-fg",
+        )}
+      >
+        <LayoutGrid className="size-3.5" aria-hidden />
+      </button>
+      {hint ? (
+        <button
+          type="button"
+          role="status"
+          onClick={onDismissHint}
+          className="absolute top-full right-0 z-20 mt-2 w-52 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left text-[12px] leading-snug text-fg shadow-[var(--shadow-card)]"
+        >
+          <span
+            aria-hidden
+            className="absolute -top-1.5 right-3 size-2.5 rotate-45 border-t border-l border-border bg-surface"
+          />
+          {hint}
+        </button>
+      ) : null}
     </div>
   );
 }
