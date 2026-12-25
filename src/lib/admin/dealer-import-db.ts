@@ -2,8 +2,6 @@
  * Admin/DB apply for the 76-dealer CSV. Dry-run never writes.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { z } from "zod";
 import onboardCsv from "../../../data/dealers/onboard-76.csv?raw";
 import { getSql } from "@/lib/db";
@@ -19,11 +17,7 @@ import {
 
 export function loadOnboardCsv() {
   if (typeof onboardCsv === "string" && onboardCsv.trim()) return parseCsv(onboardCsv);
-  try {
-    return parseCsv(readFileSync(join(process.cwd(), "data/dealers/onboard-76.csv"), "utf8"));
-  } catch {
-    throw new Error("Could not read data/dealers/onboard-76.csv");
-  }
+  throw new Error("Could not read data/dealers/onboard-76.csv");
 }
 
 async function loadExistingDealers(): Promise<ExistingDealer[]> {
