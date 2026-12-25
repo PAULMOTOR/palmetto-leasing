@@ -18,6 +18,8 @@ export const NEW_EXOTIC_MODELS: Record<NewExoticBrandSlug, readonly string[]> = 
   mclaren: ["Artura", "750S", "GTS"],
   "aston-martin": ["DB12", "Vantage", "DBX"],
   bentley: ["Continental GT", "Flying Spur", "Bentayga"],
+  porsche: ["911 GT3", "911 GT3 RS", "911 Turbo S", "911 Carrera", "718 GT4 RS", "Taycan Turbo GT"],
+  "g-wagon": ["G 63 AMG", "G 580 EQ", "G 550"],
 };
 
 export type NewExoticStockRule = "new" | "recent";
@@ -46,6 +48,8 @@ const MAKE_BY_SLUG: Record<NewExoticBrandSlug, string> = {
   ferrari: "Ferrari",
   lamborghini: "Lamborghini",
   bentley: "Bentley",
+  porsche: "Porsche",
+  "g-wagon": "Mercedes-Benz",
 };
 
 export function newExoticMakeName(brand: NewExoticBrandSlug): string {
@@ -67,7 +71,30 @@ export function isNewExoticStock(
   return modelYear >= year - 2 && mileage < 5000;
 }
 
-export function carMatchesBrand(car: { make: string }, brand: NewExoticBrandSlug): boolean {
+export function isGClassListing(car: {
+  make?: string | null;
+  model?: string | null;
+  trim?: string | null;
+}): boolean {
+  if (canonicalMake(car.make || "") !== "Mercedes-Benz") return false;
+  const hay = `${car.model || ""} ${car.trim || ""}`.toLowerCase();
+  return (
+    /\bg[\s-]?class\b/.test(hay) ||
+    /\bg[\s-]?wagon\b/.test(hay) ||
+    /\bg[\s-]?63\b/.test(hay) ||
+    /\bg63\b/.test(hay) ||
+    /\bg[\s-]?550\b/.test(hay) ||
+    /\bg550\b/.test(hay) ||
+    /\bg[\s-]?580\b/.test(hay) ||
+    /\bg580\b/.test(hay)
+  );
+}
+
+export function carMatchesBrand(
+  car: { make: string; model?: string | null; trim?: string | null },
+  brand: NewExoticBrandSlug,
+): boolean {
+  if (brand === "g-wagon") return isGClassListing(car);
   return canonicalMake(car.make) === newExoticMakeName(brand);
 }
 
@@ -101,7 +128,10 @@ export function carMatchesModel(car: NewExoticStockCar, model: string): boolean 
   const want = modelKey(model);
   if (!want) return false;
   const hay = modelKey(`${car.model} ${car.trim || ""}`);
-  return hay.includes(want);
+  if (hay.includes(want)) return true;
+  const wantTokens = model.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const hayTokens = `${car.model} ${car.trim || ""}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return wantTokens.length > 0 && wantTokens.every((token) => hayTokens.includes(token) || hay.includes(token));
 }
 
 export function pickNewExoticHero<T extends NewExoticStockCar>(cars: T[]): T | null {

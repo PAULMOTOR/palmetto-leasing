@@ -80,6 +80,14 @@ test("brand query and hash prefill the McLaren landing", () => {
   assert.equal(exotic.parseNewExoticSearch({ brand: "bentley", gclid: "abc" }).brand, "bentley");
   assert.equal(copy.newExoticHero("en", "mclaren"), "Lease a new McLaren in Canada.");
   assert.equal(copy.newExoticHero("fr", "mclaren"), "Prenez en crédit-bail une McLaren neuve au Canada.");
+  assert.equal(exotic.parseBrandParam("porsche"), "porsche");
+  assert.equal(exotic.parseBrandParam("g-wagon"), "g-wagon");
+  assert.equal(exotic.parseBrandParam("mercedes-g"), "g-wagon");
+  assert.equal(exotic.parseBrandParam("mercedes-benz-g-class"), "g-wagon");
+  assert.equal(copy.newExoticHero("en", "porsche"), "Lease a new Porsche in Canada.");
+  assert.equal(copy.newExoticHero("fr", "porsche"), "Prenez en crédit-bail une Porsche neuve au Canada.");
+  assert.equal(copy.newExoticHero("en", "g-wagon"), "Lease a new Mercedes-Benz G-Class in Canada.");
+  assert.equal(copy.newExoticHero("fr", "g-wagon"), "Prenez en crédit-bail une Mercedes-Benz G-Class neuve au Canada.");
 });
 
 test("quote validation requires province, consent, and contact details", () => {
@@ -100,7 +108,8 @@ test("French copy uses crédit-bail and avoids rental wording", () => {
   assert.equal(copy.NEW_EXOTIC_COPY.en.success, "Thanks, our team will contact you shortly.");
   assert.equal(/official|5-minute|instant approval|1918/i.test(english + french), false);
   assert.equal(/Powered by Paul Motor|Propulsé par Paul Motor|Paul Motor/i.test(english + french), false);
-  assert.match(copy.NEW_EXOTIC_COPY.en.hero, /McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley/);
+  assert.match(copy.NEW_EXOTIC_COPY.en.hero, /Porsche or Mercedes-Benz G-Class/);
+  assert.equal(/official/i.test(english + french), false);
 });
 
 test("language switch, sitemap, and indexable robots", () => {

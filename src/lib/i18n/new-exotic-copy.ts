@@ -6,9 +6,9 @@ export type NewExoticKey = keyof typeof EN;
 const EN = {
   title: "Lease a new exotic | Palmetto",
   description:
-    "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada. Flexible terms, any dealer, personal or business.",
+    "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini, Bentley, Porsche or Mercedes-Benz G-Class in Canada. Flexible terms, any dealer, personal or business.",
   kicker: "New exotic leasing",
-  hero: "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini or Bentley in Canada.",
+  hero: "Lease a new McLaren, Aston Martin, Rolls-Royce, Ferrari, Lamborghini, Bentley, Porsche or Mercedes-Benz G-Class in Canada.",
   heroBrand: "Lease a new {brand} in Canada.",
   lead: "Palmetto is the flexible way to lease a new exotic in Canada through any dealer.",
   pointTerms: "Flexible terms",
@@ -82,9 +82,9 @@ const EN = {
 const FR: Record<NewExoticKey, string> = {
   title: "Crédit-bail d’une exotique neuve | Palmetto",
   description:
-    "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise.",
+    "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini, une Bentley, une Porsche ou une Mercedes-Benz G-Class neuve au Canada. Modalités souples, tout concessionnaire, personnel ou entreprise.",
   kicker: "Crédit-bail d’exotiques neuves",
-  hero: "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini ou une Bentley neuve au Canada.",
+  hero: "Prenez en crédit-bail une McLaren, une Aston Martin, une Rolls-Royce, une Ferrari, une Lamborghini, une Bentley, une Porsche ou une Mercedes-Benz G-Class neuve au Canada.",
   heroBrand: "Prenez en crédit-bail une {brand} neuve au Canada.",
   lead: "Palmetto est la façon souple de prendre en crédit-bail une exotique neuve au Canada, chez tout concessionnaire.",
   pointTerms: "Modalités souples",
