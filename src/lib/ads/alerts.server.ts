@@ -52,7 +52,10 @@ async function deliver(kind: string, sessionId: string | null, subject: string, 
   return { sent };
 }
 
-export async function maybeSendInstantAlert(sessionId: string, trigger: "apply_submit" | "call_click") {
+export async function maybeSendInstantAlert(
+  sessionId: string,
+  trigger: "apply_submit" | "quote_request_submit" | "call_click",
+) {
   if (!alertsEnabled()) return;
   const mode = parseAlertMode();
   const sentToday = await emailsSentToday();
@@ -60,7 +63,14 @@ export async function maybeSendInstantAlert(sessionId: string, trigger: "apply_s
   const loaded = await loadSession(sessionId);
   if (!loaded) return;
   const sql = await getSql();
-  if (trigger === "apply_submit" && loaded.session && (loaded.session as AdSessionRow & { instant_apply_sent_at?: string }).instant_apply_sent_at) {
+  const sessionFlags = loaded.session as AdSessionRow & {
+    instant_apply_sent_at?: string;
+    instant_quote_sent_at?: string;
+  };
+  if (trigger === "apply_submit" && sessionFlags.instant_apply_sent_at) {
+    return;
+  }
+  if (trigger === "quote_request_submit" && sessionFlags.instant_quote_sent_at) {
     return;
   }
   const rendered = renderSessionEmail(loaded.session, loaded.events, "instant");
@@ -68,6 +78,8 @@ export async function maybeSendInstantAlert(sessionId: string, trigger: "apply_s
   if (!result.sent) return;
   if (trigger === "apply_submit") {
     await sql`update ad_sessions set instant_apply_sent_at = now() where id = ${sessionId}`;
+  } else if (trigger === "quote_request_submit") {
+    await sql`update ad_sessions set instant_quote_sent_at = now() where id = ${sessionId}`;
   } else {
     await sql`update ad_sessions set instant_call_sent_at = now() where id = ${sessionId} and instant_call_sent_at is null`;
   }

@@ -18,6 +18,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FrRouteImport } from './routes/fr'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InventoryRouteImport } from './routes/inventory'
+import { Route as LeaseNewRouteImport } from './routes/lease-new'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -30,6 +31,7 @@ import { Route as FrShopperRouteImport } from './routes/fr._shopper'
 import { Route as FrConditionsRouteImport } from './routes/fr.conditions'
 import { Route as FrConfidentialiteRouteImport } from './routes/fr.confidentialite'
 import { Route as FrContactRouteImport } from './routes/fr.contact'
+import { Route as FrCreditBailNeufRouteImport } from './routes/fr.credit-bail-neuf'
 import { Route as FrFaqRouteImport } from './routes/fr.faq'
 import { Route as FrPourquoiLeCreditBailRouteImport } from './routes/fr.pourquoi-le-credit-bail'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
@@ -100,6 +102,11 @@ const InventoryRoute = InventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeaseNewRoute = LeaseNewRouteImport.update({
+  id: '/lease-new',
+  path: '/lease-new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -157,6 +164,11 @@ const FrConfidentialiteRoute = FrConfidentialiteRouteImport.update({
 const FrContactRoute = FrContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => FrRoute,
+} as any)
+const FrCreditBailNeufRoute = FrCreditBailNeufRouteImport.update({
+  id: '/credit-bail-neuf',
+  path: '/credit-bail-neuf',
   getParentRoute: () => FrRoute,
 } as any)
 const FrFaqRoute = FrFaqRouteImport.update({
@@ -295,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
+  '/lease-new': typeof LeaseNewRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -305,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
   '/fr/contact': typeof FrContactRoute
+  '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
@@ -340,6 +354,7 @@ export interface FileRoutesByTo {
   '/fr': typeof FrShopperIndexRoute
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
+  '/lease-new': typeof LeaseNewRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -350,6 +365,7 @@ export interface FileRoutesByTo {
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
   '/fr/contact': typeof FrContactRoute
+  '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
@@ -387,6 +403,7 @@ export interface FileRoutesById {
   '/fr': typeof FrRouteWithChildren
   '/how-it-works': typeof HowItWorksRoute
   '/inventory': typeof InventoryRoute
+  '/lease-new': typeof LeaseNewRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -398,6 +415,7 @@ export interface FileRoutesById {
   '/fr/conditions': typeof FrConditionsRoute
   '/fr/confidentialite': typeof FrConfidentialiteRoute
   '/fr/contact': typeof FrContactRoute
+  '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
   '/lease/$slug': typeof LeaseSlugRoute
@@ -437,6 +455,7 @@ export interface FileRouteTypes {
     | '/fr'
     | '/how-it-works'
     | '/inventory'
+    | '/lease-new'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
@@ -447,6 +466,7 @@ export interface FileRouteTypes {
     | '/fr/conditions'
     | '/fr/confidentialite'
     | '/fr/contact'
+    | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
@@ -482,6 +502,7 @@ export interface FileRouteTypes {
     | '/fr'
     | '/how-it-works'
     | '/inventory'
+    | '/lease-new'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
@@ -492,6 +513,7 @@ export interface FileRouteTypes {
     | '/fr/conditions'
     | '/fr/confidentialite'
     | '/fr/contact'
+    | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
@@ -528,6 +550,7 @@ export interface FileRouteTypes {
     | '/fr'
     | '/how-it-works'
     | '/inventory'
+    | '/lease-new'
     | '/login'
     | '/privacy'
     | '/sitemap.xml'
@@ -539,6 +562,7 @@ export interface FileRouteTypes {
     | '/fr/conditions'
     | '/fr/confidentialite'
     | '/fr/contact'
+    | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
     | '/lease/$slug'
@@ -577,6 +601,7 @@ export interface RootRouteChildren {
   FrRoute: typeof FrRouteWithChildren
   HowItWorksRoute: typeof HowItWorksRoute
   InventoryRoute: typeof InventoryRoute
+  LeaseNewRoute: typeof LeaseNewRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -668,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lease-new': {
+      id: '/lease-new'
+      path: '/lease-new'
+      fullPath: '/lease-new'
+      preLoaderRoute: typeof LeaseNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -750,6 +782,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/fr/contact'
       preLoaderRoute: typeof FrContactRouteImport
+      parentRoute: typeof FrRoute
+    }
+    '/fr/credit-bail-neuf': {
+      id: '/fr/credit-bail-neuf'
+      path: '/credit-bail-neuf'
+      fullPath: '/fr/credit-bail-neuf'
+      preLoaderRoute: typeof FrCreditBailNeufRouteImport
       parentRoute: typeof FrRoute
     }
     '/fr/faq': {
@@ -972,6 +1011,7 @@ interface FrRouteChildren {
   FrConditionsRoute: typeof FrConditionsRoute
   FrConfidentialiteRoute: typeof FrConfidentialiteRoute
   FrContactRoute: typeof FrContactRoute
+  FrCreditBailNeufRoute: typeof FrCreditBailNeufRoute
   FrFaqRoute: typeof FrFaqRoute
   FrPourquoiLeCreditBailRoute: typeof FrPourquoiLeCreditBailRoute
   FrLpHeritageRoute: typeof FrLpHeritageRoute
@@ -983,6 +1023,7 @@ const FrRouteChildren: FrRouteChildren = {
   FrConditionsRoute: FrConditionsRoute,
   FrConfidentialiteRoute: FrConfidentialiteRoute,
   FrContactRoute: FrContactRoute,
+  FrCreditBailNeufRoute: FrCreditBailNeufRoute,
   FrFaqRoute: FrFaqRoute,
   FrPourquoiLeCreditBailRoute: FrPourquoiLeCreditBailRoute,
   FrLpHeritageRoute: FrLpHeritageRoute,
@@ -1001,6 +1042,7 @@ const rootRouteChildren: RootRouteChildren = {
   FrRoute: FrRouteWithChildren,
   HowItWorksRoute: HowItWorksRoute,
   InventoryRoute: InventoryRoute,
+  LeaseNewRoute: LeaseNewRoute,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

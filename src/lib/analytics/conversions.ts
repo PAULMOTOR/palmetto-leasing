@@ -1,6 +1,7 @@
 /**
- * Google Ads conversion payloads. Apply is the primary conversion (value + CAD);
- * quote_open and call_click are secondary and send without a conversion value.
+ * Google Ads conversion payloads. Apply and new-exotic quote submit are primary
+ * conversions (value + CAD + transaction_id). quote_open and call_click are
+ * secondary and send without a conversion value.
  */
 import { readAnalyticsConfig } from "./config";
 import { currentTrackedTouch } from "@/lib/ads/session";
@@ -10,7 +11,12 @@ export const DEFAULT_APPLY_CONVERSION_VALUE = 600;
 export const APPLY_CONVERSION_CURRENCY = "CAD";
 export const ADS_TEST_GCLID = "TEST-PALMETTO";
 
-export type AdsConversionKind = "apply_submit" | "quote_open" | "call_click" | "whatsapp_click";
+export type AdsConversionKind =
+  | "apply_submit"
+  | "quote_open"
+  | "quote_request_submit"
+  | "call_click"
+  | "whatsapp_click";
 
 export function parseApplyConversionValue(raw: string | null | undefined): number {
   const n = Number(String(raw || "").trim());
@@ -30,7 +36,7 @@ export function adsConversionPayload(input: {
   transactionId?: string | null;
 }): Record<string, string | number> {
   const payload: Record<string, string | number> = { send_to: input.sendTo };
-  if (input.kind === "apply_submit") {
+  if (input.kind === "apply_submit" || input.kind === "quote_request_submit") {
     payload.value = parseApplyConversionValue(
       input.applyValue == null ? "" : String(input.applyValue),
     );

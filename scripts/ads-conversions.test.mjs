@@ -59,6 +59,21 @@ test("apply conversion sends CAD value, default 600, and transaction_id", () => 
   });
 });
 
+test("new-exotic quote submit sends CAD value, default 600, and transaction_id", () => {
+  const payload = conversions.adsConversionPayload({
+    sendTo: "AW-778210130/9gjdCJX5k9QdENKWivMC",
+    kind: "quote_request_submit",
+    applyValue: 600,
+    transactionId: "neq-lead-1",
+  });
+  assert.deepEqual(payload, {
+    send_to: "AW-778210130/9gjdCJX5k9QdENKWivMC",
+    value: 600,
+    currency: "CAD",
+    transaction_id: "neq-lead-1",
+  });
+});
+
 test("quote_open and call_click conversions omit value", () => {
   const quote = conversions.adsConversionPayload({
     sendTo: "AW-778210130/G-ClCLmUgtQdENKWivMC",
@@ -153,6 +168,16 @@ test("apply_submit sets hashed user_data before the conversion event", () => {
   assert.match(events, /allowEnhancedConversions/);
   assert.match(events, /\[palmetto-ads-test\]|adsTestConversionLog/);
   assert.match(events, /gtagSafe\("event", "conversion", payload\)/);
+});
+
+test("quote_request_submit sets hashed user_data before the conversion event", () => {
+  const events = readFileSync(new URL("../src/lib/analytics/events.ts", import.meta.url), "utf8");
+  const fnIdx = events.indexOf("export async function trackQuoteRequestSubmit");
+  const userDataIdx = events.indexOf('gtagSafe("set", "user_data"', fnIdx);
+  const trackIdx = events.indexOf('trackEvent("quote_request_submit"', fnIdx);
+  assert.equal(fnIdx > 0 && userDataIdx > fnIdx && trackIdx > userDataIdx, true);
+  assert.match(events, /gadsLabelNewExoticQuote \|\| config\.gadsLabelQuoteOpen/);
+  assert.match(events, /pendingQuoteRequestTransactionId/);
 });
 
 test("analytics config reads the apply conversion value env", () => {

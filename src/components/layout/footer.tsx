@@ -96,6 +96,13 @@ export function Footer() {
             hrefLang={otherLocale === "fr" ? "fr-CA" : "en"}
             lang={otherLocale === "fr" ? "fr-CA" : "en"}
             className="transition-colors hover:text-fg"
+            onClick={(event) => {
+              const next = switchPath(otherLocale);
+              const hash = window.location.hash;
+              if (!hash || next.includes("#")) return;
+              event.preventDefault();
+              window.location.assign(`${next}${hash}`);
+            }}
           >
             {t("languageFooter")}
           </a>

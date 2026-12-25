@@ -18,9 +18,11 @@ import { landingVariant, type LandingVariant } from "./variant";
 import { isPhoneLineOpen } from "@/lib/leasing/contact";
 
 let pendingApplyTransactionId = "";
+let pendingQuoteRequestTransactionId = "";
 
 export type ShopperEventName =
   | "quote_open"
+  | "quote_request_submit"
   | "quote_adjust"
   | "province_selected"
   | "apply_start"
@@ -61,7 +63,10 @@ function fireAdsConversion(
   const payload = adsConversionPayload({
     sendTo,
     kind,
-    applyValue: kind === "apply_submit" ? readApplyConversionValue() : undefined,
+    applyValue:
+      kind === "apply_submit" || kind === "quote_request_submit"
+        ? readApplyConversionValue()
+        : undefined,
     transactionId,
   });
   if (isAdsTestMode()) {
@@ -111,12 +116,48 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
     pendingApplyTransactionId = "";
   }
   if (name === "quote_open") fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  if (name === "quote_request_submit") {
+    fireAdsConversion(
+      "quote_request_submit",
+      config.gadsLabelNewExoticQuote || config.gadsLabelQuoteOpen,
+      pendingQuoteRequestTransactionId || ensureTrackSessionId(),
+    );
+    pendingQuoteRequestTransactionId = "";
+  }
   if (name === "call_click") fireAdsConversion("call_click", config.gadsLabelCall);
   if (name === "whatsapp_click") fireAdsConversion("whatsapp_click", config.gadsLabelWhatsapp);
 }
 
 export function trackQuoteOpen(extra: EventParams = {}): void {
   trackEvent("quote_open", extra);
+}
+
+export async function trackQuoteRequestSubmit(input: {
+  email?: string | null;
+  phone?: string | null;
+  name?: string | null;
+  brand?: string | null;
+  language?: string | null;
+  allowEnhancedConversions: boolean;
+  transactionId?: string | number | null;
+}): Promise<void> {
+  if (input.allowEnhancedConversions) {
+    const userData = await hashedUserData({ email: input.email, phone: input.phone });
+    if (userData.sha256_email_address || userData.sha256_phone_number) {
+      gtagSafe("set", "user_data", userData);
+      pushDataLayer({ event: "user_data", user_data: userData });
+    }
+  }
+  pendingQuoteRequestTransactionId =
+    input.transactionId != null && String(input.transactionId).trim()
+      ? String(input.transactionId).trim()
+      : ensureTrackSessionId();
+  trackEvent("quote_request_submit", {
+    brand: input.brand || "",
+    language: input.language || "",
+    applicant_name: input.name || "",
+    applicant_email: input.email || "",
+  });
 }
 
 export function trackQuoteAdjust(param: "term" | "down" | "km"): void {
