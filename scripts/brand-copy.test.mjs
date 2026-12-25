@@ -13,6 +13,11 @@ const consumerFiles = [
   "src/components/inventory/vehicle-not-found.tsx",
   "src/components/layout/header.tsx",
   "src/components/layout/footer.tsx",
+  "src/components/shopper/faq-page.tsx",
+  "src/components/shopper/why-lease-page.tsx",
+  "src/components/shopper/new-exotic-page.tsx",
+  "src/components/inventory/vehicle-card.tsx",
+  "src/components/inventory/lease-quote-panel.tsx",
   "src/router.tsx",
 ];
 
@@ -31,6 +36,18 @@ test("consumer copy drops 1918 heritage and division lockup", () => {
       assert.equal(/paul motor/i.test(text), false, `${file} still mentions Paul Motor`);
     }
   }
+});
+
+test("shopper FAQ answers do not name Paul Motor", () => {
+  const copy = readFileSync(new URL("src/lib/i18n/copy.ts", root), "utf8");
+  const faq = readFileSync(new URL("src/components/shopper/faq-page.tsx", root), "utf8");
+  assert.equal(/faqA6: "Call \(514\) 767-0126 or write to Paul Motor/.test(copy), false);
+  assert.equal(/faqA6Closed: "Write to Paul Motor/.test(copy), false);
+  assert.equal(/écrivez à Paul Motor|Écrivez à Paul Motor/.test(copy), false);
+  assert.match(copy, /faqA6: "Call \(514\) 767-0126 or write to 4009 Rue Verdun/);
+  assert.match(copy, /faqA6Closed: "Write to 4009 Rue Verdun/);
+  assert.match(faq, /faqA6/);
+  assert.match(faq, /faqA6Closed/);
 });
 
 test("Paul Motor lines live in config constants", () => {

@@ -33,7 +33,7 @@ const EN = {
   dealerLogin: "Dealer Login",
   footerEstimates: "Quotes are estimates · Final terms subject to credit approval · plus applicable tax",
   lessorLine: "Leases are provided by Paul Motor Leasing",
-  faqA6Closed: "Write to Paul Motor Leasing, 4009 Rue Verdun, Montreal, QC H4G 1L1, or apply online.",
+  faqA6Closed: "Write to 4009 Rue Verdun, Montreal, QC H4G 1L1, or apply online.",
   questionsOnline: "Questions? Apply or request a quote online.",
   footerAddress: "4009 Rue Verdun, Montreal, QC H4G 1L1",
   heroKicker: "Secure application · Fast credit review · Canada-wide leasing",
@@ -265,7 +265,7 @@ const EN = {
   faqA5:
     "No. Quotes are estimates only, on approved credit. Final terms are only those in the signed lease. Taxes depend on the province you select.",
   faqQ6: "How can I reach Palmetto?",
-  faqA6: "Call (514) 767-0126 or write to Paul Motor Leasing, 4009 Rue Verdun, Montreal, QC H4G 1L1.",
+  faqA6: "Call (514) 767-0126 or write to 4009 Rue Verdun, Montreal, QC H4G 1L1.",
   howItWorksTitle: "How it works | Palmetto Leasing",
   howItWorksDescription:
     "Lease a luxury, exotic, or collector car in Canada with Palmetto. Browse, get a live quote, and apply online for a fast credit review.",
@@ -334,7 +334,7 @@ const FR: Record<CopyKey, string> = {
     "Les estimations sont indicatives · Les conditions finales sont sous réserve d’approbation de crédit · plus taxes applicables",
   lessorLine: "Les contrats de crédit-bail sont offerts par Paul Motor Leasing",
   faqA6Closed:
-    "Écrivez à Paul Motor Leasing, 4009 Rue Verdun, Montréal, QC H4G 1L1, ou faites votre demande en ligne.",
+    "Écrivez au 4009 Rue Verdun, Montréal, QC H4G 1L1, ou faites votre demande en ligne.",
   questionsOnline: "Des questions ? Faites votre demande ou demandez une estimation en ligne.",
   footerAddress: "4009 Rue Verdun, Montréal, QC H4G 1L1",
   heroKicker: "Demande sécurisée · Étude de crédit rapide · Crédit-bail partout au Canada",
@@ -573,7 +573,7 @@ const FR: Record<CopyKey, string> = {
     "Non. Les estimations sont indicatives seulement, sous réserve d’approbation de crédit. Les conditions finales sont uniquement celles du contrat signé. Les taxes dépendent de la province que vous sélectionnez.",
   faqQ6: "Comment joindre Palmetto ?",
   faqA6:
-    "Appelez au (514) 767-0126 ou écrivez à Paul Motor Leasing, 4009 Rue Verdun, Montréal, QC H4G 1L1.",
+    "Appelez au (514) 767-0126 ou écrivez au 4009 Rue Verdun, Montréal, QC H4G 1L1.",
   howItWorksTitle: "Comment ça marche | Palmetto",
   howItWorksDescription:
     "Prenez en crédit-bail une voiture de luxe, exotique ou de collection au Canada avec Palmetto. Parcourez, obtenez une estimation en direct et faites une demande en ligne pour une étude de crédit rapide.",
