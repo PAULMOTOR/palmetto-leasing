@@ -220,6 +220,7 @@ export function sanitizeApplicant(input: { name?: string | null; email?: string 
 
 export const ACTION_EVENTS = new Set([
   "quote_open",
+  "quote_request_submit",
   "quote_adjust",
   "province_selected",
   "apply_start",
@@ -236,6 +237,7 @@ export function furthestStep(events: string[]): string {
     "quote_open",
     "quote_adjust",
     "province_selected",
+    "quote_request_submit",
     "apply_start",
     "apply_submit",
     "call_click",

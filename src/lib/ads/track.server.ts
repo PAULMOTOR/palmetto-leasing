@@ -26,6 +26,7 @@ const ALLOWED = new Set([
   "page_view",
   "vehicle_view",
   "quote_open",
+  "quote_request_submit",
   "quote_adjust",
   "province_selected",
   "apply_start",
@@ -122,7 +123,7 @@ export async function ingestAdTrack(input: {
     if (!ALLOWED.has(name)) continue;
     const params = safeParams(event.params);
     if (name === "abandon") lastField = sanitizeFieldName(String(params.field || ""));
-    if (name === "apply_submit") {
+    if (name === "apply_submit" || name === "quote_request_submit") {
       const applicant = sanitizeApplicant({
         name: event.applicant_name,
         email: event.applicant_email,
@@ -168,8 +169,15 @@ export async function ingestAdTrack(input: {
     where id = ${sessionId}
   `;
 
-  if (names.includes("apply_submit") || names.includes("call_click")) {
-    await maybeSendInstantAlert(sessionId, names.includes("apply_submit") ? "apply_submit" : "call_click");
+  if (names.includes("apply_submit") || names.includes("quote_request_submit") || names.includes("call_click")) {
+    await maybeSendInstantAlert(
+      sessionId,
+      names.includes("apply_submit")
+        ? "apply_submit"
+        : names.includes("quote_request_submit")
+          ? "quote_request_submit"
+          : "call_click",
+    );
   }
 
   return { ok: true, stored };
@@ -218,6 +226,7 @@ async function ensureAdTrackingSchema(sql: Awaited<ReturnType<typeof getSql>>) {
       applicant_email text not null default '',
       action_count integer not null default 0,
       instant_apply_sent_at timestamptz,
+      instant_quote_sent_at timestamptz,
       instant_call_sent_at timestamptz,
       summary_sent_at timestamptz,
       digest_sent_at timestamptz,
@@ -225,6 +234,7 @@ async function ensureAdTrackingSchema(sql: Awaited<ReturnType<typeof getSql>>) {
     )
   `;
   await sql`alter table ad_sessions add column if not exists is_test boolean not null default false`;
+  await sql`alter table ad_sessions add column if not exists instant_quote_sent_at timestamptz`;
   await sql`
     create table if not exists ad_events (
       id bigserial primary key,

@@ -10,7 +10,12 @@ export const DEFAULT_APPLY_CONVERSION_VALUE = 600;
 export const APPLY_CONVERSION_CURRENCY = "CAD";
 export const ADS_TEST_GCLID = "TEST-PALMETTO";
 
-export type AdsConversionKind = "apply_submit" | "quote_open" | "call_click" | "whatsapp_click";
+export type AdsConversionKind =
+  | "apply_submit"
+  | "quote_open"
+  | "quote_request_submit"
+  | "call_click"
+  | "whatsapp_click";
 
 export function parseApplyConversionValue(raw: string | null | undefined): number {
   const n = Number(String(raw || "").trim());

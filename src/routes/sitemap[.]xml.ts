@@ -36,6 +36,8 @@ async function sitemapXml(): Promise<string> {
     urlEntry("/fr/conditions", "monthly", "0.3"),
     urlEntry("/contact", "monthly", "0.3"),
     urlEntry("/fr/contact", "monthly", "0.3"),
+    urlEntry("/lease-new", "weekly", "0.7"),
+    urlEntry("/fr/credit-bail-neuf", "weekly", "0.7"),
     ...slugs.map((slug) => urlEntry(`/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
     ...slugs.map((slug) => urlEntry(`/fr/vehicle/${encodeURIComponent(slug)}`, "daily", "0.8")),
   ];

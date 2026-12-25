@@ -68,9 +68,11 @@ export function emailSubject(session: AdSessionRow): string {
   const car = session.last_vehicle || "no car";
   const step = session.furthest_step === "apply_start" || session.furthest_step === "apply_submit"
     ? "reached Apply step"
-    : session.furthest_step
-      ? `reached ${session.furthest_step.replaceAll("_", " ")}`
-      : "visited";
+    : session.furthest_step === "quote_request_submit"
+      ? "submitted quote request"
+      : session.furthest_step
+        ? `reached ${session.furthest_step.replaceAll("_", " ")}`
+        : "visited";
   const prefix = session.is_test ? "[Palmetto Ads TEST]" : "[Palmetto Ads]";
   return `${prefix} ${variant} · ${lang} · ${car} · ${step}`;
 }
@@ -115,6 +117,7 @@ export function dropOffLine(session: AdSessionRow, events: AdEventRow[]): string
   if (termChanges) bits.push(`changed term ${termChanges === 1 ? "once" : `${termChanges} times`}`);
   if (names.includes("apply_start")) bits.push("started application");
   if (names.includes("apply_submit")) bits.push("submitted application");
+  if (names.includes("quote_request_submit")) bits.push("submitted quote request");
   if (session.last_field && !names.includes("apply_submit")) {
     bits.push(`abandoned at ${session.last_field}`);
   } else if (session.last_event) {

@@ -64,20 +64,23 @@ export function slugFromAnyVehiclePath(pathname: string): string | null {
   }
 }
 
-function stripSearch(pathname: string): { path: string; search: string } {
-  const q = pathname.indexOf("?");
-  if (q < 0) return { path: pathname || "/", search: "" };
-  return { path: pathname.slice(0, q) || "/", search: pathname.slice(q) };
+function stripSearch(pathname: string): { path: string; search: string; hash: string } {
+  const hashIndex = pathname.indexOf("#");
+  const hash = hashIndex >= 0 ? pathname.slice(hashIndex) : "";
+  const withoutHash = hashIndex >= 0 ? pathname.slice(0, hashIndex) : pathname;
+  const q = withoutHash.indexOf("?");
+  if (q < 0) return { path: withoutHash || "/", search: "", hash };
+  return { path: withoutHash.slice(0, q) || "/", search: withoutHash.slice(q), hash };
 }
 
 /** Map the current URL to the equivalent page in the other language. Query strings stay intact. */
 export function equivalentPath(pathnameWithSearch: string, target: Locale): string {
-  const { path, search } = stripSearch(pathnameWithSearch);
+  const { path, search, hash } = stripSearch(pathnameWithSearch);
   const current = localeFromPath(path);
-  if (current === target) return `${path}${search}`;
+  if (current === target) return `${path}${search}${hash}`;
 
   const slug = slugFromAnyVehiclePath(path);
-  if (slug) return `${vehiclePathFor(target, slug)}${search}`;
+  if (slug) return `${vehiclePathFor(target, slug)}${search}${hash}`;
 
   const pairs: Array<[string, string]> = [
     ["/", "/fr"],
@@ -88,19 +91,20 @@ export function equivalentPath(pathnameWithSearch: string, target: Locale): stri
     ["/contact", "/fr/contact"],
     ["/how-it-works", "/how-it-works"],
     ["/lp/heritage", "/fr/lp/heritage"],
+    ["/lease-new", "/fr/credit-bail-neuf"],
   ];
 
   for (const [en, fr] of pairs) {
     if (path === en || path === fr) {
-      return `${target === "fr" ? fr : en}${search}`;
+      return `${target === "fr" ? fr : en}${search}${hash}`;
     }
   }
 
   if (path.startsWith("/fr")) {
     const rest = path.slice(3) || "/";
-    return `${target === "fr" ? path : rest}${search}`;
+    return `${target === "fr" ? path : rest}${search}${hash}`;
   }
-  return `${target === "fr" ? `/fr${path === "/" ? "" : path}` : path}${search}`;
+  return `${target === "fr" ? `/fr${path === "/" ? "" : path}` : path}${search}${hash}`;
 }
 
 export function hreflangPair(enPath: string, frPath: string) {

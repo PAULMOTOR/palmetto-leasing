@@ -68,8 +68,13 @@ test("quote_open and call_click conversions omit value", () => {
     sendTo: "AW-778210130/ErQDCLyUgtQdENKWivMC",
     kind: "call_click",
   });
+  const quoteRequest = conversions.adsConversionPayload({
+    sendTo: "AW-778210130/G-ClCLmUgtQdENKWivMC",
+    kind: "quote_request_submit",
+  });
   assert.deepEqual(quote, { send_to: "AW-778210130/G-ClCLmUgtQdENKWivMC" });
   assert.deepEqual(call, { send_to: "AW-778210130/ErQDCLyUgtQdENKWivMC" });
+  assert.deepEqual(quoteRequest, { send_to: "AW-778210130/G-ClCLmUgtQdENKWivMC" });
   assert.equal("value" in quote, false);
   assert.equal("value" in call, false);
 });

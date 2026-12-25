@@ -21,6 +21,7 @@ let pendingApplyTransactionId = "";
 
 export type ShopperEventName =
   | "quote_open"
+  | "quote_request_submit"
   | "quote_adjust"
   | "province_selected"
   | "apply_start"
@@ -111,12 +112,22 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
     pendingApplyTransactionId = "";
   }
   if (name === "quote_open") fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  if (name === "quote_request_submit") {
+    fireAdsConversion(
+      "quote_request_submit",
+      config.gadsLabelNewExoticQuote || config.gadsLabelQuoteOpen,
+    );
+  }
   if (name === "call_click") fireAdsConversion("call_click", config.gadsLabelCall);
   if (name === "whatsapp_click") fireAdsConversion("whatsapp_click", config.gadsLabelWhatsapp);
 }
 
 export function trackQuoteOpen(extra: EventParams = {}): void {
   trackEvent("quote_open", extra);
+}
+
+export function trackQuoteRequestSubmit(extra: EventParams = {}): void {
+  trackEvent("quote_request_submit", extra);
 }
 
 export function trackQuoteAdjust(param: "term" | "down" | "km"): void {
