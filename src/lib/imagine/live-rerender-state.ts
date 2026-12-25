@@ -24,6 +24,8 @@ export type LiveRerenderState = {
   dayCount: number;
   done: number;
   failed: number;
+  failedFinal: number;
+  willRetry: number;
   remaining: number;
   startedAt: string;
   updatedAt: string;
@@ -50,6 +52,8 @@ export function defaultLiveRerenderState(): LiveRerenderState {
     dayCount: 0,
     done: 0,
     failed: 0,
+    failedFinal: 0,
+    willRetry: 0,
     remaining: 0,
     startedAt: "",
     updatedAt: "",
@@ -85,6 +89,8 @@ export function parseLiveRerenderState(raw: string | undefined): LiveRerenderSta
       dayCount: Math.max(0, Number(parsed.dayCount) || 0),
       done: Math.max(0, Number(parsed.done) || 0),
       failed: Math.max(0, Number(parsed.failed) || 0),
+      failedFinal: Math.max(0, Number(parsed.failedFinal) || 0),
+      willRetry: Math.max(0, Number(parsed.willRetry) || 0),
       remaining: Math.max(0, Number(parsed.remaining) || 0),
       throughputRev: RERENDER_THROUGHPUT_REV,
     };
