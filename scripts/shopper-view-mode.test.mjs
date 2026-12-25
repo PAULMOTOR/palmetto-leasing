@@ -26,6 +26,11 @@ test("view mode defaults to large and remembers grid", () => {
   assert.equal(mode.shopperViewToggleVisible(390), true);
   assert.equal(mode.shopperViewToggleVisible(768), true);
   assert.equal(mode.shopperViewToggleVisible(1024), false);
+  assert.equal(mode.defaultShopperViewMode({ width: 390, height: 844 }), "large");
+  assert.equal(mode.defaultShopperViewMode({ brandLanding: true, width: 390, height: 844 }), "grid");
+  assert.equal(mode.defaultShopperViewMode({ width: 844, height: 390 }), "grid");
+  assert.equal(mode.defaultShopperViewMode({ saved: "large", brandLanding: true, width: 390, height: 844 }), "large");
+  assert.equal(mode.defaultShopperViewMode({ saved: "large", width: 844, height: 390 }), "large");
 });
 
 test("inventory grid exposes the phone view toggle, hint, and GA event", () => {
@@ -38,7 +43,9 @@ test("inventory grid exposes the phone view toggle, hint, and GA event", () => {
   assert.match(page, /aria-label=\{gridLabel\}/);
   assert.match(store, /palmetto_shopper_view_mode/);
   assert.match(store, /palmetto_shopper_view_hint_seen/);
+  assert.match(store, /palmetto_shopper_view_hint_large_seen/);
   assert.match(page, /viewToggleHint/);
+  assert.match(page, /viewToggleHintLarge/);
   assert.match(page, /trackViewToggle/);
   assert.match(page, /compact=\{compactCards\}/);
   assert.match(card, /compact = false/);
@@ -47,4 +54,6 @@ test("inventory grid exposes the phone view toggle, hint, and GA event", () => {
   assert.match(events, /mode/);
   assert.match(copy, /Tap here to see more cars at once/);
   assert.match(copy, /Touchez ici pour voir plus de voitures/);
+  assert.match(copy, /Tap here for bigger photos/);
+  assert.match(copy, /Touchez ici pour de plus grandes photos/);
 });

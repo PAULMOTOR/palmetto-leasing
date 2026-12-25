@@ -34,6 +34,11 @@ import {
 } from "./shopper-inventory";
 import type { MonthlyRangeId } from "./calc";
 import type { SortId } from "./inventory-search";
+import {
+  selectNewExoticLanding,
+  type NewExoticLandingSelection,
+} from "./new-exotic-inventory";
+import { parseBrandParam, parseNewExoticModelParam } from "./new-exotic";
 
 async function toCard(
   row: Vehicle & {
@@ -677,6 +682,59 @@ export const triggerImagineThumbs = createServerFn({ method: "POST" })
       match: data?.match,
       dealer: data?.dealer,
     });
+  });
+
+export type NewExoticLandingPayload = NewExoticLandingSelection<VehicleCard> & {
+  quoteSettings: Awaited<ReturnType<typeof loadQuoteSettingsAsync>>;
+};
+
+export const getNewExoticLanding = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        brand: z.string().optional(),
+        model: z.string().optional(),
+        utm_term: z.string().optional(),
+        adSafe: z.boolean().optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data }): Promise<NewExoticLandingPayload> => {
+    const quoteSettings = await loadQuoteSettingsAsync();
+    const brand = parseBrandParam(data.brand || "");
+    const modelHit = parseNewExoticModelParam(data.model || data.utm_term || "", brand);
+    const resolvedBrand = brand || modelHit?.brand || "";
+    const empty = selectNewExoticLanding<VehicleCard>({
+      cars: [],
+      brand: resolvedBrand,
+      model: modelHit?.model || "",
+    });
+    try {
+      await ensureSeededInventory();
+      await ensurePortalSchema();
+      const sql = await getSql();
+      await applyUsdCadPrices(sql);
+      const adSafe = await requestAdSafe(data.adSafe);
+      const { loadShopperCandidates, loadCardsByIds } = await import("./shopper-inventory");
+      const { filterAdSafeListings } = await import("./ad-safe");
+      const catalog = filterAdSafeListings(await loadShopperCandidates(sql), adSafe);
+      const cards = await loadCardsByIds(
+        sql,
+        catalog.map((row) => row.id),
+        (row) => toCard(row, quoteSettings),
+      );
+      return {
+        ...selectNewExoticLanding({
+          cars: cards,
+          brand: resolvedBrand,
+          model: modelHit?.model || "",
+        }),
+        quoteSettings,
+      };
+    } catch (err) {
+      console.warn("[getNewExoticLanding] DB unavailable:", err);
+      return { ...empty, quoteSettings };
+    }
   });
 
 export const getRecentCrawlRuns = createServerFn({ method: "GET" }).handler(async () => {

@@ -19,7 +19,12 @@ const EN = {
   requestQuote: "Request a quote",
   call: "Call",
   brandsNav: "Choose a brand",
+  seeInStock: "See the new {brand} in stock",
+  fromMonthly: "From {price}/mo · {n} in stock now",
+  trustLine: "Flexible terms · Open-end options · Any dealer · Personal or business · Fast credit review",
+  otherMarques: "Other marques",
   formTitle: "Request a quote",
+  formTitleSpecific: "Want a specific spec or allocation?",
   formLead: "Tell us what you are looking for. This is a quote request, not a credit application.",
   applyOnline: "Apply online in minutes once you are ready. This form only asks for a quote.",
   brand: "Brand",
@@ -90,7 +95,13 @@ const FR: Record<NewExoticKey, string> = {
   requestQuote: "Demander une estimation",
   call: "Appelez",
   brandsNav: "Choisir une marque",
+  seeInStock: "Voir les {brand} neuves en stock",
+  fromMonthly: "À partir de {price}/mois · {n} en stock",
+  trustLine:
+    "Modalités souples · Options à durée ouverte · Tout concessionnaire · Personnel ou entreprise · Étude de crédit rapide",
+  otherMarques: "Autres marques",
   formTitle: "Demander une estimation",
+  formTitleSpecific: "Vous cherchez une version ou une allocation précise ?",
   formLead:
     "Dites-nous ce que vous recherchez. Il s’agit d’une demande d’estimation, pas d’une demande de crédit.",
   applyOnline:
