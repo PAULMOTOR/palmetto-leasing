@@ -89,6 +89,10 @@ test("heritage copy uses confirmed facts and avoids rental wording", () => {
   assert.equal(/best in Canada|faster approvals/i.test(english), false);
   assert.equal(heritage.HERITAGE_COPY.en.hero, "Since 1918.");
   assert.equal(heritage.HERITAGE_COPY.fr.hero, "Depuis 1918.");
+  assert.match(heritage.HERITAGE_COPY.en.heroLead, /started leasing in 1918/);
+  assert.match(heritage.HERITAGE_COPY.fr.heroLead, /crédit-bail/);
+  assert.equal(heritage.HERITAGE_COPY.en.chipFamily, "Family-owned since 1918");
+  assert.equal(heritage.HERITAGE_COPY.fr.chipSecure, "Sécurisé, en ligne, partout au Canada");
   assert.equal(/Leasing since 1918|has leased cars since 1918|crédit-bail depuis 1918/i.test(english + french), false);
   assert.match(heritage.HERITAGE_COPY.en.generationsBody, /Five generations/);
   assert.match(heritage.HERITAGE_COPY.fr.generationsBody, /Cinq générations/);

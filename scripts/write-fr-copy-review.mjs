@@ -57,7 +57,7 @@ const heritageLines = [
   "",
   "Ad-only pages: `/lp/heritage` and `/fr/lp/heritage`. Not linked from nav, header, footer, or sitemap.",
   "",
-  "Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-1919.jpg`, sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg.",
+  "Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg). A team photo appears only if `/brand/pmc-family.jpg` exists.",
   "",
   "| Key | English | French |",
   "| --- | --- | --- |",

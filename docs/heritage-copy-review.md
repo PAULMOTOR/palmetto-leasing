@@ -2,7 +2,7 @@
 
 Ad-only pages: `/lp/heritage` and `/fr/lp/heritage`. Not linked from nav, header, footer, or sitemap.
 
-Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-1919.jpg`, sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg.
+Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg). A team photo appears only if `/brand/pmc-family.jpg` exists.
 
 | Key | English | French |
 | --- | --- | --- |
@@ -11,12 +11,16 @@ Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-191
 | `description` | Paul Motor Co. started leasing in 1918. Buy from your dealer, lease through Palmetto. Powered by Paul Motor Leasing. | Paul Motor Co. a commencé à offrir le crédit-bail en 1918. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. Propulsé par Paul Motor Leasing. |
 | `kicker` | Paul Motor Co. | Paul Motor Co. |
 | `hero` | Since 1918. | Depuis 1918. |
-| `heroLead` | Family-owned, based in Montréal, and leasing across Canada and the United States. | Entreprise familiale établie à Montréal, qui offre le crédit-bail partout au Canada et aux États-Unis. |
+| `heroLead` | Paul Motor Co. started leasing in 1918. Five generations of the Paul family. Buy from your dealer, lease through Palmetto. | Paul Motor Co. a commencé à offrir le crédit-bail en 1918. Cinq générations de la famille Paul. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto. |
 | `positioning` | Built on reputation, ethics, service, technology and fast turnarounds. | Bâti sur la réputation, l’éthique, le service, la technologie et des délais rapides. |
 | `dealerLine` | Buy from your dealer, lease through Palmetto | Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto |
 | `poweredBy` | Powered by Paul Motor Leasing | Propulsé par Paul Motor Leasing |
 | `call` | Call | Appelez |
 | `apply` | See cars and apply | Voir les voitures et faire une demande |
+| `chipFamily` | Family-owned since 1918 | Entreprise familiale depuis 1918 |
+| `chipGolden` | Golden Rule service | Service selon la règle d’or |
+| `chipSecure` | Secure online, Canada-wide | Sécurisé, en ligne, partout au Canada |
+| `storyToggle` | Our story | Notre histoire |
 | `storyTitle` | Oxford, Charleston, and a Ford franchise | Oxford, Charleston et une concession Ford |
 | `storyBody` | In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. started leasing in 1918. | En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. a commencé à offrir le crédit-bail en 1918. |
 | `charterKicker` | Paul Motor Co. charter, February 19th, 1919 | Charte de Paul Motor Co., 19 février 1919 |
@@ -31,6 +35,7 @@ Owner-confirmed heritage copy. The 1919 charter image is `/brand/pmc-charter-191
 | `valuesBody` | Integrity rooted in the Golden Rule: treat people the way you would want to be treated. Strategic leasing advice, without sales pressure, and a dedicated advisor at every stage. | Une intégrité ancrée dans la règle d’or : traiter les gens comme on voudrait être traité. Des conseils stratégiques en crédit-bail, sans pression de vente, et un conseiller dédié à chaque étape. |
 | `secureTitle` | Secure, online, Canada-wide | Sécurisé, en ligne, partout au Canada |
 | `secureBody` | Every step happens online, on secure, encrypted systems, with a dedicated advisor at every stage. Documents can be signed remotely. Palmetto leases across Canada. A credit check is requested only when you apply and consent. | Chaque étape se fait en ligne, sur des systèmes sécurisés et chiffrés, avec un conseiller dédié à chaque étape. Les documents peuvent être signés à distance. Palmetto offre le crédit-bail partout au Canada. Une vérification de crédit n’est demandée que lorsque vous faites une demande et que vous consentez. |
+| `familyAlt` | The Paul family | La famille Paul |
 | `featured` | Featured cars | Voitures en vedette |
 | `address` | Showroom: 4009 rue de Verdun · Atelier: 4045 rue de Verdun · Montréal, QC · (514) 767-0126 | Salle d’exposition : 4009, rue de Verdun · Atelier : 4045, rue de Verdun · Montréal, QC · (514) 767-0126 |
 | `disclosure` | Estimates only, on approved credit. Rate shown 7.99% APR; taxes extra; excess km charges as listed. No fee to apply. | Estimations seulement, sous réserve d’approbation de crédit. Taux indiqué : 7,99 % TAC ; plus taxes applicables ; frais de km excédentaires selon l’estimation. Aucuns frais pour faire une demande. |
