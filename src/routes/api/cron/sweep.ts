@@ -26,7 +26,7 @@ async function handle(request: Request) {
     const fx = await applyUsdCadPrices(sql);
     const result = await sweepDeadListings(sql, { limit: 200, concurrency: 8 });
     const tileQc = await sweepNewTileQc({ limit: 4 });
-    const liveRerender = await processLiveRerenderBatch();
+    const liveRerender = await processLiveRerenderBatch({ budgetMs: 40_000 });
     return Response.json({ ok: true, ...result, tileQc, liveRerender, fx });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

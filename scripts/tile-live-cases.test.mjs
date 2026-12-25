@@ -363,7 +363,8 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(panel, /Revert to previous tile/);
   assert.match(panel, /Render studio and dealer-photo cars/);
   assert.match(panel, /dealer photo/);
-  assert.match(panel, /every 5 minutes/);
+  assert.match(panel, /every 2 minutes/);
+  assert.match(panel, /max=\{3000\}/);
   assert.match(panel, /useState<number \| null>\(null\)/);
   assert.doesNotMatch(panel, /useState\(40\)/);
   assert.match(panel, /Pause/);
@@ -393,7 +394,9 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   assert.match(gen, /pose: "three-quarter-v2"/);
   assert.match(gen, /generateOverheadThumbnail/);
   assert.match(gen, /paintThreeQuarter/);
-  assert.match(live, /DEFAULT_RERENDER_BATCH = 5/);
+  assert.match(live, /DEFAULT_RERENDER_BATCH = 8/);
+  assert.match(live, /DEFAULT_RERENDER_DAILY_CAP = 2000/);
+  assert.match(live, /MAX_RERENDER_DAILY_CAP = 3000/);
   assert.match(live, /dailyCap/);
   assert.match(liveJob, /processLiveRerenderBatch/);
   const renderTest = readFileSync(new URL("../scripts/tile-render-test.mjs", import.meta.url), "utf8");
@@ -414,8 +417,9 @@ test("three-quarter v2 is the live recipe and cards stay simple", () => {
   const vercel = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
   const tick = readFileSync(new URL("../src/routes/api/cron/live-rerender.ts", import.meta.url), "utf8");
   assert.match(vercel, /\/api\/cron\/live-rerender/);
-  assert.match(vercel, /\*\/5 \* \* \* \*/);
+  assert.match(vercel, /\*\/2 \* \* \* \*/);
   assert.match(tick, /processLiveRerenderBatch/);
+  assert.match(tick, /fillBudget: true/);
 });
 
 test("identify logs name the vehicle and a cached hit restores scores", () => {
@@ -605,13 +609,28 @@ test("live re-render includes dealer-photo cars and skips a finished studio tile
   assert.match(job, /pickImagineBatch/);
   assert.match(job, /liveRerenderNeedsPhotos/);
   assert.match(job, /markRerenderFailed/);
+  assert.match(job, /will retry/);
+  assert.match(job, /fillBudget/);
+  assert.match(job, /enqueueLiveRerenderAfterCrawl/);
   assert.doesNotMatch(job, /isPhotographedStudioTile\(row\)\) return false/);
+  const crawl = readFileSync(new URL("../src/lib/crawler/run.ts", import.meta.url), "utf8");
+  assert.match(crawl, /enqueueLiveRerenderAfterCrawl/);
 });
 
 test("live re-render defaults stay small and count known calls only", () => {
   const state = parseLiveRerenderState("");
-  assert.equal(state.batchSize, 5);
-  assert.equal(state.dailyCap, 40);
+  assert.equal(state.batchSize, 8);
+  assert.equal(state.dailyCap, 2000);
+  const lifted = parseLiveRerenderState(JSON.stringify({ batchSize: 5, dailyCap: 200, status: "running" }));
+  assert.equal(lifted.batchSize, 8);
+  assert.equal(lifted.dailyCap, 2000);
+  const kept = parseLiveRerenderState(
+    JSON.stringify({ batchSize: 3, dailyCap: 400, status: "running", throughputRev: "2" }),
+  );
+  assert.equal(kept.batchSize, 3);
+  assert.equal(kept.dailyCap, 400);
+  const capped = parseLiveRerenderState(JSON.stringify({ dailyCap: 9000, throughputRev: "2" }));
+  assert.equal(capped.dailyCap, 3000);
   assert.equal(state.status, "idle");
   assert.equal(LIVE_RERENDER_CALLS.imaginePerAttempt, 1);
   assert.equal(LIVE_RERENDER_CALLS.visionQaPerAttempt, 1);

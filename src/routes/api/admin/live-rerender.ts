@@ -49,16 +49,16 @@ async function handle(request: Request) {
     }
     if (action === "resume") {
       await resumeLiveRerender();
-      const ran = await processLiveRerenderBatch();
+      const ran = await processLiveRerenderBatch({ budgetMs: 90_000 });
       return Response.json({ ok: true, ...ran, callSummary: liveRerenderCallSummary() });
     }
     if (action === "start") {
       await startLiveRerender({ batchSize: body.batchSize, dailyCap: body.dailyCap });
-      const ran = await processLiveRerenderBatch();
+      const ran = await processLiveRerenderBatch({ budgetMs: 90_000 });
       return Response.json({ ok: true, ...ran, callSummary: liveRerenderCallSummary() });
     }
     if (action === "batch") {
-      const ran = await processLiveRerenderBatch();
+      const ran = await processLiveRerenderBatch({ budgetMs: 90_000 });
       return Response.json({ ok: true, ...ran, callSummary: liveRerenderCallSummary() });
     }
     const status = await getLiveRerenderStatus();

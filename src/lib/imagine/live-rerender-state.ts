@@ -1,8 +1,10 @@
 /** Live re-render job settings and progress. No database imports. */
 
 export const LIVE_RERENDER_META_KEY = "live_tile_rerender";
-export const DEFAULT_RERENDER_BATCH = 5;
-export const DEFAULT_RERENDER_DAILY_CAP = 40;
+export const DEFAULT_RERENDER_BATCH = 8;
+export const DEFAULT_RERENDER_DAILY_CAP = 2000;
+export const MAX_RERENDER_DAILY_CAP = 3000;
+export const RERENDER_THROUGHPUT_REV = "2";
 
 /** Known Imagine and vision calls for one live re-render. Identify is extra only when picks are missing. */
 export const LIVE_RERENDER_CALLS = {
@@ -26,6 +28,7 @@ export type LiveRerenderState = {
   startedAt: string;
   updatedAt: string;
   lastError: string;
+  throughputRev: string;
 };
 
 function utcDay(now = new Date()): string {
@@ -51,6 +54,7 @@ export function defaultLiveRerenderState(): LiveRerenderState {
     startedAt: "",
     updatedAt: "",
     lastError: "",
+    throughputRev: RERENDER_THROUGHPUT_REV,
   };
 }
 
@@ -63,16 +67,26 @@ export function parseLiveRerenderState(raw: string | undefined): LiveRerenderSta
       parsed.status === "running" || parsed.status === "paused" || parsed.status === "done"
         ? parsed.status
         : "idle";
+    const migrated = parsed.throughputRev !== RERENDER_THROUGHPUT_REV;
+    const storedBatch = Number(parsed.batchSize);
+    const storedCap = Number(parsed.dailyCap);
     return {
       ...base,
       ...parsed,
       status,
-      batchSize: clampInt(parsed.batchSize, DEFAULT_RERENDER_BATCH, 1, 8),
-      dailyCap: clampInt(parsed.dailyCap, DEFAULT_RERENDER_DAILY_CAP, 1, 200),
+      batchSize:
+        migrated && (!Number.isFinite(storedBatch) || storedBatch === 5)
+          ? DEFAULT_RERENDER_BATCH
+          : clampInt(parsed.batchSize, DEFAULT_RERENDER_BATCH, 1, 8),
+      dailyCap:
+        migrated && (!Number.isFinite(storedCap) || storedCap <= 200)
+          ? DEFAULT_RERENDER_DAILY_CAP
+          : clampInt(parsed.dailyCap, DEFAULT_RERENDER_DAILY_CAP, 1, MAX_RERENDER_DAILY_CAP),
       dayCount: Math.max(0, Number(parsed.dayCount) || 0),
       done: Math.max(0, Number(parsed.done) || 0),
       failed: Math.max(0, Number(parsed.failed) || 0),
       remaining: Math.max(0, Number(parsed.remaining) || 0),
+      throughputRev: RERENDER_THROUGHPUT_REV,
     };
   } catch {
     return base;
