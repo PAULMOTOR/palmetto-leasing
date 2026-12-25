@@ -139,6 +139,7 @@ export function VehicleCard({
   onToggleLease,
   quoteSettings,
   sheetMode = false,
+  compact = false,
 }: {
   vehicle: VehicleCardType;
   index?: number;
@@ -146,6 +147,7 @@ export function VehicleCard({
   onToggleLease: () => void;
   quoteSettings?: QuoteSettings;
   sheetMode?: boolean;
+  compact?: boolean;
 }) {
   const { t, formatCad, formatCadExact, formatNumber } = useI18n();
   const title = vehicleDisplayTitle(vehicle);
@@ -157,6 +159,7 @@ export function VehicleCard({
   const monthlyFrom = vehicle.monthly_payment_cents;
 
   const inlineExpanded = expanded && !sheetMode;
+  const compactTile = compact && !inlineExpanded;
 
   useEffect(() => {
     const el = articleRef.current;
@@ -225,33 +228,65 @@ export function VehicleCard({
             <TileThumb vehicle={vehicle} title={title} priority={index < 3} />
           </button>
 
-          <div className={cn("flex flex-col items-center bg-surface px-3.5 pt-2 pb-4 text-center sm:px-4 sm:pt-2.5 sm:pb-4", inlineExpanded && "shrink-0")}>
-            <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
-              {dealerLabel}
-            </p>
+          <div
+            className={cn(
+              "flex flex-col items-center bg-surface text-center",
+              compactTile ? "px-2 pt-1.5 pb-2" : "px-3.5 pt-2 pb-4 sm:px-4 sm:pt-2.5 sm:pb-4",
+              inlineExpanded && "shrink-0",
+            )}
+          >
+            {compactTile ? null : (
+              <p className="mb-1.5 max-w-[94%] text-[9px] font-medium tracking-[0.22em] text-fg-subtle uppercase sm:text-[10px] sm:tracking-[0.26em]">
+                {dealerLabel}
+              </p>
+            )}
 
-            <h3 className="max-w-full px-1 text-[13px] leading-snug font-normal tracking-wide break-words text-fg-muted sm:text-sm">
+            <h3
+              className={cn(
+                "max-w-full px-1 font-normal tracking-wide text-fg-muted",
+                compactTile
+                  ? "line-clamp-2 min-h-[2.4em] text-[12px] leading-snug break-words"
+                  : "text-[13px] leading-snug break-words sm:text-sm",
+              )}
+            >
               {title}
             </h3>
 
-            <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-price sm:text-sm">
+            <p
+              className={cn(
+                "font-medium tabular-nums tracking-wide text-price",
+                compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
+              )}
+            >
               {formatCad(vehicle.price_cents)}
               {usdCadPriceSuffix(vehicle)}
-              <span className="mx-1.5 text-fg-subtle">-</span>
-              <span className="tabular-nums">{formatNumber(vehicle.mileage)} km</span>
+              {compactTile ? null : (
+                <>
+                  <span className="mx-1.5 text-fg-subtle">-</span>
+                  <span className="tabular-nums">{formatNumber(vehicle.mileage)} km</span>
+                </>
+              )}
             </p>
-            <UsdCadNote vehicle={vehicle} className="px-2 text-center" />
-            <p className="mt-1 text-[13px] font-medium tabular-nums tracking-wide text-fg sm:text-sm">
+            {compactTile ? null : <UsdCadNote vehicle={vehicle} className="px-2 text-center" />}
+            <p
+              className={cn(
+                "font-medium tabular-nums tracking-wide text-fg",
+                compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
+              )}
+            >
               {t("fromPrice", { price: formatCadExact(monthlyFrom) })}
             </p>
-            <p className="text-[10px] tracking-wide text-fg-subtle">{t("plusApplicableTax")}</p>
+            {compactTile ? null : (
+              <p className="text-[10px] tracking-wide text-fg-subtle">{t("plusApplicableTax")}</p>
+            )}
 
-            <div className="mt-3 flex w-full items-center justify-center">
+            <div className={cn("flex w-full items-center justify-center", compactTile ? "mt-1.5" : "mt-3")}>
               <button
                 type="button"
                 onClick={onToggleLease}
                 className={cn(
-                  "inline-flex h-9 min-w-[5.5rem] items-center justify-center rounded-full border px-5 text-[13px] font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
+                  "inline-flex items-center justify-center rounded-full border font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
+                  compactTile ? "h-8 min-w-[4.5rem] px-3 text-[12px]" : "h-9 min-w-[5.5rem] px-5 text-[13px]",
                   inlineExpanded
                     ? "border-fg bg-fg text-primary-fg"
                     : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
