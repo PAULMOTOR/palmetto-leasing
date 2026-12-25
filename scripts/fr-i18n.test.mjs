@@ -101,6 +101,13 @@ test("heritage copy uses confirmed facts and avoids rental wording", () => {
   assert.match(heritage.HERITAGE_COPY.en.positioning, /Built on reputation, ethics, service, technology and fast turnarounds/);
   assert.match(heritage.HERITAGE_COPY.fr.positioning, /Bâti sur la réputation/);
   assert.match(heritage.HERITAGE_COPY.en.charterQuote, /To buy, sell, lease, store and repair/);
+  assert.equal(
+    heritage.HERITAGE_COPY.en.charterPlaque,
+    "Paul Motor Co. charter · February 19th, 1919",
+  );
+  assert.equal(heritage.HERITAGE_COPY.fr.charterPlaque, "Charte de Paul Motor Co. · 19 février 1919");
+  assert.match(heritage.HERITAGE_COPY.fr.charterQuoteDisplay, /crédit-bail/);
+  assert.equal(heritage.HERITAGE_COPY.fr.charterTranslationNote, "(traduction)");
   const sitemap = readFileSync(new URL("../src/routes/sitemap[.]xml.ts", import.meta.url), "utf8");
   assert.equal(sitemap.includes("/lp/heritage"), false);
   assert.match(sitemap, /\/fr\/vehicle\//);

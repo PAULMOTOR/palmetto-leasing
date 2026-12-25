@@ -24,7 +24,10 @@ const EN = {
   storyBody:
     "In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. started leasing in 1918.",
   charterKicker: "Paul Motor Co. charter, February 19th, 1919",
+  charterPlaque: "Paul Motor Co. charter · February 19th, 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
+  charterQuoteDisplay: "“To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds.”",
+  charterTranslationNote: "",
   charterNote:
     "The company was incorporated in February 1919. The charter is dated February 19th, 1919.",
   charterAlt: "The 1919 Paul Motor Company charter",
@@ -71,7 +74,11 @@ const FR: Record<HeritageKey, string> = {
   storyBody:
     "En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. a commencé à offrir le crédit-bail en 1918.",
   charterKicker: "Charte de Paul Motor Co., 19 février 1919",
+  charterPlaque: "Charte de Paul Motor Co. · 19 février 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
+  charterQuoteDisplay:
+    "« Acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes.\u00a0»",
+  charterTranslationNote: "(traduction)",
   charterNote:
     "L’entreprise a été constituée en février 1919. La charte est datée du 19 février 1919. Objet inscrit : acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes.",
   charterAlt: "La charte de 1919 de Paul Motor Company",

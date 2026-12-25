@@ -11,38 +11,25 @@ import {
 export function HeritagePage({ hasFamilyPhoto = false }: { hasFamilyPhoto?: boolean }) {
   const { locale } = useI18n();
   const gridPath = locale === "fr" ? "/fr/lp/heritage" : "/lp/heritage";
-  const familyPhoto = hasFamilyPhoto;
 
   return (
     <div>
-      <section className="mx-auto grid max-w-[1120px] items-center gap-5 px-4 pt-6 pb-5 sm:gap-8 sm:px-6 sm:pt-8 lg:grid-cols-2 lg:gap-10 lg:pt-10 lg:pb-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:flex-col lg:items-stretch">
-          <figure className="min-w-0 flex-1 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)]">
+      <section className="mx-auto grid max-w-[1120px] items-center gap-6 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-2 md:gap-10 md:pt-10 md:pb-8">
+        {hasFamilyPhoto ? (
+          <figure className="mx-auto w-full max-w-[28rem] md:max-w-none">
             <img
-              src={HERITAGE_CHARTER_SRC}
-              alt={heritageText(locale, "charterAlt")}
-              className="aspect-[3/2] h-36 w-full object-cover object-[center_38%] sm:h-44 lg:h-auto"
-              width={1600}
-              height={1067}
+              src={HERITAGE_FAMILY_SRC}
+              alt={heritageText(locale, "familyAlt")}
+              className="aspect-square w-full rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-card)]"
+              width={1024}
+              height={1024}
               decoding="async"
             />
+            <figcaption className="mt-3 text-center text-sm text-fg-muted md:text-left">
+              {heritageText(locale, "familyCaption")}
+            </figcaption>
           </figure>
-          {familyPhoto ? (
-            <figure className="mx-auto w-40 shrink-0 sm:w-44 lg:mx-0 lg:w-52">
-              <img
-                src={HERITAGE_FAMILY_SRC}
-                alt={heritageText(locale, "familyAlt")}
-                className="aspect-square w-full rounded-[var(--radius-lg)] border border-border object-cover shadow-[var(--shadow-card)]"
-                width={1024}
-                height={1024}
-                decoding="async"
-              />
-              <figcaption className="mt-2 text-center text-[12px] leading-snug text-fg-muted lg:text-left">
-                {heritageText(locale, "familyCaption")}
-              </figcaption>
-            </figure>
-          ) : null}
-        </div>
+        ) : null}
         <div className="min-w-0">
           <p className="text-[11px] font-medium tracking-[0.22em] text-palmetto uppercase">
             {heritageText(locale, "kicker")}
@@ -58,6 +45,36 @@ export function HeritagePage({ hasFamilyPhoto = false }: { hasFamilyPhoto?: bool
             {heritageText(locale, "poweredBy")}
           </p>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-[920px] px-4 pb-8 sm:px-6">
+        <figure>
+          <div className="heritage-frame">
+            <div className="heritage-mat">
+              <img
+                src={HERITAGE_CHARTER_SRC}
+                alt={heritageText(locale, "charterAlt")}
+                className="aspect-[2.15/1] max-h-64 w-full object-cover object-[center_34%] sm:max-h-72"
+                width={1600}
+                height={744}
+                decoding="async"
+              />
+            </div>
+          </div>
+          <figcaption className="heritage-plaque mt-3 px-5 py-4 text-center sm:px-7">
+            <p className="heritage-plaque-label text-[11px]">
+              {heritageText(locale, "charterPlaque")}
+            </p>
+            <blockquote className="mt-2 font-display text-base leading-snug sm:text-lg">
+              {heritageText(locale, "charterQuoteDisplay")}
+            </blockquote>
+            {heritageText(locale, "charterTranslationNote") ? (
+              <p className="heritage-plaque-note mt-2 text-[10px] tracking-[0.08em]">
+                {heritageText(locale, "charterTranslationNote")}
+              </p>
+            ) : null}
+          </figcaption>
+        </figure>
       </section>
 
       <p className="mx-auto max-w-[1280px] px-4 text-[11px] tracking-[0.18em] text-fg-subtle uppercase sm:px-6">
@@ -83,7 +100,7 @@ export function HeritagePage({ hasFamilyPhoto = false }: { hasFamilyPhoto?: bool
           <div className="mt-3 space-y-3 text-sm leading-relaxed text-fg-muted">
             <p>{heritageText(locale, "storyBody")}</p>
             <p>
-              {heritageText(locale, "charterKicker")}. “{heritageText(locale, "charterQuote")}”
+              {heritageText(locale, "charterKicker")}. {heritageText(locale, "charterQuoteDisplay")}
             </p>
             <p>{heritageText(locale, "generationsBody")}</p>
             <p>{heritageText(locale, "valuesBody")}</p>

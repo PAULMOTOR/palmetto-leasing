@@ -2,7 +2,7 @@
 
 Ad-only pages: `/lp/heritage` and `/fr/lp/heritage`. Not linked from nav, header, footer, or sitemap.
 
-Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg). The family photo `/brand/pmc-family.jpg` appears in the hero with the caption Five generations of the Paul family / Cinq générations de la famille Paul.
+Owner-confirmed heritage copy. The hero leads with `/brand/pmc-family.jpg`. The 1919 charter `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg) is shown below the hero in a frame, with a museum plaque.
 
 | Key | English | French |
 | --- | --- | --- |
@@ -24,7 +24,10 @@ Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/b
 | `storyTitle` | Oxford, Charleston, and a Ford franchise | Oxford, Charleston et une concession Ford |
 | `storyBody` | In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. started leasing in 1918. | En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. a commencé à offrir le crédit-bail en 1918. |
 | `charterKicker` | Paul Motor Co. charter, February 19th, 1919 | Charte de Paul Motor Co., 19 février 1919 |
+| `charterPlaque` | Paul Motor Co. charter · February 19th, 1919 | Charte de Paul Motor Co. · 19 février 1919 |
 | `charterQuote` | To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds | To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds |
+| `charterQuoteDisplay` | “To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds.” | « Acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes. » |
+| `charterTranslationNote` |  | (traduction) |
 | `charterNote` | The company was incorporated in February 1919. The charter is dated February 19th, 1919. | L’entreprise a été constituée en février 1919. La charte est datée du 19 février 1919. Objet inscrit : acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes. |
 | `charterAlt` | The 1919 Paul Motor Company charter | La charte de 1919 de Paul Motor Company |
 | `charterSource` | Charter image from paulmotorcompany.com. | Image de la charte tirée de paulmotorcompany.com. |
