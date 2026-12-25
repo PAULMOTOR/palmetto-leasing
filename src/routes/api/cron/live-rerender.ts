@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
 
 /**
- * Vercel Cron: every 5 minutes.
- * Advances one live re-render batch only while the job is running.
+ * Vercel Cron: every 2 minutes.
+ * Keeps rendering while the job is running and time remains under maxDuration.
  * The batch itself no-ops when paused, capped, or already in flight.
  */
 export const maxDuration = 300;
@@ -20,7 +20,7 @@ async function handle(request: Request) {
   }
 
   try {
-    const liveRerender = await processLiveRerenderBatch();
+    const liveRerender = await processLiveRerenderBatch({ budgetMs: 270_000, fillBudget: true });
     return Response.json({ ok: true, liveRerender });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

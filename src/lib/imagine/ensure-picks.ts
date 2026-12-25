@@ -44,7 +44,10 @@ export async function ensureTilePicks(opts: {
   if (opts.vehicle?.listingUrl && (!urls.length || !rearReady)) {
     const { fetchListingGallery } = await import("../leasing/fetch-listing-gallery");
     const { normalizeGalleryUrls } = await import("../leasing/gallery");
-    const live = await fetchListingGallery(opts.vehicle.listingUrl, { limit: 40 });
+    const live = await Promise.race([
+      fetchListingGallery(opts.vehicle.listingUrl, { limit: 40 }),
+      new Promise<{ photos: string[] }>((resolve) => setTimeout(() => resolve({ photos: [] }), 8_000)),
+    ]);
     if (live.photos.length) {
       photos = normalizeGalleryUrls([...photos, ...live.photos]);
       urls = candidateUrls(photos);

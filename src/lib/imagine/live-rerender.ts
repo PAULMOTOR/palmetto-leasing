@@ -17,6 +17,7 @@ import {
 import {
   LIVE_RERENDER_CALLS,
   LIVE_RERENDER_META_KEY,
+  MAX_RERENDER_DAILY_CAP,
   clampInt,
   parseLiveRerenderState,
   utcDay,
@@ -26,6 +27,7 @@ import {
 export {
   DEFAULT_RERENDER_BATCH,
   DEFAULT_RERENDER_DAILY_CAP,
+  MAX_RERENDER_DAILY_CAP,
   LIVE_RERENDER_CALLS,
   LIVE_RERENDER_META_KEY,
   liveRerenderCallSummary,
@@ -166,7 +168,7 @@ export async function updateLiveRerenderSettings(opts: {
   const sql = await getSql();
   const state = await readState(sql);
   if (opts.batchSize != null) state.batchSize = clampInt(opts.batchSize, state.batchSize, 1, 8);
-  if (opts.dailyCap != null) state.dailyCap = clampInt(opts.dailyCap, state.dailyCap, 1, 200);
+  if (opts.dailyCap != null) state.dailyCap = clampInt(opts.dailyCap, state.dailyCap, 1, MAX_RERENDER_DAILY_CAP);
   const next = await refreshCounts(sql, state);
   await writeState(sql, next);
   return next;
@@ -180,7 +182,7 @@ export async function startLiveRerender(opts?: {
   const sql = await getSql();
   const state = await readState(sql);
   if (opts?.batchSize != null) state.batchSize = clampInt(opts.batchSize, state.batchSize, 1, 8);
-  if (opts?.dailyCap != null) state.dailyCap = clampInt(opts.dailyCap, state.dailyCap, 1, 200);
+  if (opts?.dailyCap != null) state.dailyCap = clampInt(opts.dailyCap, state.dailyCap, 1, MAX_RERENDER_DAILY_CAP);
   state.status = "running";
   state.startedAt = state.startedAt || new Date().toISOString();
   state.lastError = "";
@@ -212,7 +214,22 @@ export async function resumeLiveRerender(): Promise<LiveRerenderState> {
   return next;
 }
 
-export async function processLiveRerenderBatch(): Promise<
+export async function enqueueLiveRerenderAfterCrawl(): Promise<LiveRerenderState> {
+  await ensurePortalSchema();
+  const sql = await getSql();
+  const state = await refreshCounts(sql, await readState(sql));
+  if (state.status === "done" && state.remaining > 0) {
+    state.status = "running";
+    state.lastError = "";
+  }
+  await writeState(sql, state);
+  return state;
+}
+
+export async function processLiveRerenderBatch(opts?: {
+  budgetMs?: number;
+  fillBudget?: boolean;
+}): Promise<
   LiveRerenderState & {
     attempted: number;
     succeeded: number;
@@ -264,37 +281,72 @@ export async function processLiveRerenderBatch(): Promise<
   let skipped = 0;
   const errors: string[] = [];
   let attempted = 0;
+  const started = Date.now();
+  const budgetMs = opts?.budgetMs ?? 240_000;
+  const reserveMs = Math.min(60_000, Math.floor(budgetMs / 2));
+  const fillBudget = Boolean(opts?.fillBudget);
   try {
-    const visible = await listShopperVisible(sql);
-    const need = remainingRows(visible);
-    const batch = pickImagineBatch(need, Math.min(state.batchSize, room));
-    attempted = batch.length;
+    while (true) {
+      state = await readState(sql);
+      if (state.status !== "running") break;
+      const today = utcDay();
+      if (state.day !== today) {
+        state.day = today;
+        state.dayCount = 0;
+      }
+      const roomNow = Math.max(0, state.dailyCap - state.dayCount);
+      if (roomNow <= 0) {
+        state.lastError = `Daily cap reached (${state.dailyCap})`;
+        break;
+      }
+      if (Date.now() - started > Math.max(5_000, budgetMs - reserveMs)) {
+        state.lastError = "Batch stopped before the function time limit";
+        break;
+      }
 
-    for (const row of batch) {
-      try {
-        const result = await generateVehicleThumbById(row.id);
-        const reason = result.tileNeeds || result.tileQcReason || result.error || "re-render failed";
-        if (result.ok) {
-          state.dayCount += 1;
-          succeeded += 1;
-          continue;
+      const visible = await listShopperVisible(sql);
+      const need = remainingRows(visible);
+      const batch = pickImagineBatch(need, Math.min(state.batchSize, roomNow));
+      if (!batch.length) break;
+
+      for (const row of batch) {
+        if (Date.now() - started > Math.max(5_000, budgetMs - reserveMs)) {
+          state.lastError = "Batch stopped before the function time limit";
+          break;
         }
-        if (result.tileNeeds || liveRerenderNeedsPhotos(reason)) {
-          skipped += 1;
+        attempted += 1;
+        try {
+          const result = await generateVehicleThumbById(row.id);
+          const reason = result.tileNeeds || result.tileQcReason || result.error || "re-render failed";
+          if (result.ok) {
+            state.dayCount += 1;
+            succeeded += 1;
+            continue;
+          }
+          if (result.tileNeeds || liveRerenderNeedsPhotos(reason)) {
+            skipped += 1;
+            await markRerenderFailed(sql, row.id, reason);
+            errors.push(`${row.make} ${row.model}: ${reason}`);
+            continue;
+          }
+          state.dayCount += 1;
+          rejected += 1;
           await markRerenderFailed(sql, row.id, reason);
           errors.push(`${row.make} ${row.model}: ${reason}`);
-          continue;
+        } catch (err) {
+          skipped += 1;
+          const reason = (err instanceof Error ? err.message : String(err)).slice(0, 180);
+          if (/timeout|timed out|aborted|fetch failed/i.test(reason)) {
+            errors.push(`${row.make} ${row.model}: ${reason}; will retry`);
+            continue;
+          }
+          await markRerenderFailed(sql, row.id, reason);
+          errors.push(`${row.make} ${row.model}: ${reason}`);
         }
-        state.dayCount += 1;
-        rejected += 1;
-        await markRerenderFailed(sql, row.id, reason);
-        errors.push(`${row.make} ${row.model}: ${reason}`);
-      } catch (err) {
-        skipped += 1;
-        const reason = (err instanceof Error ? err.message : String(err)).slice(0, 180);
-        await markRerenderFailed(sql, row.id, reason);
-        errors.push(`${row.make} ${row.model}: ${reason}`);
       }
+
+      await writeState(sql, state);
+      if (!fillBudget) break;
     }
 
     state = await refreshCounts(sql, state);

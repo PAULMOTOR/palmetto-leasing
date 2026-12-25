@@ -216,7 +216,7 @@ export async function mergeLiveGallery(
   const live = await Promise.race([
     fetchListingGallery(listingUrl, { limit: opts?.limit ?? 12 }),
     new Promise<{ photos: string[] }>((resolve) =>
-      setTimeout(() => resolve({ photos: [] }), opts?.timeoutMs ?? 7_000),
+      setTimeout(() => resolve({ photos: [] }), opts?.timeoutMs ?? 8_000),
     ),
   ]);
   if (!live.photos.length) return listingPhotosInDealerOrder(photos || [], cap);

@@ -154,7 +154,7 @@ export function RendersPanel({
   >([]);
   const [liveJob, setLiveJob] = useState<LiveRerenderUi | null>(null);
   const [liveBusy, setLiveBusy] = useState(false);
-  const [batchSize, setBatchSize] = useState(5);
+  const [batchSize, setBatchSize] = useState(8);
   const [dailyCap, setDailyCap] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -176,7 +176,7 @@ export function RendersPanel({
         const live = (await liveRes.json()) as LiveRerenderUi & { ok?: boolean };
         if (liveRes.ok && live.ok !== false) {
           setLiveJob(live);
-          setBatchSize(Number(live.batchSize) || 5);
+          setBatchSize(Number(live.batchSize) || 8);
           if (Number.isFinite(Number(live.dailyCap)) && Number(live.dailyCap) > 0) {
             setDailyCap(Number(live.dailyCap));
           }
@@ -493,7 +493,7 @@ export function RendersPanel({
           Shopper-visible cars move to three-quarter v2 in small batches, including cars that still
           show a dealer photo. Tier A first, then highest price. Photo picks are identified when
           missing. A car that still needs photos is recorded and skipped so the queue continues.
-          While the job is running, the next batch starts about every 5 minutes, up to the daily cap.
+          While the job is running, the cron checks about every 2 minutes and keeps rendering while time remains, up to the daily cap.
           The current tile or dealer photo stays live until the new tile passes QC.
         </p>
         <p className="mt-2 text-[12px] tabular-nums text-fg-muted">
@@ -519,7 +519,7 @@ export function RendersPanel({
               min={1}
               max={8}
               value={batchSize}
-              onChange={(e) => setBatchSize(Number(e.target.value) || 5)}
+              onChange={(e) => setBatchSize(Number(e.target.value) || 8)}
               className="mt-1 block h-9 w-20 rounded-full border border-border bg-canvas px-3 text-sm outline-none focus:border-accent"
             />
           </label>
@@ -528,7 +528,7 @@ export function RendersPanel({
             <input
               type="number"
               min={1}
-              max={200}
+              max={3000}
               value={dailyCap ?? ""}
               onChange={(e) => setDailyCap(e.target.value === "" ? null : Number(e.target.value))}
               className="mt-1 block h-9 w-24 rounded-full border border-border bg-canvas px-3 text-sm outline-none focus:border-accent"
