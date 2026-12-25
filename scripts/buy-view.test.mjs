@@ -171,7 +171,11 @@ test("buy inquiry conversion is 300 CAD with the inquiry id and no apply fallbac
   assert.match(submit, /buy_inquiries/);
   assert.match(submit, /AD_LEAD_ALERT_TO|parseAlertRecipients/);
   assert.equal(submit.includes("handoffLeaseToCrm"), false);
-  assert.match(read("migrations/0009_buy_inquiries.sql"), /create table if not exists buy_inquiries/);
+  assert.match(submit, /deliverBuyInquirySoftLead/);
+  assert.doesNotMatch(submit, /quote:\s*\{/);
+  assert.match(read("migrations/0010_buy_inquiries.sql"), /create table if not exists buy_inquiries/);
+  assert.match(read("src/lib/crm/soft-lead.ts"), /export function deliverBuyInquirySoftLead/);
+  assert.match(read("src/lib/crm/soft-lead.ts"), /SOFT_LEAD_SOURCE = "palmetto_inquiry"/);
 });
 
 test("empty spec rows are hidden and a thin table falls back to km, year, and city", () => {
@@ -213,6 +217,9 @@ test("empty spec rows are hidden and a thin table falls back to km, year, and ci
 test("buy view UI hides lease chrome and persists view on inventory navigation", () => {
   const page = read("src/components/inventory/inventory-page.tsx");
   assert.match(page, /buyMode \? t\("buyHeroTitle"\)/);
+  assert.match(page, /text-\[1\.05rem\]/);
+  assert.doesNotMatch(page, /heroKicker/);
+  assert.doesNotMatch(page, /questionsOnline/);
   assert.match(page, /PRICE_RANGES/);
   assert.match(page, /BUY_SORT_OPTIONS/);
   assert.match(page, /view: buyMode \? "buy"/);

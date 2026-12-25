@@ -4,11 +4,20 @@ import { getSql } from "@/lib/db";
 import { sendMail } from "@/lib/mail/send";
 import { parseAlertRecipients } from "@/lib/ads/alerts-config";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
+import { deliverBuyInquirySoftLead } from "@/lib/crm/soft-lead";
 import {
   renderBuyInquiryEmail,
   validateBuyInquiry,
   type BuyInquiryInput,
 } from "./buy-inquiry";
+
+function splitCustomerName(name: string): { firstName: string; lastName: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: parts[0] || name.trim(),
+    lastName: parts.slice(1).join(" "),
+  };
+}
 
 const attributionSchema = z
   .object({
@@ -74,6 +83,14 @@ export const submitBuyInquiry = createServerFn({ method: "POST" })
     let priceCents = checked.value.priceCents;
     let vehicleId = checked.value.vehicleId;
     let vehicleSlug = checked.value.vehicleSlug;
+    let year: number | null = null;
+    let make = "";
+    let model = "";
+    let trim = "";
+    let mileage: number | null = null;
+    let vin = "";
+    let stock = "";
+    let dealerSlug = "";
 
     try {
       const sql = await getSql();
@@ -84,12 +101,16 @@ export const submitBuyInquiry = createServerFn({ method: "POST" })
         make: string;
         model: string;
         trim: string;
+        mileage: number;
+        vin: string | null;
+        stock_number: string | null;
         price_cents: number;
         dealer_name: string;
         dealer_city: string;
+        dealer_slug: string;
       }>`
-        select v.id, v.slug, v.year, v.make, v.model, v.trim, v.price_cents,
-               d.name as dealer_name, d.city as dealer_city
+        select v.id, v.slug, v.year, v.make, v.model, v.trim, v.mileage, v.vin, v.stock_number, v.price_cents,
+               d.name as dealer_name, d.city as dealer_city, d.slug as dealer_slug
         from vehicles v
         join dealerships d on d.id = v.dealership_id
         where v.status = 'active'
@@ -107,6 +128,14 @@ export const submitBuyInquiry = createServerFn({ method: "POST" })
         dealerName = row.dealer_name || dealerName;
         dealerCity = row.dealer_city || dealerCity;
         priceCents = Number(row.price_cents) || priceCents;
+        year = Number(row.year) || null;
+        make = row.make || "";
+        model = row.model || "";
+        trim = row.trim || "";
+        mileage = Number.isFinite(Number(row.mileage)) ? Number(row.mileage) : null;
+        vin = row.vin || "";
+        stock = row.stock_number || "";
+        dealerSlug = row.dealer_slug || "";
       }
     } catch {
       /* keep the client-supplied listing snapshot */
@@ -174,11 +203,52 @@ export const submitBuyInquiry = createServerFn({ method: "POST" })
       }
     }
 
+    const names = splitCustomerName(record.name);
+    const intentLabel = record.intent === "buy_outright" ? "Buy outright" : "Interested in leasing";
+    const crmMessage = [intentLabel, record.message].filter(Boolean).join("\n");
+    let crm: Awaited<ReturnType<typeof deliverBuyInquirySoftLead>> | null = null;
+    try {
+      crm = await deliverBuyInquirySoftLead(
+        {
+          message: crmMessage,
+          listingSlug: record.vehicleSlug,
+          attribution: (record.attribution || null) as {
+            firstTouch?: Record<string, string> | null;
+            lastTouch?: Record<string, string> | null;
+            expiresAt?: string;
+          } | null,
+          customer: {
+            firstName: names.firstName,
+            lastName: names.lastName,
+            email: record.email,
+            phone: record.phone,
+          },
+          car: {
+            stock,
+            year,
+            make,
+            model,
+            trim,
+            odometerKm: mileage,
+            vin,
+            label: record.vehicleLabel,
+          },
+          dealer: {
+            slug: dealerSlug,
+            name: record.dealerName,
+          },
+        },
+        record.id,
+      );
+    } catch (err) {
+      console.warn("[buy-inquiry] CRM soft lead failed", err);
+    }
+
     return {
       ok: true as const,
       id: record.id,
       stored: true as const,
       emailed,
-      crm: "held" as const,
+      crm: crm?.ok ? crm.path : ("held" as const),
     };
   });
