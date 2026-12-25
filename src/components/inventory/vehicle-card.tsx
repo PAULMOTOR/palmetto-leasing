@@ -314,9 +314,6 @@ export function VehicleCard({
                     {inlineExpanded ? t("closeDetails") : t("viewDetails")}
                   </button>
                 </div>
-                {compactTile ? null : (
-                  <p className="mt-2 text-[11px] tracking-wide text-fg-subtle">{t("leaseOptionsAvailable")}</p>
-                )}
               </>
             ) : (
               <>

@@ -232,6 +232,10 @@ test("buy view UI hides lease chrome and persists view on inventory navigation",
   assert.match(footer, /LEGAL_LESSOR_LINE/);
   const card = read("src/components/inventory/vehicle-card.tsx");
   assert.match(card, /t\("viewDetails"\)/);
-  assert.match(card, /t\("leaseOptionsAvailable"\)/);
+  assert.doesNotMatch(card, /leaseOptionsAvailable/);
+  const details = read("src/components/inventory/buy-details-panel.tsx");
+  assert.match(details, /seeLeaseOptions/);
+  assert.match(footer, /buyMode \? null/);
+  assert.match(footer, /howItWorks/);
   assert.match(read("src/routes/_shopper.tsx"), /shopperHomeHead/);
 });
