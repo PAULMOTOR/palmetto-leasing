@@ -8,21 +8,6 @@ export const NEW_EXOTIC_EN_PATH = "/lease-new";
 export const NEW_EXOTIC_FR_PATH = "/fr/credit-bail-neuf";
 export const NEW_EXOTIC_QUOTE_SOURCE = "palmetto_new_exotic_quote";
 
-export function isNewExoticLandingPath(pathname: string): boolean {
-  return pathname === NEW_EXOTIC_EN_PATH || pathname === NEW_EXOTIC_FR_PATH;
-}
-
-/** Office reopens Monday 4 Jan 2027, 00:00 America/Toronto. */
-export const NEW_EXOTIC_PHONE_REOPEN_AT = "2027-01-04T00:00:00-05:00";
-
-/**
- * Local stand-in until main ships `isPhoneLineOpen` from contact.ts.
- * Returns false before 2027-01-04T00:00-05:00 so EN can ship without a phone CTA.
- */
-export function isNewExoticPhoneLineOpen(now = new Date()): boolean {
-  return now.getTime() >= Date.parse(NEW_EXOTIC_PHONE_REOPEN_AT);
-}
-
 /** Default off until the owner signs off on the French copy. */
 export function parseNewExoticFrLive(raw: string | null | undefined): boolean {
   const value = String(raw ?? "")

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CONTACT, telHref } from "@/lib/leasing/contact";
+import { CONTACT, isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
+import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
 import { LEASE_PROVINCES } from "@/lib/leasing/tax";
 import { pagePath } from "@/lib/i18n/paths";
 import { useI18n } from "@/lib/i18n/context";
@@ -11,7 +12,6 @@ import {
   QUOTE_TERMS,
   QUOTE_TIMELINES,
   brandFromLocation,
-  isNewExoticPhoneLineOpen,
   type NewExoticBrandSlug,
   type NewExoticSearch,
 } from "@/lib/leasing/new-exotic";
@@ -29,7 +29,7 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
   const { locale } = useI18n();
   const [hashBrand, setHashBrand] = useState<NewExoticBrandSlug | "">("");
   const brand = brandFromLocation({ search, hash: hashBrand }) || "";
-  const phoneOpen = isNewExoticPhoneLineOpen();
+  const phoneOpen = isPhoneLineOpen();
 
   useEffect(() => {
     const readHash = () => setHashBrand(brandFromLocation({ hash: window.location.hash }));
@@ -103,12 +103,6 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
           </ul>
         </nav>
       </section>
-
-      {phoneOpen ? null : (
-        <p className="mx-auto max-w-2xl px-4 pb-4 text-center text-sm leading-relaxed text-fg-muted sm:px-6">
-          {newExoticText(locale, "holidayNote")}
-        </p>
-      )}
 
       <QuoteForm brand={brand} search={search} />
 
@@ -255,6 +249,7 @@ function QuoteForm({
   return (
     <section id="quote-form" className="mx-auto max-w-2xl px-4 pb-6 sm:px-6">
       <div className="rounded-[var(--radius-xl)] border border-border bg-surface px-5 py-6 shadow-[var(--shadow-card)] sm:px-8 sm:py-8">
+        <HolidayClosureNote className="mb-4" />
         <h2 className="text-xl font-medium tracking-tight text-fg">{newExoticText(locale, "formTitle")}</h2>
         <p className="mt-2 text-sm leading-relaxed text-fg-muted">{newExoticText(locale, "formLead")}</p>
         <p className="mt-2 text-sm leading-relaxed text-fg-muted">{newExoticText(locale, "applyOnline")}</p>

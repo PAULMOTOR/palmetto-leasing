@@ -43,7 +43,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       homePath: homePath(locale),
       pagePath: (page) => pagePath(page, locale),
       vehiclePath: (slug, search) => vehiclePathFor(locale, slug, search),
-      switchPath: (target) => equivalentPath(href || pathname, target),
+      switchPath: (target) => equivalentPath((href || pathname).split("#")[0], target),
     }),
     [href, locale, pathname],
   );
