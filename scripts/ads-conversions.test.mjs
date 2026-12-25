@@ -74,6 +74,21 @@ test("new-exotic quote submit sends CAD value, default 600, and transaction_id",
   });
 });
 
+test("buy inquiry conversion sends 300 CAD and the inquiry id", () => {
+  const payload = conversions.adsConversionPayload({
+    sendTo: "AW-778210130/N_-6CKaKz9QdENKWivMC",
+    kind: "buy_inquiry_submit",
+    applyValue: 600,
+    transactionId: "buy-lead-1",
+  });
+  assert.deepEqual(payload, {
+    send_to: "AW-778210130/N_-6CKaKz9QdENKWivMC",
+    value: 300,
+    currency: "CAD",
+    transaction_id: "buy-lead-1",
+  });
+});
+
 test("quote_open and call_click conversions omit value", () => {
   const quote = conversions.adsConversionPayload({
     sendTo: "AW-778210130/G-ClCLmUgtQdENKWivMC",
@@ -178,6 +193,26 @@ test("quote_request_submit sets hashed user_data before the conversion event", (
   assert.equal(fnIdx > 0 && userDataIdx > fnIdx && trackIdx > userDataIdx, true);
   assert.match(events, /gadsLabelNewExoticQuote \|\| config\.gadsLabelQuoteOpen/);
   assert.match(events, /pendingQuoteRequestTransactionId/);
+});
+
+test("buy_inquiry_submit sets hashed user_data before the conversion and uses only the buy label", () => {
+  const events = readFileSync(new URL("../src/lib/analytics/events.ts", import.meta.url), "utf8");
+  const fnIdx = events.indexOf("export async function trackBuyInquirySubmit");
+  const userDataIdx = events.indexOf('gtagSafe("set", "user_data"', fnIdx);
+  const trackIdx = events.indexOf('trackEvent("buy_inquiry_submit"', fnIdx);
+  assert.equal(fnIdx > 0 && userDataIdx > fnIdx && trackIdx > userDataIdx, true);
+  assert.match(events, /gadsLabelBuyInquiry/);
+  const fnBody = events.slice(fnIdx, events.indexOf("export function trackQuoteAdjust"));
+  assert.doesNotMatch(fnBody, /gadsLabelApplySubmit|gadsLabelQuoteOpen|apply_submit|quote_request_submit/);
+  assert.match(fnBody, /trackEvent\("buy_inquiry_submit"/);
+  const previous = process.env.VITE_GADS_LABEL_BUY_INQUIRY;
+  process.env.VITE_GADS_LABEL_BUY_INQUIRY = "N_-6CKaKz9QdENKWivMC";
+  try {
+    assert.equal(config.readAnalyticsConfig().gadsLabelBuyInquiry, "N_-6CKaKz9QdENKWivMC");
+  } finally {
+    if (previous == null) delete process.env.VITE_GADS_LABEL_BUY_INQUIRY;
+    else process.env.VITE_GADS_LABEL_BUY_INQUIRY = previous;
+  }
 });
 
 test("analytics config reads the apply conversion value env", () => {

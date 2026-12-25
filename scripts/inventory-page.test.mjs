@@ -55,10 +55,12 @@ write("inventory-query.mjs", "src/lib/leasing/inventory-query.ts", (s) =>
     .replaceAll('from "./types"', 'from "./types.mjs"')
     .replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
 );
+write("price-range.mjs", "src/lib/leasing/price-range.ts");
 write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>
   s
     .replaceAll('from "@/lib/leasing/calc"', 'from "./calc.mjs"')
-    .replaceAll('from "@/lib/leasing/inventory-query"', 'from "./inventory-query.mjs"'),
+    .replaceAll('from "@/lib/leasing/inventory-query"', 'from "./inventory-query.mjs"')
+    .replaceAll('from "@/lib/leasing/price-range"', 'from "./price-range.mjs"'),
 );
 write("ad-safe.mjs", "src/lib/leasing/ad-safe.ts", (s) =>
   s.replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
@@ -73,6 +75,7 @@ write("shopper-inventory.mjs", "src/lib/leasing/shopper-inventory.ts", (s) =>
     .replaceAll('from "../imagine/thumb-source"', 'from "./thumb-source.mjs"')
     .replaceAll('from "../imagine/tile-qc-policy"', 'from "./tile-qc-policy.mjs"')
     .replaceAll('from "./inventory-search"', 'from "./inventory-search.mjs"')
+    .replaceAll('from "./price-range"', 'from "./price-range.mjs"')
     .replaceAll('from "./ad-safe"', 'from "./ad-safe.mjs"')
     .replaceAll('from "./inventory-query"', 'from "./inventory-query.mjs"'),
 );

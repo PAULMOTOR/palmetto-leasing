@@ -7,6 +7,8 @@ import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { t } from "@/lib/i18n/copy";
 import { formatCadExactLocale } from "@/lib/i18n/format";
 import { hreflangLinks } from "@/lib/i18n/head";
+import { shopperVehicleBuyMeta } from "@/lib/leasing/buy-view-head";
+import { formatCadLocale } from "@/lib/i18n/format";
 
 function vehicleCanonical(slug: string) {
   return `${SITE_ORIGIN}/fr/vehicle/${slug}`;
@@ -27,23 +29,32 @@ export const Route = createFileRoute("/fr/_shopper/vehicle/$slug")({
     if (gate.excluded) throw redirect({ to: "/fr" });
     return vehicle;
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
     if (!loaderData) {
       return { meta: [{ title: t("fr", "vehicleFallbackTitle") }] };
     }
     const title = vehicleDisplayTitle(loaderData);
     const monthly = formatCadExactLocale(loaderData.monthly_payment_cents, "fr");
-    const description = t("fr", "vehicleMeta", {
+    const leaseDescription = t("fr", "vehicleMeta", {
       title,
       monthly,
       tax: t("fr", "plusApplicableTax"),
     });
+    const buyMeta = shopperVehicleBuyMeta({
+      locale: "fr",
+      search: match.search,
+      title,
+      price: formatCadLocale(loaderData.price_cents, "fr"),
+      leaseDescription,
+    });
+    const description = buyMeta.description;
     const url = vehicleCanonical(loaderData.slug);
     const image = vehicleOgImage(loaderData);
     return {
       meta: [
         { title: t("fr", "vehicleTitle", { title }) },
         { name: "description", content: description },
+        ...(buyMeta.robots ? [{ name: "robots", content: buyMeta.robots }] : []),
         { property: "og:title", content: t("fr", "vehicleTitle", { title }) },
         { property: "og:description", content: description },
         { property: "og:url", content: url },

@@ -51,6 +51,7 @@ Production (and Preview if you want):
 | `VITE_GADS_LABEL_APPLY_SUBMIT` | Optional | conversion label | Primary Ads conversion |
 | `VITE_GADS_LABEL_QUOTE_OPEN` | Optional | conversion label | Secondary |
 | `VITE_GADS_LABEL_NEW_EXOTIC_QUOTE` | Optional | `9gjdCJX5k9QdENKWivMC` | Primary new-exotic quote conversion (`AW-778210130/9gjdCJX5k9QdENKWivMC`). When set, submit does not fall back to the quote_open label. Value 600 CAD. |
+| `VITE_GADS_LABEL_BUY_INQUIRY` | Optional | `N_-6CKaKz9QdENKWivMC` | Primary buy-inquiry conversion (`AW-778210130/N_-6CKaKz9QdENKWivMC`, Palmetto - Buy inquiry). Value 300 CAD. Does not fire apply or lease conversions. |
 | `NEW_EXOTIC_FR_LIVE` | Optional | unset / `false` | Read at runtime. French `/fr/credit-bail-neuf` redirects to `/lease-new` until this is `true`, `on`, `1`, or `yes` |
 | `VITE_GADS_LABEL_CALL` | Optional | conversion label | Secondary |
 | `VITE_GADS_LABEL_WHATSAPP` | Optional | conversion label | Secondary |

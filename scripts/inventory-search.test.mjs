@@ -35,10 +35,12 @@ write("inventory-query.mjs", "src/lib/leasing/inventory-query.ts", (s) =>
     .replaceAll('from "./types"', 'from "./types.mjs"')
     .replaceAll('from "./vehicle-label"', 'from "./vehicle-label.mjs"'),
 );
+write("price-range.mjs", "src/lib/leasing/price-range.ts");
 write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>
   s
     .replaceAll('from "@/lib/leasing/calc"', 'from "./calc.mjs"')
-    .replaceAll('from "@/lib/leasing/inventory-query"', 'from "./inventory-query.mjs"'),
+    .replaceAll('from "@/lib/leasing/inventory-query"', 'from "./inventory-query.mjs"')
+    .replaceAll('from "@/lib/leasing/price-range"', 'from "./price-range.mjs"'),
 );
 
 const query = await import(pathToFileURL(join(dir, "inventory-query.mjs")).href);
@@ -119,6 +121,14 @@ test("listVehicles accepts numeric q and model instead of dropping them", () => 
   assert.match(src, /optionalSearchText/);
   assert.match(src, /q: optionalSearchText/);
   assert.match(src, /model: optionalSearchText/);
+});
+
+test("view=buy survives parse and stays on inventorySearchParams", () => {
+  const parsed = search.parseInventorySearch({ view: "buy", make: "Porsche", q: 812 });
+  assert.equal(parsed.view, "buy");
+  assert.equal(parsed.make, "Porsche");
+  assert.equal(parsed.q, "812");
+  assert.equal(search.inventorySearchParams(parsed).view, "buy");
 });
 
 test("shopper routes share parseInventorySearch, including French /fr when present", () => {

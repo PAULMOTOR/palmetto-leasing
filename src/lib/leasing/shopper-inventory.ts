@@ -22,6 +22,7 @@ import {
   isPhotographedStudioTile,
 } from "../imagine/thumb-source";
 import { tileQcBlocksShopper } from "../imagine/tile-qc-policy";
+import { inPriceRange, priceRangeBounds, type PriceRangeId } from "./price-range";
 import type { SortId } from "./inventory-search";
 import { filterAdSafeListings } from "./ad-safe";
 import { vehicleMatchesModel, vehicleMatchesQuery } from "./inventory-query";
@@ -40,6 +41,7 @@ export type InventoryPageInput = {
   model?: string;
   year?: string;
   monthly?: MonthlyRangeId;
+  price?: PriceRangeId;
   q?: string;
   sort?: SortId;
   page?: number;
@@ -256,6 +258,8 @@ function sortSql(sort: SortId): string {
     case "monthly":
       // Payment is monotonic in price; ties keep the catalog's price-desc order.
       return "v.price_cents asc, v.id asc";
+    case "mileage_asc":
+      return "v.mileage asc, v.price_cents desc, v.id asc";
     case "price_desc":
     default:
       return "v.price_cents desc, v.id asc";
@@ -263,8 +267,8 @@ function sortSql(sort: SortId): string {
 }
 
 export function compareShopperSort(
-  a: { price_cents: number; year: number; monthly_payment_cents: number; id: string },
-  b: { price_cents: number; year: number; monthly_payment_cents: number; id: string },
+  a: { price_cents: number; year: number; monthly_payment_cents: number; mileage?: number; id: string },
+  b: { price_cents: number; year: number; monthly_payment_cents: number; mileage?: number; id: string },
   sort: SortId,
 ): number {
   switch (sort) {
@@ -278,6 +282,8 @@ export function compareShopperSort(
         b.price_cents - a.price_cents ||
         a.id.localeCompare(b.id)
       );
+    case "mileage_asc":
+      return (a.mileage || 0) - (b.mileage || 0) || b.price_cents - a.price_cents || a.id.localeCompare(b.id);
     default:
       return b.price_cents - a.price_cents || a.id.localeCompare(b.id);
   }
@@ -417,6 +423,17 @@ function filteredIdQuery(
       where.push(`v.price_cents >= $${params.length}`);
       params.push(bounds.maxPrice);
       where.push(`v.price_cents <= $${params.length}`);
+    }
+  }
+  if (input.price) {
+    const bounds = priceRangeBounds(input.price);
+    if (bounds) {
+      params.push(bounds.minPrice);
+      where.push(`v.price_cents >= $${params.length}`);
+      if (bounds.maxPrice != null) {
+        params.push(bounds.maxPrice);
+        where.push(`v.price_cents <= $${params.length}`);
+      }
     }
   }
   return {
@@ -595,6 +612,7 @@ export function pageCatalogFallback(
   if (make) list = list.filter((v) => canonicalMake(v.make) === make);
   if (input.model) list = list.filter((v) => vehicleMatchesModel(v, input.model));
   if (input.monthly) list = list.filter((v) => inMonthlyRange(v.monthly_payment_cents, input.monthly!));
+  if (input.price) list = list.filter((v) => inPriceRange(v.price_cents, input.price));
   if (input.tier === "A") list = list.filter((v) => screeningFromVehicle(v).tier === "A");
   if (input.q) list = list.filter((v) => vehicleMatchesQuery(v, input.q));
   const sort: SortId = input.sort || "price_desc";

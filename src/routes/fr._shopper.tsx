@@ -1,16 +1,13 @@
 import { Outlet, createFileRoute, useMatches } from "@tanstack/react-router";
 import { InventoryPage } from "@/components/inventory/inventory-page";
 import { parseInventorySearch } from "@/lib/leasing/inventory-search";
-import { t } from "@/lib/i18n/copy";
+import { shopperHomeHead } from "@/lib/leasing/buy-view-head";
 import { hreflangLinks } from "@/lib/i18n/head";
 
 export const Route = createFileRoute("/fr/_shopper")({
   validateSearch: parseInventorySearch,
-  head: () => ({
-    meta: [
-      { title: t("fr", "homeTitle") },
-      { name: "description", content: t("fr", "homeDescription") },
-    ],
+  head: ({ match }) => ({
+    ...shopperHomeHead("fr", match.search),
     links: hreflangLinks("/", "/fr"),
   }),
   component: FrenchInventoryLayout,

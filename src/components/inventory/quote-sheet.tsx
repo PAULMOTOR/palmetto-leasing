@@ -4,6 +4,7 @@ import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { DEFAULT_QUOTE_SETTINGS, type QuoteSettings } from "@/lib/leasing/calc";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { VehicleQuotePanel } from "@/components/inventory/vehicle-card";
+import { BuyDetailsPanel } from "@/components/inventory/buy-details-panel";
 import { useI18n } from "@/lib/i18n/context";
 
 export function QuoteSheet({
@@ -11,11 +12,13 @@ export function QuoteSheet({
   quoteSettings,
   onClose,
   originRect,
+  buyMode = false,
 }: {
   vehicle: VehicleCardType;
   quoteSettings?: QuoteSettings;
   onClose: () => void;
   originRect: DOMRect | null;
+  buyMode?: boolean;
 }) {
   const { t } = useI18n();
   const title = vehicleDisplayTitle(vehicle);
@@ -24,6 +27,7 @@ export function QuoteSheet({
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [fly, setFly] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+  const [showLeaseOptions, setShowLeaseOptions] = useState(false);
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -95,7 +99,7 @@ export function QuoteSheet({
       data-quote-sheet=""
       role="dialog"
       aria-modal="true"
-      aria-label={t("leaseQuoteFor", { title })}
+      aria-label={buyMode && !showLeaseOptions ? t("buyDetailsFor", { title }) : t("leaseQuoteFor", { title })}
     >
       <button
         type="button"
@@ -122,12 +126,21 @@ export function QuoteSheet({
           <span className="h-1.5 w-11 rounded-full bg-border-strong" aria-hidden />
         </div>
 
-        <VehicleQuotePanel
-          vehicle={vehicle}
-          baseSettings={quoteSettings ?? DEFAULT_QUOTE_SETTINGS}
-          onClose={requestClose}
-          presentation="sheet"
-        />
+        {buyMode && !showLeaseOptions ? (
+          <BuyDetailsPanel
+            vehicle={vehicle}
+            onClose={requestClose}
+            onSeeLeaseOptions={() => setShowLeaseOptions(true)}
+            presentation="sheet"
+          />
+        ) : (
+          <VehicleQuotePanel
+            vehicle={vehicle}
+            baseSettings={quoteSettings ?? DEFAULT_QUOTE_SETTINGS}
+            onClose={requestClose}
+            presentation="sheet"
+          />
+        )}
       </div>
 
       {fly && vehicle.thumbnail_url ? (

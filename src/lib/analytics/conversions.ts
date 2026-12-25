@@ -8,6 +8,7 @@ import { currentTrackedTouch } from "@/lib/ads/session";
 import { readStoredAttribution } from "./attribution";
 
 export const DEFAULT_APPLY_CONVERSION_VALUE = 600;
+export const BUY_INQUIRY_CONVERSION_VALUE = 300;
 export const APPLY_CONVERSION_CURRENCY = "CAD";
 export const ADS_TEST_GCLID = "TEST-PALMETTO";
 
@@ -15,6 +16,7 @@ export type AdsConversionKind =
   | "apply_submit"
   | "quote_open"
   | "quote_request_submit"
+  | "buy_inquiry_submit"
   | "call_click"
   | "whatsapp_click";
 
@@ -40,6 +42,12 @@ export function adsConversionPayload(input: {
     payload.value = parseApplyConversionValue(
       input.applyValue == null ? "" : String(input.applyValue),
     );
+    payload.currency = APPLY_CONVERSION_CURRENCY;
+    const transactionId = String(input.transactionId || "").trim();
+    if (transactionId) payload.transaction_id = transactionId;
+  }
+  if (input.kind === "buy_inquiry_submit") {
+    payload.value = BUY_INQUIRY_CONVERSION_VALUE;
     payload.currency = APPLY_CONVERSION_CURRENCY;
     const transactionId = String(input.transactionId || "").trim();
     if (transactionId) payload.transaction_id = transactionId;

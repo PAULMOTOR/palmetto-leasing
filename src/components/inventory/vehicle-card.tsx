@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
+import { BuyDetailsPanel } from "@/components/inventory/buy-details-panel";
 import { useI18n } from "@/lib/i18n/context";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
@@ -140,6 +141,7 @@ export function VehicleCard({
   quoteSettings,
   sheetMode = false,
   compact = false,
+  buyMode = false,
 }: {
   vehicle: VehicleCardType;
   index?: number;
@@ -148,18 +150,26 @@ export function VehicleCard({
   quoteSettings?: QuoteSettings;
   sheetMode?: boolean;
   compact?: boolean;
+  buyMode?: boolean;
 }) {
   const { t, formatCad, formatCadExact, formatNumber } = useI18n();
   const title = vehicleDisplayTitle(vehicle);
   const delay = index < 3 ? 0 : Math.min(index, 12) * 35;
   const settings = quoteSettings ?? DEFAULT_QUOTE_SETTINGS;
   const articleRef = useRef<HTMLElement>(null);
+  const [showLeaseOptions, setShowLeaseOptions] = useState(false);
 
   const dealerLabel = (vehicle.dealer_name || t("partnerDealer")).toUpperCase();
   const monthlyFrom = vehicle.monthly_payment_cents;
+  const cityLabel = vehicle.dealer_city || "";
 
   const inlineExpanded = expanded && !sheetMode;
   const compactTile = compact && !inlineExpanded;
+  const buyDetailsOpen = Boolean(buyMode && inlineExpanded && !showLeaseOptions);
+
+  useEffect(() => {
+    if (!expanded) setShowLeaseOptions(false);
+  }, [expanded]);
 
   useEffect(() => {
     const el = articleRef.current;
@@ -217,7 +227,15 @@ export function VehicleCard({
             type="button"
             onClick={onToggleLease}
             aria-expanded={expanded}
-            aria-label={expanded ? t("closeLeaseQuote", { title }) : t("openLeaseQuote", { title })}
+            aria-label={
+              buyMode
+                ? expanded
+                  ? t("closeBuyDetails", { title })
+                  : t("openBuyDetails", { title })
+                : expanded
+                  ? t("closeLeaseQuote", { title })
+                  : t("openLeaseQuote", { title })
+            }
             className={cn(
               "relative w-full cursor-pointer overflow-hidden bg-white text-left",
               inlineExpanded
@@ -252,49 +270,100 @@ export function VehicleCard({
               {title}
             </h3>
 
-            <p
-              className={cn(
-                "font-medium tabular-nums tracking-wide text-price",
-                compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
-              )}
-            >
-              {formatCad(vehicle.price_cents)}
-              {usdCadPriceSuffix(vehicle)}
-              {compactTile ? null : (
-                <>
-                  <span className="mx-1.5 text-fg-subtle">-</span>
-                  <span className="tabular-nums">{formatNumber(vehicle.mileage)} km</span>
-                </>
-              )}
-            </p>
-            {compactTile ? null : <UsdCadNote vehicle={vehicle} className="px-2 text-center" />}
-            <p
-              className={cn(
-                "font-medium tabular-nums tracking-wide text-fg",
-                compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
-              )}
-            >
-              {t("fromPrice", { price: formatCadExact(monthlyFrom) })}
-            </p>
-            {compactTile ? null : (
-              <p className="text-[10px] tracking-wide text-fg-subtle">{t("plusApplicableTax")}</p>
-            )}
-
-            <div className={cn("flex w-full items-center justify-center", compactTile ? "mt-1.5" : "mt-3")}>
-              <button
-                type="button"
-                onClick={onToggleLease}
-                className={cn(
-                  "inline-flex items-center justify-center rounded-full border font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
-                  compactTile ? "h-8 min-w-[4.5rem] px-3 text-[12px]" : "h-9 min-w-[5.5rem] px-5 text-[13px]",
-                  inlineExpanded
-                    ? "border-fg bg-fg text-primary-fg"
-                    : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
+            {buyMode ? (
+              <>
+                <p
+                  className={cn(
+                    "font-medium tabular-nums tracking-wide text-price",
+                    compactTile ? "mt-0.5 text-[13px]" : "mt-1 text-[16px] sm:text-lg",
+                  )}
+                >
+                  {formatCad(vehicle.price_cents)}
+                  {usdCadPriceSuffix(vehicle)}
+                </p>
+                {compactTile ? null : <UsdCadNote vehicle={vehicle} className="px-2 text-center" />}
+                <p
+                  className={cn(
+                    "tabular-nums text-fg-muted",
+                    compactTile ? "mt-0.5 text-[11px]" : "mt-1 text-[12px] sm:text-[13px]",
+                  )}
+                >
+                  {vehicle.year}
+                  <span className="mx-1.5 text-fg-subtle">·</span>
+                  {formatNumber(vehicle.mileage)} km
+                  {cityLabel ? (
+                    <>
+                      <span className="mx-1.5 text-fg-subtle">·</span>
+                      {cityLabel}
+                    </>
+                  ) : null}
+                </p>
+                <div className={cn("flex w-full items-center justify-center", compactTile ? "mt-1.5" : "mt-3")}>
+                  <button
+                    type="button"
+                    onClick={onToggleLease}
+                    className={cn(
+                      "inline-flex items-center justify-center rounded-full border font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
+                      compactTile ? "h-8 min-w-[4.5rem] px-3 text-[12px]" : "h-9 min-w-[6.5rem] px-5 text-[13px]",
+                      inlineExpanded
+                        ? "border-fg bg-fg text-primary-fg"
+                        : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
+                    )}
+                  >
+                    {inlineExpanded ? t("closeDetails") : t("viewDetails")}
+                  </button>
+                </div>
+                {compactTile ? null : (
+                  <p className="mt-2 text-[11px] tracking-wide text-fg-subtle">{t("leaseOptionsAvailable")}</p>
                 )}
-              >
-                {inlineExpanded ? t("closeLease") : t("leaseCta")}
-              </button>
-            </div>
+              </>
+            ) : (
+              <>
+                <p
+                  className={cn(
+                    "font-medium tabular-nums tracking-wide text-price",
+                    compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
+                  )}
+                >
+                  {formatCad(vehicle.price_cents)}
+                  {usdCadPriceSuffix(vehicle)}
+                  {compactTile ? null : (
+                    <>
+                      <span className="mx-1.5 text-fg-subtle">-</span>
+                      <span className="tabular-nums">{formatNumber(vehicle.mileage)} km</span>
+                    </>
+                  )}
+                </p>
+                {compactTile ? null : <UsdCadNote vehicle={vehicle} className="px-2 text-center" />}
+                <p
+                  className={cn(
+                    "font-medium tabular-nums tracking-wide text-fg",
+                    compactTile ? "mt-0.5 text-[12px]" : "mt-1 text-[13px] sm:text-sm",
+                  )}
+                >
+                  {t("fromPrice", { price: formatCadExact(monthlyFrom) })}
+                </p>
+                {compactTile ? null : (
+                  <p className="text-[10px] tracking-wide text-fg-subtle">{t("plusApplicableTax")}</p>
+                )}
+
+                <div className={cn("flex w-full items-center justify-center", compactTile ? "mt-1.5" : "mt-3")}>
+                  <button
+                    type="button"
+                    onClick={onToggleLease}
+                    className={cn(
+                      "inline-flex items-center justify-center rounded-full border font-medium transition-[background-color,color,transform,border-color] duration-[var(--motion-quick)] active:scale-[0.96]",
+                      compactTile ? "h-8 min-w-[4.5rem] px-3 text-[12px]" : "h-9 min-w-[5.5rem] px-5 text-[13px]",
+                      inlineExpanded
+                        ? "border-fg bg-fg text-primary-fg"
+                        : "border-accent text-accent hover:bg-accent hover:text-accent-fg",
+                    )}
+                  >
+                    {inlineExpanded ? t("closeLease") : t("leaseCta")}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -303,7 +372,15 @@ export function VehicleCard({
             data-shopper-inline-quote=""
             className="h-full min-h-0 min-w-0 overflow-hidden border-t border-border bg-surface-2/40 md:border-t-0 md:border-l"
           >
-            <VehicleQuotePanel vehicle={vehicle} baseSettings={settings} onClose={onToggleLease} />
+            {buyDetailsOpen ? (
+              <BuyDetailsPanel
+                vehicle={vehicle}
+                onClose={onToggleLease}
+                onSeeLeaseOptions={() => setShowLeaseOptions(true)}
+              />
+            ) : (
+              <VehicleQuotePanel vehicle={vehicle} baseSettings={settings} onClose={onToggleLease} />
+            )}
           </div>
         )}
       </div>

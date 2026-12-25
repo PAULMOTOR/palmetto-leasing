@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { LEGAL_LESSOR_LINE } from "@/lib/brand";
 import { CONTACT, isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { FOOTER_IDENTITY_LINE, LEGAL_ADDRESS_LINE, LEGAL_ENTITY, LEGAL_PHONE_DISPLAY } from "@/lib/leasing/legal";
+import { isBuyView, parseInventorySearch } from "@/lib/leasing/inventory-search";
 import { useConsent } from "@/lib/consent/context";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -9,6 +10,10 @@ export function Footer() {
   const wa = whatsappHref();
   const { region, openBanner } = useConsent();
   const { t, locale, pagePath, switchPath } = useI18n();
+  const search = useRouterState({
+    select: (s) => parseInventorySearch((s.location.search || {}) as Record<string, unknown>),
+  });
+  const buyMode = isBuyView(search);
   const otherLocale = locale === "fr" ? "en" : "fr";
   const phoneOpen = isPhoneLineOpen();
   const identity =
@@ -107,7 +112,7 @@ export function Footer() {
             {t("languageFooter")}
           </a>
         </p>
-        <p className="text-[11px] text-fg-subtle">{t("footerEstimates")}</p>
+        {buyMode ? null : <p className="text-[11px] text-fg-subtle">{t("footerEstimates")}</p>}
         <p className="text-[11px] text-fg-subtle">{locale === "fr" ? t("lessorLine") : LEGAL_LESSOR_LINE}</p>
       </div>
     </footer>
