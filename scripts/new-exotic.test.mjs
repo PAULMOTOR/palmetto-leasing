@@ -121,6 +121,8 @@ test("language switch, sitemap, and indexable robots", () => {
   assert.match(fr, /redirect/);
   assert.equal(exotic.parseNewExoticFrLive(""), false);
   assert.equal(exotic.parseNewExoticFrLive("true"), true);
+  assert.equal(exotic.isNewExoticPhoneLineOpen(new Date("2027-01-03T23:59:59-05:00")), false);
+  assert.equal(exotic.isNewExoticPhoneLineOpen(new Date("2027-01-04T00:00:00-05:00")), true);
 });
 
 test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => {
@@ -137,6 +139,8 @@ test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => 
   assert.match(page, /transactionId: result.id/);
   assert.equal(/creditConsent|SIN|annualIncome/.test(page), false);
   assert.equal(/poweredBy|Powered by Paul Motor|Propulsé par Paul Motor/.test(page), false);
+  assert.match(page, /isNewExoticPhoneLineOpen/);
+  assert.match(page, /holidayNote/);
   const header = readFileSync(new URL("../src/components/layout/header.tsx", import.meta.url), "utf8");
   assert.match(header, /hidePoweredBy/);
   assert.match(header, /isNewExoticLandingPath/);

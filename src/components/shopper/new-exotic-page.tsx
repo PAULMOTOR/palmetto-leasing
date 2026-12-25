@@ -11,6 +11,7 @@ import {
   QUOTE_TERMS,
   QUOTE_TIMELINES,
   brandFromLocation,
+  isNewExoticPhoneLineOpen,
   type NewExoticBrandSlug,
   type NewExoticSearch,
 } from "@/lib/leasing/new-exotic";
@@ -28,6 +29,7 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
   const { locale } = useI18n();
   const [hashBrand, setHashBrand] = useState<NewExoticBrandSlug | "">("");
   const brand = brandFromLocation({ search, hash: hashBrand }) || "";
+  const phoneOpen = isNewExoticPhoneLineOpen();
 
   useEffect(() => {
     const readHash = () => setHashBrand(brandFromLocation({ hash: window.location.hash }));
@@ -73,12 +75,14 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
           >
             {newExoticText(locale, "requestQuote")}
           </a>
-          <a
-            href={telHref()}
-            className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-full border border-border bg-surface px-6 text-sm font-medium text-fg"
-          >
-            {newExoticText(locale, "call")} {CONTACT.phoneDisplay}
-          </a>
+          {phoneOpen ? (
+            <a
+              href={telHref()}
+              className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-full border border-border bg-surface px-6 text-sm font-medium text-fg"
+            >
+              {newExoticText(locale, "call")} {CONTACT.phoneDisplay}
+            </a>
+          ) : null}
         </div>
         <nav className="mt-8" aria-label={newExoticText(locale, "brandsNav")}>
           <ul className="flex flex-wrap justify-center gap-2">
@@ -99,6 +103,12 @@ export function NewExoticPage({ search }: { search: NewExoticSearch }) {
           </ul>
         </nav>
       </section>
+
+      {phoneOpen ? null : (
+        <p className="mx-auto max-w-2xl px-4 pb-4 text-center text-sm leading-relaxed text-fg-muted sm:px-6">
+          {newExoticText(locale, "holidayNote")}
+        </p>
+      )}
 
       <QuoteForm brand={brand} search={search} />
 

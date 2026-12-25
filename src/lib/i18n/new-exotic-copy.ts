@@ -18,6 +18,8 @@ const EN = {
   pointReview: "Fast credit review by our team",
   requestQuote: "Request a quote",
   call: "Call",
+  holidayNote:
+    "Our office is closed until Monday, January 4, 2027. You can still request a quote.",
   brandsNav: "Choose a brand",
   formTitle: "Request a quote",
   formLead: "Tell us what you are looking for. This is a quote request, not a credit application.",
@@ -89,6 +91,8 @@ const FR: Record<NewExoticKey, string> = {
   pointReview: "Étude de crédit rapide par notre équipe",
   requestQuote: "Demander une estimation",
   call: "Appelez",
+  holidayNote:
+    "Le bureau est fermé jusqu’au lundi 4 janvier 2027. Vous pouvez quand même demander une estimation.",
   brandsNav: "Choisir une marque",
   formTitle: "Demander une estimation",
   formLead:
