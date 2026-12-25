@@ -43,6 +43,7 @@ write("inventory-search.mjs", "src/lib/leasing/inventory-search.ts", (s) =>
     .replaceAll('from "@/lib/leasing/price-range"', 'from "./price-range.mjs"'),
 );
 write("buy-inquiry.mjs", "src/lib/leasing/buy-inquiry.ts");
+write("vehicle-specs.mjs", "src/lib/leasing/vehicle-specs.ts");
 write("locale.mjs", "src/lib/i18n/locale.ts");
 write("copy.mjs", "src/lib/i18n/copy.ts", (s) => s.replaceAll('from "./locale"', 'from "./locale.mjs"'));
 write("buy-view-head.mjs", "src/lib/leasing/buy-view-head.ts", (s) =>
@@ -68,6 +69,7 @@ write("conversions.mjs", "src/lib/analytics/conversions.ts", (s) =>
 
 const search = await import(pathToFileURL(join(dir, "inventory-search.mjs")).href);
 const inquiry = await import(pathToFileURL(join(dir, "buy-inquiry.mjs")).href);
+const specs = await import(pathToFileURL(join(dir, "vehicle-specs.mjs")).href);
 const head = await import(pathToFileURL(join(dir, "buy-view-head.mjs")).href);
 const conversions = await import(pathToFileURL(join(dir, "conversions.mjs")).href);
 const copy = await import(pathToFileURL(join(dir, "copy.mjs")).href);
@@ -170,6 +172,42 @@ test("buy inquiry conversion is 300 CAD with the inquiry id and no apply fallbac
   assert.match(submit, /AD_LEAD_ALERT_TO|parseAlertRecipients/);
   assert.equal(submit.includes("handoffLeaseToCrm"), false);
   assert.match(read("migrations/0009_buy_inquiries.sql"), /create table if not exists buy_inquiries/);
+});
+
+test("empty spec rows are hidden and a thin table falls back to km, year, and city", () => {
+  const rows = specs.visibleSpecRows([
+    ["Year", 2022],
+    ["Body", "Coupe"],
+    ["Engine", "—"],
+    ["Power", ""],
+    ["Drivetrain", "-"],
+    ["Trans", "n/a"],
+    ["Fuel", null],
+    ["Seats", "  "],
+  ]);
+  assert.deepEqual(rows, [
+    ["Year", "2022"],
+    ["Body", "Coupe"],
+  ]);
+  assert.deepEqual(
+    specs.specRowsOrListingFallback([["Year", "2022"]], [
+      ["km", "0 km"],
+      ["Year", "2022"],
+      ["City", "Vancouver"],
+    ]),
+    [
+      ["km", "0 km"],
+      ["Year", "2022"],
+      ["City", "Vancouver"],
+    ],
+  );
+  const panel = read("src/components/inventory/buy-details-panel.tsx");
+  const card = read("src/components/inventory/vehicle-card.tsx");
+  assert.match(panel, /specRowsOrListingFallback/);
+  assert.match(card, /specRowsOrListingFallback/);
+  assert.doesNotMatch(panel, /specs\.engine \|\| "—"/);
+  assert.doesNotMatch(card, /specs\.engine \|\| "—"/);
+  assert.doesNotMatch(card, /filter\(\(\[k\]\) => k === t\("body"\)\)/);
 });
 
 test("buy view UI hides lease chrome and persists view on inventory navigation", () => {

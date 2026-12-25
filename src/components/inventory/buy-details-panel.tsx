@@ -12,6 +12,7 @@ import { attributionForLead } from "@/lib/analytics/attribution";
 import { trackBuyInquirySubmit } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
+import { specRowsOrListingFallback, visibleSpecRows } from "@/lib/leasing/vehicle-specs";
 import { cn } from "@/lib/utils";
 
 function isEphemeral(url: string): boolean {
@@ -94,18 +95,25 @@ export function BuyDetailsPanel({
   }, [vehicle.id, vehicle.dealer_listing_url, vehicle.make, vehicle.model, vehicle.photos, galleryAllowed]);
 
   const specs = vehicle.specs || {};
-  const specRows = [
-    [t("year"), String(vehicle.year || "")],
-    [t("body"), vehicle.body_style],
-    [t("exterior"), vehicle.exterior_color],
-    [t("interior"), vehicle.interior_color],
-    [t("engine"), specs.engine],
-    [t("power"), specs.horsepower],
-    [t("drivetrain"), specs.drivetrain],
-    [t("trans"), specs.transmission],
-    [t("fuel"), specs.fuel],
-    [t("seats"), specs.seats],
-  ].filter(([, value]) => Boolean(value));
+  const specRows = specRowsOrListingFallback(
+    visibleSpecRows([
+      [t("year"), vehicle.year],
+      [t("body"), vehicle.body_style],
+      [t("exterior"), vehicle.exterior_color],
+      [t("interior"), vehicle.interior_color],
+      [t("engine"), specs.engine],
+      [t("power"), specs.horsepower],
+      [t("drivetrain"), specs.drivetrain],
+      [t("trans"), specs.transmission],
+      [t("fuel"), specs.fuel],
+      [t("seats"), specs.seats],
+    ]),
+    [
+      ["km", vehicle.mileage || vehicle.mileage === 0 ? `${formatNumber(vehicle.mileage)} km` : ""],
+      [t("year"), vehicle.year],
+      [t("city"), vehicle.dealer_city],
+    ],
+  );
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

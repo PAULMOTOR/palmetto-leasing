@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
+import { specRowsOrListingFallback, visibleSpecRows } from "@/lib/leasing/vehicle-specs";
 import { BuyDetailsPanel } from "@/components/inventory/buy-details-panel";
 import { useI18n } from "@/lib/i18n/context";
 import { attributionForLead } from "@/lib/analytics/attribution";
@@ -640,18 +641,25 @@ export function VehicleQuotePanel({
   const aprPct = (quote.baseInterestRate * 100).toFixed(2);
   const aprLabel = locale === "fr" ? `${aprPct.replace(".", ",")} %` : `${aprPct}%`;
   const specs = vehicle.specs || {};
-  const specRows: [string, string][] = [
-    [t("body"), vehicle.body_style],
-    [t("exterior"), vehicle.exterior_color],
-    [t("interior"), vehicle.interior_color],
-    [t("engine"), specs.engine || "—"],
-    [t("power"), specs.horsepower || "—"],
-    [t("drivetrain"), specs.drivetrain || "—"],
-    [t("trans"), specs.transmission || "—"],
-    [t("fuel"), specs.fuel || "—"],
-    [t("seats"), specs.seats || "—"],
-    [t("vin"), vehicle.vin ? `…${vehicle.vin.slice(-6)}` : "—"],
-  ].filter(([, v]) => v && v !== "—") as [string, string][];
+  const specRows = specRowsOrListingFallback(
+    visibleSpecRows([
+      [t("body"), vehicle.body_style],
+      [t("exterior"), vehicle.exterior_color],
+      [t("interior"), vehicle.interior_color],
+      [t("engine"), specs.engine],
+      [t("power"), specs.horsepower],
+      [t("drivetrain"), specs.drivetrain],
+      [t("trans"), specs.transmission],
+      [t("fuel"), specs.fuel],
+      [t("seats"), specs.seats],
+      [t("vin"), vehicle.vin ? `…${vehicle.vin.slice(-6)}` : ""],
+    ]),
+    [
+      ["km", vehicle.mileage || vehicle.mileage === 0 ? `${formatNumber(vehicle.mileage)} km` : ""],
+      [t("year"), vehicle.year],
+      [t("city"), vehicle.dealer_city],
+    ],
+  );
 
   const openProvincePicker = () => {
     const visible = [...document.querySelectorAll<HTMLSelectElement>(`select[aria-label="${t("province")}"]`)].find(
@@ -866,14 +874,12 @@ export function VehicleQuotePanel({
       {detailsOpen ? (
         <div className="space-y-3 pb-2">
           <div className="grid grid-cols-1 gap-y-1 text-[11px] sm:grid-cols-2 sm:gap-x-3 sm:text-[12px]">
-            {specRows
-              .filter(([k]) => k === t("body"))
-              .map(([k, v]) => (
-                <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
-                  <span className="shrink-0 text-fg-muted">{k}</span>
-                  <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
-                </div>
-              ))}
+            {specRows.map(([k, v]) => (
+              <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-border/40 py-1">
+                <span className="shrink-0 text-fg-muted">{k}</span>
+                <span className="min-w-0 truncate text-right font-medium text-fg">{v}</span>
+              </div>
+            ))}
             <div className="flex justify-between gap-2 border-b border-border/40 py-1">
               <span className="text-fg-muted">{t("financedAmount")}</span>
               <span className="tabular-nums font-medium text-fg">{formatCad(quote.capCostCents)}</span>
