@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n/context";
  * Small optical nudge: the mark’s trunk sits slightly left of the PNG center.
  */
 export function Header() {
-  const { t, locale, switchPath, pagePath } = useI18n();
+  const { t, locale, pagePath } = useI18n();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -49,7 +49,7 @@ export function Header() {
       }`}
     >
       <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6 short:h-12">
-        <div className="absolute bottom-2.5 left-4 z-10 flex flex-col items-start gap-1 sm:bottom-3 sm:left-6 short:bottom-3.5">
+        <div className="absolute top-1/2 left-4 z-10 -translate-y-1/2 sm:left-6">
           {locale === "fr" ? (
             <Link
               to={pagePath("whyLease")}
@@ -66,7 +66,6 @@ export function Header() {
               {t("whyLease")}
             </button>
           )}
-          <LanguageSwitch />
         </div>
 
         {/* Dead-center of content column = center of middle inventory card */}
@@ -106,35 +105,6 @@ export function Header() {
       {aboutOpen && <AboutPalmettoDialog onClose={() => setAboutOpen(false)} />}
       {leaseOpen && <LeaseTheSmartWayDialog onClose={() => setLeaseOpen(false)} />}
     </header>
-  );
-}
-
-function LanguageSwitch() {
-  const { t, locale, switchPath } = useI18n();
-  const frHref = switchPath("fr");
-  const enHref = switchPath("en");
-  return (
-    <p className="text-[10px] font-medium tracking-[0.16em] text-fg-subtle uppercase" aria-label={t("languageSwitch")}>
-      <a
-        href={frHref}
-        className={locale === "fr" ? "text-fg" : "transition-colors hover:text-fg"}
-        hrefLang="fr-CA"
-        lang="fr-CA"
-      >
-        {t("languageFr")}
-      </a>
-      <span aria-hidden className="mx-1">
-        |
-      </span>
-      <a
-        href={enHref}
-        className={locale === "en" ? "text-fg" : "transition-colors hover:text-fg"}
-        hrefLang="en"
-        lang="en"
-      >
-        {t("languageEn")}
-      </a>
-    </p>
   );
 }
 
