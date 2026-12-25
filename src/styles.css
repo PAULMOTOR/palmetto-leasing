@@ -79,6 +79,37 @@
   }
 }
 
+.heritage-frame {
+  background:
+    linear-gradient(145deg, #3d342c 0%, #1a1613 42%, #2c2621 100%);
+  padding: 9px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 18px 36px rgba(20, 16, 12, 0.28);
+}
+
+.heritage-mat {
+  background: #f3eee4;
+  padding: 12px;
+  box-shadow: inset 0 0 0 1px rgba(90, 74, 52, 0.18);
+}
+
+.heritage-plaque {
+  background: #242424;
+  color: #f4f1ea;
+}
+
+.heritage-plaque-label {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 234, 0.8);
+}
+
+.heritage-plaque-note {
+  color: rgba(244, 241, 234, 0.6);
+}
+
 @layer utilities {
   .font-display {
     font-family: var(--font-display);

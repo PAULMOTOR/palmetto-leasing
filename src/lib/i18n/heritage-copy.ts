@@ -10,17 +10,24 @@ const EN = {
   kicker: "Paul Motor Co.",
   hero: "Since 1918.",
   heroLead:
-    "Family-owned, based in Montréal, and leasing across Canada and the United States.",
+    "Paul Motor Co. started leasing in 1918. Five generations of the Paul family. Buy from your dealer, lease through Palmetto.",
   positioning: "Built on reputation, ethics, service, technology and fast turnarounds.",
   dealerLine: "Buy from your dealer, lease through Palmetto",
   poweredBy: "Powered by Paul Motor Leasing",
   call: "Call",
   apply: "See cars and apply",
+  chipFamily: "Family-owned since 1918",
+  chipGolden: "Golden Rule service",
+  chipSecure: "Secure online, Canada-wide",
+  storyToggle: "Our story",
   storyTitle: "Oxford, Charleston, and a Ford franchise",
   storyBody:
     "In 1918, J. Robertson Paul, a Rhodes Scholar fresh from Oxford, returned home to Charleston, South Carolina, incorporated Paul Motor Company and secured its first Ford franchise. From the beginning, he offered in-house leasing to clients of exceptional credit. Paul Motor Co. started leasing in 1918.",
   charterKicker: "Paul Motor Co. charter, February 19th, 1919",
+  charterPlaque: "Paul Motor Co. charter · February 19th, 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
+  charterQuoteDisplay: "“To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds.”",
+  charterTranslationNote: "",
   charterNote:
     "The company was incorporated in February 1919. The charter is dated February 19th, 1919.",
   charterAlt: "The 1919 Paul Motor Company charter",
@@ -36,6 +43,8 @@ const EN = {
   secureTitle: "Secure, online, Canada-wide",
   secureBody:
     "Every step happens online, on secure, encrypted systems, with a dedicated advisor at every stage. Documents can be signed remotely. Palmetto leases across Canada. A credit check is requested only when you apply and consent.",
+  familyAlt: "Five generations of the Paul family",
+  familyCaption: "Five generations of the Paul family",
   featured: "Featured cars",
   address:
     "Showroom: 4009 rue de Verdun · Atelier: 4045 rue de Verdun · Montréal, QC · (514) 767-0126",
@@ -51,17 +60,25 @@ const FR: Record<HeritageKey, string> = {
   kicker: "Paul Motor Co.",
   hero: "Depuis 1918.",
   heroLead:
-    "Entreprise familiale établie à Montréal, qui offre le crédit-bail partout au Canada et aux États-Unis.",
+    "Paul Motor Co. a commencé à offrir le crédit-bail en 1918. Cinq générations de la famille Paul. Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto.",
   positioning: "Bâti sur la réputation, l’éthique, le service, la technologie et des délais rapides.",
   dealerLine: "Achetez chez votre concessionnaire, prenez en crédit-bail avec Palmetto",
   poweredBy: "Propulsé par Paul Motor Leasing",
   call: "Appelez",
   apply: "Voir les voitures et faire une demande",
+  chipFamily: "Entreprise familiale depuis 1918",
+  chipGolden: "Service selon la règle d’or",
+  chipSecure: "Sécurisé, en ligne, partout au Canada",
+  storyToggle: "Notre histoire",
   storyTitle: "Oxford, Charleston et une concession Ford",
   storyBody:
     "En 1918, J. Robertson Paul, boursier Rhodes fraîchement revenu d’Oxford, rentre à Charleston, en Caroline du Sud, constitue Paul Motor Company et obtient sa première concession Ford. Dès le début, il offre le crédit-bail à l’interne aux clients dont le crédit est exceptionnel. Paul Motor Co. a commencé à offrir le crédit-bail en 1918.",
   charterKicker: "Charte de Paul Motor Co., 19 février 1919",
+  charterPlaque: "Charte de Paul Motor Co. · 19 février 1919",
   charterQuote: "To buy, sell, lease, store and repair automobiles and motor vehicles of all kinds",
+  charterQuoteDisplay:
+    "« Acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes.\u00a0»",
+  charterTranslationNote: "(traduction)",
   charterNote:
     "L’entreprise a été constituée en février 1919. La charte est datée du 19 février 1919. Objet inscrit : acheter, vendre, offrir en crédit-bail, entreposer et réparer des automobiles et des véhicules à moteur de toutes sortes.",
   charterAlt: "La charte de 1919 de Paul Motor Company",
@@ -77,6 +94,8 @@ const FR: Record<HeritageKey, string> = {
   secureTitle: "Sécurisé, en ligne, partout au Canada",
   secureBody:
     "Chaque étape se fait en ligne, sur des systèmes sécurisés et chiffrés, avec un conseiller dédié à chaque étape. Les documents peuvent être signés à distance. Palmetto offre le crédit-bail partout au Canada. Une vérification de crédit n’est demandée que lorsque vous faites une demande et que vous consentez.",
+  familyAlt: "Cinq générations de la famille Paul",
+  familyCaption: "Cinq générations de la famille Paul",
   featured: "Voitures en vedette",
   address:
     "Salle d’exposition : 4009, rue de Verdun · Atelier : 4045, rue de Verdun · Montréal, QC · (514) 767-0126",
@@ -87,6 +106,7 @@ const FR: Record<HeritageKey, string> = {
 export const HERITAGE_COPY: Record<Locale, Record<HeritageKey, string>> = { en: EN, fr: FR };
 
 export const HERITAGE_CHARTER_SRC = "/brand/pmc-charter-1919.jpg";
+export const HERITAGE_FAMILY_SRC = "/brand/pmc-family.jpg";
 export const HERITAGE_CHARTER_SOURCE_URL =
   "https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg";
 
