@@ -100,13 +100,14 @@ const inventoryPageInput = z
     monthly: z
       .enum(["under-5000", "1000-1999", "2000-2999", "3000-3999", "4000-4999", "5000+"])
       .optional(),
+    price: z.enum(["under-250000", "250000-399999", "400000-599999", "600000-999999", "1000000+"]).optional(),
     dealer: z.string().optional(),
     dealerId: z.string().optional(),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
     bodyStyle: z.string().optional(),
     premiumOnly: z.boolean().optional(),
-    sort: z.enum(["price_asc", "price_desc", "newest", "monthly"]).optional(),
+    sort: z.enum(["price_asc", "price_desc", "newest", "monthly", "mileage_asc"]).optional(),
     page: z.number().optional(),
     pageSize: z.number().optional(),
     tier: z.literal("A").optional(),
@@ -123,6 +124,7 @@ function toPageInput(data: z.infer<typeof inventoryPageInput>): InventoryPageInp
     model: filters.model,
     year: filters.year,
     monthly: filters.monthly as MonthlyRangeId | undefined,
+    price: filters.price,
     dealer: filters.dealer || filters.dealerId,
     sort: (filters.sort as SortId | undefined) || "price_desc",
     page: filters.page,

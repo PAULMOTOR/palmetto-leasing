@@ -19,6 +19,7 @@ import { isPhoneLineOpen } from "@/lib/leasing/contact";
 
 let pendingApplyTransactionId = "";
 let pendingQuoteRequestTransactionId = "";
+let pendingBuyInquiryTransactionId = "";
 
 export type ShopperEventName =
   | "quote_open"
@@ -27,6 +28,7 @@ export type ShopperEventName =
   | "province_selected"
   | "apply_start"
   | "apply_submit"
+  | "buy_inquiry_submit"
   | "call_click"
   | "whatsapp_click"
   | "save_quote"
@@ -126,6 +128,14 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
     );
     pendingQuoteRequestTransactionId = "";
   }
+  if (name === "buy_inquiry_submit") {
+    fireAdsConversion(
+      "buy_inquiry_submit",
+      config.gadsLabelBuyInquiry,
+      pendingBuyInquiryTransactionId || ensureTrackSessionId(),
+    );
+    pendingBuyInquiryTransactionId = "";
+  }
   if (name === "call_click") fireAdsConversion("call_click", config.gadsLabelCall);
   if (name === "whatsapp_click") fireAdsConversion("whatsapp_click", config.gadsLabelWhatsapp);
 }
@@ -157,6 +167,36 @@ export async function trackQuoteRequestSubmit(input: {
   trackEvent("quote_request_submit", {
     brand: input.brand || "",
     language: input.language || "",
+    applicant_name: input.name || "",
+    applicant_email: input.email || "",
+  });
+}
+
+export async function trackBuyInquirySubmit(input: {
+  email?: string | null;
+  phone?: string | null;
+  name?: string | null;
+  slug?: string | null;
+  vehicleLabel?: string | null;
+  intent?: string | null;
+  allowEnhancedConversions: boolean;
+  transactionId?: string | number | null;
+}): Promise<void> {
+  if (input.allowEnhancedConversions) {
+    const userData = await hashedUserData({ email: input.email, phone: input.phone });
+    if (userData.sha256_email_address || userData.sha256_phone_number) {
+      gtagSafe("set", "user_data", userData);
+      pushDataLayer({ event: "user_data", user_data: userData });
+    }
+  }
+  pendingBuyInquiryTransactionId =
+    input.transactionId != null && String(input.transactionId).trim()
+      ? String(input.transactionId).trim()
+      : ensureTrackSessionId();
+  trackEvent("buy_inquiry_submit", {
+    slug: input.slug || "",
+    vehicle_label: input.vehicleLabel || "",
+    intent: input.intent || "",
     applicant_name: input.name || "",
     applicant_email: input.email || "",
   });

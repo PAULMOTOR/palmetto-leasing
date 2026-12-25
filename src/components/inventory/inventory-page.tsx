@@ -26,9 +26,13 @@ import { getQuoteSettings } from "@/lib/leasing/settings";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
 import { cn } from "@/lib/utils";
 import {
+  BUY_SORT_OPTIONS,
+  PRICE_RANGES,
   SORT_OPTIONS,
   inventorySearchParams,
+  isBuyView,
   type InventorySearch,
+  type PriceRangeId,
   type SortId,
 } from "@/lib/leasing/inventory-search";
 import type { InventoryChipFlags, InventoryFacets } from "@/lib/leasing/shopper-inventory";
@@ -103,10 +107,12 @@ export function InventoryPage({
   const make = search.make || "";
   const model = search.model != null && search.model !== "" ? String(search.model) : "";
   const monthly = search.monthly || "";
+  const price = search.price || "";
   const q = search.q != null && search.q !== "" ? String(search.q) : "";
   const sort: SortId = search.sort || "price_desc";
   const page = search.page || 1;
   const tier = search.tier === "A" ? "A" : "";
+  const buyMode = isBuyView(search);
 
   const patchSearch = (patch: InventorySearch, resetPage = true) => {
     const next: InventorySearch = {
@@ -115,10 +121,12 @@ export function InventoryPage({
       model: model || undefined,
       year: year || undefined,
       monthly: monthly || undefined,
+      price: price || undefined,
       q: q || undefined,
       sort: sort === "price_desc" ? undefined : sort,
       page: page > 1 ? page : undefined,
       tier: tier || undefined,
+      view: buyMode ? "buy" : undefined,
       ...patch,
     };
     if (resetPage) next.page = undefined;
@@ -199,6 +207,7 @@ export function InventoryPage({
               model: model || undefined,
               year: year || undefined,
               monthly: (monthly || undefined) as MonthlyRangeId | undefined,
+              price: (price || undefined) as PriceRangeId | undefined,
               q: q || undefined,
               sort,
               page,
@@ -232,7 +241,7 @@ export function InventoryPage({
     return () => {
       cancelled = true;
     };
-  }, [dealer, year, make, model, monthly, q, sort, page, pageSize, tier, openSlug]);
+  }, [dealer, year, make, model, monthly, price, q, sort, page, pageSize, tier, openSlug]);
 
   const dealers = facets.dealers;
   const years = facets.years;
@@ -278,10 +287,12 @@ export function InventoryPage({
         model: model || undefined,
         year: year || undefined,
         monthly: monthly || undefined,
+        price: price || undefined,
         q: q || undefined,
         sort: sort === "price_desc" ? undefined : sort,
         page: page > 1 ? page : undefined,
         tier: tier || undefined,
+        view: buyMode ? "buy" : undefined,
       }) as never,
       replace: true,
       resetScroll: false,
@@ -296,21 +307,23 @@ export function InventoryPage({
     model: model || undefined,
     year: year || undefined,
     monthly: monthly || undefined,
+    price: price || undefined,
     q: q || undefined,
     sort: sort === "price_desc" ? undefined : sort,
     page: page > 1 ? page : undefined,
     tier: tier || undefined,
+    view: buyMode ? "buy" : undefined,
   });
 
   useEffect(() => {
     if (loading || !openSlug) return;
     if (!slugInFiltered) {
-      if (slugInCatalog && (dealer || year || make || model || monthly || q || tier)) {
+      if (slugInCatalog && (dealer || year || make || model || monthly || price || q || tier)) {
         revealSlug.current = openSlug;
         void navigate({
           to: vehicleTo,
           params: { slug: openSlug },
-          search: {} as never,
+          search: inventorySearchParams({ view: buyMode ? "buy" : undefined }) as never,
           replace: true,
           resetScroll: false,
         });
@@ -343,8 +356,10 @@ export function InventoryPage({
     make,
     model,
     monthly,
+    price,
     q,
     tier,
+    buyMode,
     navigate,
     currentSearch,
   ]);
@@ -386,8 +401,18 @@ export function InventoryPage({
     });
   };
 
-  const hasFilters = Boolean(dealer || year || make || model || monthly || q || tier || sort !== "price_desc");
-  const activeFilterCount = [dealer, year, make, model, monthly, sort !== "price_desc" ? sort : "", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""].filter(Boolean).length;
+  const hasFilters = Boolean(
+    dealer || year || make || model || monthly || price || q || tier || sort !== "price_desc",
+  );
+  const activeFilterCount = [
+    dealer,
+    year,
+    make,
+    model,
+    buyMode ? price : monthly,
+    sort !== "price_desc" ? sort : "",
+    pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : "",
+  ].filter(Boolean).length;
   const chips = (() => {
     const next: QuickChip[] = [];
     if (chipFlags.ferrari) {
@@ -439,7 +464,7 @@ export function InventoryPage({
         apply: () => patchSearch({ tier: tier === "A" ? undefined : "A", make: undefined, model: undefined, q: undefined }),
       });
     }
-    if (chipFlags.under5000) {
+    if (!buyMode && chipFlags.under5000) {
       next.push({
         id: "under-5000",
         label: t("under5000"),
@@ -465,7 +490,12 @@ export function InventoryPage({
   const advisorWhatsApp = whatsappHref();
   const clearFilters = () => {
     setQueryDraft("");
-    void navigate({ to: homePath, search: {} as never, replace: true, resetScroll: false });
+    void navigate({
+      to: homePath,
+      search: inventorySearchParams({ view: buyMode ? "buy" : undefined }) as never,
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const setFiltersOpenAndRemember = (open: boolean) => {
@@ -535,9 +565,11 @@ export function InventoryPage({
       {landing === "home" ? (
       <section className="border-b border-border/70 pt-3 pb-3 sm:pt-4 sm:pb-3 short:pt-2 short:pb-2">
         <h1 className="font-display text-[1.05rem] leading-[1.25] font-medium tracking-tight text-fg sm:text-4xl short:text-xl">
-          {t("heroTitle")}
+          {buyMode ? t("buyHeroTitle") : t("heroTitle")}
         </h1>
-        {welcomeOpen ? (
+        {buyMode ? (
+          <p className="mt-2 text-[12px] leading-snug text-fg-muted sm:text-[13px]">{t("buyHeroSub")}</p>
+        ) : welcomeOpen ? (
           <div className="mt-2 flex items-start gap-2">
             <p className="min-w-0 flex-1 text-[12px] leading-snug text-fg-muted sm:text-[13px]">
               {t("welcomeHint")}
@@ -721,31 +753,52 @@ export function InventoryPage({
             onChange={(v) => patchSearch({ model: v || undefined })}
             options={models.map((m) => ({ value: m, label: m }))}
           />
-          <FilterSelect
-            label={t("monthlyPmnt")}
-            value={monthly}
-            onChange={(v) => patchSearch({ monthly: (v as MonthlyRangeId) || undefined })}
-            options={MONTHLY_RANGES.map((r) => ({
-              value: r.id,
-              label:
-                r.id === "under-5000"
-                  ? t("monthlyUnder5000")
-                  : r.id === "1000-1999"
-                    ? t("monthly1000")
-                    : r.id === "2000-2999"
-                      ? t("monthly2000")
-                      : r.id === "3000-3999"
-                        ? t("monthly3000")
-                        : r.id === "4000-4999"
-                          ? t("monthly4000")
-                          : t("monthly5000"),
-            }))}
-          />
+          {buyMode ? (
+            <FilterSelect
+              label={t("priceRange")}
+              value={price}
+              onChange={(v) => patchSearch({ price: (v as PriceRangeId) || undefined, monthly: undefined })}
+              options={PRICE_RANGES.map((r) => ({
+                value: r.id,
+                label:
+                  r.id === "under-250000"
+                    ? t("priceUnder250")
+                    : r.id === "250000-399999"
+                      ? t("price250")
+                      : r.id === "400000-599999"
+                        ? t("price400")
+                        : r.id === "600000-999999"
+                          ? t("price600")
+                          : t("price1000"),
+              }))}
+            />
+          ) : (
+            <FilterSelect
+              label={t("monthlyPmnt")}
+              value={monthly}
+              onChange={(v) => patchSearch({ monthly: (v as MonthlyRangeId) || undefined })}
+              options={MONTHLY_RANGES.map((r) => ({
+                value: r.id,
+                label:
+                  r.id === "under-5000"
+                    ? t("monthlyUnder5000")
+                    : r.id === "1000-1999"
+                      ? t("monthly1000")
+                      : r.id === "2000-2999"
+                        ? t("monthly2000")
+                        : r.id === "3000-3999"
+                          ? t("monthly3000")
+                          : r.id === "4000-4999"
+                            ? t("monthly4000")
+                            : t("monthly5000"),
+              }))}
+            />
+          )}
           <FilterSelect
             label={t("sort")}
             value={sort}
             onChange={(v) => patchSearch({ sort: (v as SortId) || "price_desc" })}
-            options={SORT_OPTIONS.map((s) => ({
+            options={(buyMode ? BUY_SORT_OPTIONS : SORT_OPTIONS).map((s) => ({
               value: s.value,
               label:
                 s.value === "price_desc"
@@ -754,7 +807,9 @@ export function InventoryPage({
                     ? t("sortPriceAsc")
                     : s.value === "newest"
                       ? t("sortNewest")
-                      : t("sortMonthly"),
+                      : s.value === "mileage_asc"
+                        ? t("sortKm")
+                        : t("sortMonthly"),
             }))}
             allowEmpty={false}
           />
@@ -879,6 +934,7 @@ export function InventoryPage({
                     else openVehicle(v);
                   }}
                   quoteSettings={quoteSettings}
+                  buyMode={buyMode}
                 />
               ))}
             </div>
@@ -905,17 +961,20 @@ export function InventoryPage({
                 quoteSettings={quoteSettings}
                 originRect={originRectRef.current}
                 onClose={closeVehicle}
+                buyMode={buyMode}
               />
             );
           })()
         : null}
 
-      <p className="mt-8 text-center text-[12px] text-fg-subtle">
-        {t("newToLeasing")}{" "}
-        <Link to="/how-it-works" className="text-fg-muted underline-offset-2 hover:underline">
-          {t("seeHowItWorks")}
-        </Link>
-      </p>
+      {buyMode ? null : (
+        <p className="mt-8 text-center text-[12px] text-fg-subtle">
+          {t("newToLeasing")}{" "}
+          <Link to="/how-it-works" className="text-fg-muted underline-offset-2 hover:underline">
+            {t("seeHowItWorks")}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

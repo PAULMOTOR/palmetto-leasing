@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { CONTACT, isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
+import { isBuyView, parseInventorySearch } from "@/lib/leasing/inventory-search";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -13,6 +14,10 @@ import { useI18n } from "@/lib/i18n/context";
  */
 export function Header() {
   const { t, locale, pagePath } = useI18n();
+  const search = useRouterState({
+    select: (s) => parseInventorySearch((s.location.search || {}) as Record<string, unknown>),
+  });
+  const buyMode = isBuyView(search);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -50,7 +55,7 @@ export function Header() {
     >
       <div className="relative mx-auto h-[4.75rem] max-w-[1280px] px-4 sm:h-[5.25rem] sm:px-6 short:h-12">
         <div className="absolute top-1/2 left-4 z-10 -translate-y-1/2 sm:left-6">
-          {locale === "fr" ? (
+          {buyMode ? null : locale === "fr" ? (
             <Link
               to={pagePath("whyLease")}
               className="text-left text-[10px] font-medium tracking-[0.18em] text-fg-muted uppercase transition-colors hover:text-fg sm:text-[11px]"

@@ -31,6 +31,7 @@ const ALLOWED = new Set([
   "province_selected",
   "apply_start",
   "apply_submit",
+  "buy_inquiry_submit",
   "call_click",
   "whatsapp_click",
   "save_quote",
