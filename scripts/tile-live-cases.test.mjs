@@ -312,7 +312,7 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.doesNotMatch(card, /WhatsApp/);
   assert.match(page, /whatsappHref/);
   assert.match(footer, /WhatsApp/);
-  assert.match(page, /availableVehicle/);
+  assert.match(page, /carsOfCatalog/);
   assert.match(page, /t\("perPage"\)/);
   assert.match(page, /searchPlaceholder/);
   assert.match(page, /welcomeHint/);
@@ -343,7 +343,8 @@ test("shopper cards and homepage drop duplicate Lease and WhatsApp actions", () 
   assert.doesNotMatch(header, /5-minute approval/);
   assert.doesNotMatch(root, /5-minute approval/);
   assert.doesNotMatch(how, /5-minute approval/);
-  assert.match(page, /heroKicker/);
+  assert.doesNotMatch(page, /heroKicker/);
+  assert.doesNotMatch(page, /questionsOnline/);
 });
 
 test("three-quarter v2 is the live recipe and cards stay simple", () => {

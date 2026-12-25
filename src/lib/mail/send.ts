@@ -76,6 +76,7 @@ export async function sendMail(opts: {
   subject: string;
   text: string;
   html?: string;
+  plain?: boolean;
 }): Promise<{ ok: boolean; error?: string; id?: string }> {
   const cfg = await loadMailConfig();
   if (cfg.resendKey) {
@@ -98,7 +99,7 @@ export async function sendMail(opts: {
 async function sendResend(
   key: string,
   from: string,
-  opts: { to: string; subject: string; text: string; html?: string },
+  opts: { to: string; subject: string; text: string; html?: string; plain?: boolean },
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -112,7 +113,7 @@ async function sendResend(
         to: [opts.to],
         subject: opts.subject,
         text: opts.text,
-        html: opts.html || opts.text.replace(/\n/g, "<br/>"),
+        ...(opts.plain ? {} : { html: opts.html || opts.text.replace(/\n/g, "<br/>") }),
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -126,7 +127,7 @@ async function sendResend(
 
 async function sendSmtp(
   cfg: MailConfig,
-  opts: { to: string; subject: string; text: string; html?: string },
+  opts: { to: string; subject: string; text: string; html?: string; plain?: boolean },
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   try {
     const transport = nodemailer.createTransport({
@@ -140,7 +141,7 @@ async function sendSmtp(
       to: opts.to,
       subject: opts.subject,
       text: opts.text,
-      html: opts.html || opts.text.replace(/\n/g, "<br/>"),
+      ...(opts.plain ? {} : { html: opts.html || opts.text.replace(/\n/g, "<br/>") }),
     });
     return { ok: true, id: info.messageId };
   } catch (err) {

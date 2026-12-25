@@ -130,6 +130,7 @@ test("language switch, sitemap, and indexable robots", () => {
 test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => {
   const submit = readFileSync(new URL("../src/lib/leasing/new-exotic-quote.ts", import.meta.url), "utf8");
   assert.equal(submit.includes("handoffLeaseToCrm"), false);
+  assert.match(submit, /deliverSoftLead/);
   assert.match(submit, /new_exotic_quotes/);
   assert.match(submit, /New exotic quote request|renderNewExoticQuoteEmail/);
   assert.match(submit, /palmetto_new_exotic_quote|NEW_EXOTIC_QUOTE_SOURCE/);

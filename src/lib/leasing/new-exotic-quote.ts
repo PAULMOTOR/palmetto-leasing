@@ -4,11 +4,13 @@ import { getSql } from "@/lib/db";
 import { sendMail } from "@/lib/mail/send";
 import { parseAlertRecipients } from "@/lib/ads/alerts-config";
 import {
+  brandName,
   NEW_EXOTIC_QUOTE_SOURCE,
   renderNewExoticQuoteEmail,
   validateNewExoticQuote,
   type NewExoticQuoteInput,
 } from "./new-exotic";
+import { deliverSoftLead, SOFT_LEAD_FORMS } from "@/lib/crm/soft-lead";
 
 const attributionSchema = z
   .object({
@@ -106,9 +108,39 @@ export const submitNewExoticQuote = createServerFn({ method: "POST" })
       )
     `;
 
+    const downDigits = Number(String(record.downPayment).replace(/[^0-9.]/g, ""));
+    const crm = await deliverSoftLead({
+      form: SOFT_LEAD_FORMS.newExotic,
+      message: record.lookingFor || undefined,
+      listingSlug: record.brandParam || record.brand,
+      attribution: record.attribution,
+      customer: {
+        firstName: record.firstName,
+        lastName: record.lastName,
+        email: record.email,
+        phone: record.phone,
+        province: record.province,
+      },
+      car: {
+        make: brandName(record.brand) || record.brand,
+        model: record.modelTrim,
+        label: [brandName(record.brand) || record.brand, record.modelTrim].filter(Boolean).join(" "),
+      },
+      dealer: {
+        name: record.dealerName,
+      },
+      quote: {
+        price: 0,
+        term: record.termMonths,
+        kmPerYear: record.kmPerYear,
+        down: Number.isFinite(downDigits) && !/%/.test(record.downPayment) ? downDigits : 0,
+        monthly: 0,
+      },
+    });
+
     const recipients = parseAlertRecipients();
     let emailed = false;
-    let emailError = "";
+    let emailError = crm.ok ? "" : crm.error || "";
     if (recipients.length) {
       const rendered = renderNewExoticQuoteEmail(record);
       for (const to of recipients) {
@@ -141,6 +173,6 @@ export const submitNewExoticQuote = createServerFn({ method: "POST" })
       id: record.id,
       stored: true as const,
       emailed,
-      crm: "held" as const,
+      crm: crm.path,
     };
   });
