@@ -75,8 +75,11 @@ test("shopper chrome hides call CTAs through the shared helper", () => {
   }
   const header = readFileSync(new URL("src/components/layout/header.tsx", root), "utf8");
   assert.equal(/POWERED_BY_LINE|Powered by Paul Motor|Propulsé par/.test(header), false);
-  const note = readFileSync(new URL("src/components/shopper/holiday-closure-note.tsx", root), "utf8");
-  assert.match(note, /export function HolidayClosureNote/);
   const quote = readFileSync(new URL("src/components/inventory/vehicle-card.tsx", root), "utf8");
-  assert.match(quote, /HolidayClosureNote/);
+  const exotic = readFileSync(new URL("src/components/shopper/new-exotic-page.tsx", root), "utf8");
+  const contact = readFileSync(new URL("src/routes/contact.tsx", root), "utf8");
+  const copy = readFileSync(new URL("src/lib/i18n/copy.ts", root), "utf8");
+  for (const text of [quote, exotic, contact, copy]) {
+    assert.equal(/HolidayClosureNote|holidayClosureNote|holidays until January 4|congé jusqu/.test(text), false);
+  }
 });

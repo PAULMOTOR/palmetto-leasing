@@ -35,7 +35,6 @@ import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
 import { useI18n } from "@/lib/i18n/context";
-import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
   trackApplyStart,
@@ -823,7 +822,6 @@ export function VehicleQuotePanel({
 
   const applyForm = (
     <form onSubmit={onApply} className="space-y-2.5">
-      <HolidayClosureNote />
       <p className="text-[11px] text-fg-muted">
         {t("quoteLocked")}{" "}
         <span className="font-medium text-fg">
@@ -986,10 +984,7 @@ export function VehicleQuotePanel({
                   </div>
                   <div className="short:hidden">{summaryBlock}</div>
                   <div className="short:hidden">{galleryStrip}</div>
-                  <div className="hidden pt-1 short:block">
-                    <HolidayClosureNote className="mb-2" />
-                    {applyButton("h-11")}
-                  </div>
+                  <div className="hidden pt-1 short:block">{applyButton("h-11")}</div>
                   {detailsBlock}
                 </>
               ) : step === "apply" ? (
@@ -1035,7 +1030,6 @@ export function VehicleQuotePanel({
             !sheet && "mt-2 border-t-0 px-0 pb-0",
           )}
         >
-          <HolidayClosureNote className="mb-2 text-center" />
           {applyButton(sheet ? "h-12" : "h-11")}
           <div className={cn("mt-1.5", !sheet && "lg:mt-1")}>{applyCaption}</div>
         </div>

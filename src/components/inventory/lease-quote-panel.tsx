@@ -25,7 +25,6 @@ import {
 } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
-import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
 
 export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   const [name, setName] = useState("");
@@ -163,7 +162,6 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
       </div>
 
       <form onSubmit={onSubmit} className="space-y-3">
-        <HolidayClosureNote />
         <p className="text-xs text-fg-muted">
           Apply on this quote. Residual for {LEASE_TERM_MONTHS} mo is{" "}
           {(residualForTerm(LEASE_TERM_MONTHS) * 100).toFixed(0)}%.

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
-import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
 import { CONTACT, isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { LEGAL_ENTITY } from "@/lib/leasing/legal";
 import { useI18n } from "@/lib/i18n/context";
@@ -24,14 +23,11 @@ export function ContactCopy() {
           </a>
         </p>
       ) : (
-        <>
-          <HolidayClosureNote />
-          <p>
-            <Link to={homePath} className="text-fg underline-offset-2 hover:underline">
-              {t("browseInventory")}
-            </Link>
-          </p>
-        </>
+        <p>
+          <Link to={homePath} className="text-fg underline-offset-2 hover:underline">
+            {t("browseInventory")}
+          </Link>
+        </p>
       )}
       {wa ? (
         <p>

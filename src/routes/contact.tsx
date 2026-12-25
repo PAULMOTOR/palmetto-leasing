@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/layout/legal-page";
-import { HolidayClosureNote } from "@/components/shopper/holiday-closure-note";
 import { CONTACT, isPhoneLineOpen, telHref, whatsappHref } from "@/lib/leasing/contact";
 import { LEGAL_ADDRESS_LINE, LEGAL_ENTITY } from "@/lib/leasing/legal";
 import { hreflangLinks } from "@/lib/i18n/head";
@@ -37,14 +36,11 @@ function ContactPage() {
           </a>
         </p>
       ) : (
-        <>
-          <HolidayClosureNote />
-          <p>
-            <Link to="/" className="text-fg underline-offset-2 hover:underline">
-              Browse inventory
-            </Link>
-          </p>
-        </>
+        <p>
+          <Link to="/" className="text-fg underline-offset-2 hover:underline">
+            Browse inventory
+          </Link>
+        </p>
       )}
       {wa ? (
         <p>
