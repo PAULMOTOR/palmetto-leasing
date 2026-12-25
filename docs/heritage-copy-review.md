@@ -2,7 +2,7 @@
 
 Ad-only pages: `/lp/heritage` and `/fr/lp/heritage`. Not linked from nav, header, footer, or sitemap.
 
-Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg). A team photo appears only if `/brand/pmc-family.jpg` exists.
+Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/brand/pmc-charter-1919.jpg` (sourced from https://paulmotorcompany.com/images/brand/pmc-charter-crop.jpg). The family photo `/brand/pmc-family.jpg` appears in the hero with the caption Five generations of the Paul family / Cinq générations de la famille Paul.
 
 | Key | English | French |
 | --- | --- | --- |
@@ -35,7 +35,8 @@ Owner-confirmed heritage copy. The compact landing shows a landscape crop of `/b
 | `valuesBody` | Integrity rooted in the Golden Rule: treat people the way you would want to be treated. Strategic leasing advice, without sales pressure, and a dedicated advisor at every stage. | Une intégrité ancrée dans la règle d’or : traiter les gens comme on voudrait être traité. Des conseils stratégiques en crédit-bail, sans pression de vente, et un conseiller dédié à chaque étape. |
 | `secureTitle` | Secure, online, Canada-wide | Sécurisé, en ligne, partout au Canada |
 | `secureBody` | Every step happens online, on secure, encrypted systems, with a dedicated advisor at every stage. Documents can be signed remotely. Palmetto leases across Canada. A credit check is requested only when you apply and consent. | Chaque étape se fait en ligne, sur des systèmes sécurisés et chiffrés, avec un conseiller dédié à chaque étape. Les documents peuvent être signés à distance. Palmetto offre le crédit-bail partout au Canada. Une vérification de crédit n’est demandée que lorsque vous faites une demande et que vous consentez. |
-| `familyAlt` | The Paul family | La famille Paul |
+| `familyAlt` | Five generations of the Paul family | Cinq générations de la famille Paul |
+| `familyCaption` | Five generations of the Paul family | Cinq générations de la famille Paul |
 | `featured` | Featured cars | Voitures en vedette |
 | `address` | Showroom: 4009 rue de Verdun · Atelier: 4045 rue de Verdun · Montréal, QC · (514) 767-0126 | Salle d’exposition : 4009, rue de Verdun · Atelier : 4045, rue de Verdun · Montréal, QC · (514) 767-0126 |
 | `disclosure` | Estimates only, on approved credit. Rate shown 7.99% APR; taxes extra; excess km charges as listed. No fee to apply. | Estimations seulement, sous réserve d’approbation de crédit. Taux indiqué : 7,99 % TAC ; plus taxes applicables ; frais de km excédentaires selon l’estimation. Aucuns frais pour faire une demande. |

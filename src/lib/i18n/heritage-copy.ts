@@ -40,7 +40,8 @@ const EN = {
   secureTitle: "Secure, online, Canada-wide",
   secureBody:
     "Every step happens online, on secure, encrypted systems, with a dedicated advisor at every stage. Documents can be signed remotely. Palmetto leases across Canada. A credit check is requested only when you apply and consent.",
-  familyAlt: "The Paul family",
+  familyAlt: "Five generations of the Paul family",
+  familyCaption: "Five generations of the Paul family",
   featured: "Featured cars",
   address:
     "Showroom: 4009 rue de Verdun · Atelier: 4045 rue de Verdun · Montréal, QC · (514) 767-0126",
@@ -86,7 +87,8 @@ const FR: Record<HeritageKey, string> = {
   secureTitle: "Sécurisé, en ligne, partout au Canada",
   secureBody:
     "Chaque étape se fait en ligne, sur des systèmes sécurisés et chiffrés, avec un conseiller dédié à chaque étape. Les documents peuvent être signés à distance. Palmetto offre le crédit-bail partout au Canada. Une vérification de crédit n’est demandée que lorsque vous faites une demande et que vous consentez.",
-  familyAlt: "La famille Paul",
+  familyAlt: "Cinq générations de la famille Paul",
+  familyCaption: "Cinq générations de la famille Paul",
   featured: "Voitures en vedette",
   address:
     "Salle d’exposition : 4009, rue de Verdun · Atelier : 4045, rue de Verdun · Montréal, QC · (514) 767-0126",
