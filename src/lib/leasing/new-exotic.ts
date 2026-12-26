@@ -23,7 +23,15 @@ export const NEW_EXOTIC_BRANDS = [
   { slug: "ferrari", name: "Ferrari" },
   { slug: "lamborghini", name: "Lamborghini" },
   { slug: "bentley", name: "Bentley" },
+  { slug: "porsche", name: "Porsche" },
+  { slug: "g-wagon", name: "Mercedes-Benz G-Class" },
 ] as const;
+
+const BRAND_ALIASES: Record<string, NewExoticBrandSlug> = {
+  "mercedes-g": "g-wagon",
+  "mercedes-benz-g-class": "g-wagon",
+  gwagon: "g-wagon",
+};
 
 export type NewExoticBrandSlug = (typeof NEW_EXOTIC_BRANDS)[number]["slug"];
 export type NewExoticBrandValue = NewExoticBrandSlug | "other";
@@ -126,7 +134,8 @@ export function parseBrandParam(raw: string | null | undefined): NewExoticBrandS
     .trim()
     .toLowerCase()
     .replace(/^#/, "");
-  return isNewExoticBrandSlug(value) ? value : "";
+  if (isNewExoticBrandSlug(value)) return value;
+  return BRAND_ALIASES[value] || "";
 }
 
 export function brandFromLocation(input: {
@@ -162,13 +171,29 @@ export function parseNewExoticModelParam(
     mclaren: ["Artura", "750S", "GTS"],
     "aston-martin": ["DB12", "Vantage", "DBX"],
     bentley: ["Continental GT", "Flying Spur", "Bentayga"],
+    porsche: ["911 GT3", "911 GT3 RS", "911 Turbo S", "911 Carrera", "718 GT4 RS", "Taycan Turbo GT"],
+    "g-wagon": ["G 63 AMG", "G 580 EQ", "G 550"],
+  };
+  const MODEL_QUERY_ALIASES: Record<string, string[]> = {
+    "911 GT3": ["gt3"],
+    "911 GT3 RS": ["gt3rs", "gt3 rs"],
+    "911 Turbo S": ["turbo s", "turbos"],
+    "911 Carrera": ["carrera"],
+    "718 GT4 RS": ["gt4rs", "gt4 rs"],
+    "Taycan Turbo GT": ["taycan"],
+    "G 63 AMG": ["g63", "g 63"],
+    "G 580 EQ": ["g580", "g 580"],
+    "G 550": ["g550", "g 550"],
   };
   let best: { brand: NewExoticBrandSlug; model: string; size: number } | null = null;
   for (const item of brands) {
     for (const model of models[item.slug]) {
       const key = model.toLowerCase().replace(/[^a-z0-9]+/g, "");
-      if (hay === key || hay.includes(key)) {
-        if (!best || key.length > best.size) best = { brand: item.slug, model, size: key.length };
+      const aliases = MODEL_QUERY_ALIASES[model] || [];
+      const keys = [key, ...aliases.map((alias) => alias.toLowerCase().replace(/[^a-z0-9]+/g, ""))];
+      if (keys.some((candidate) => candidate && (hay === candidate || hay.includes(candidate)))) {
+        const size = Math.max(...keys.map((candidate) => candidate.length));
+        if (!best || size > best.size) best = { brand: item.slug, model, size };
       }
     }
   }
