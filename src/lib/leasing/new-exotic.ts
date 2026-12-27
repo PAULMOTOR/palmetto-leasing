@@ -94,14 +94,14 @@ export type NewExoticQuoteRecord = {
   brand: NewExoticBrandValue;
   brandParam: string;
   modelTrim: string;
-  allocationStatus: AllocationStatus;
+  allocationStatus: AllocationStatus | "";
   dealerName: string;
   termMonths: QuoteTerm;
   kmPerYear: number;
   downPayment: string;
   leaseUse: LeaseUse;
   province: string;
-  timeline: QuoteTimeline;
+  timeline: QuoteTimeline | "";
   firstName: string;
   lastName: string;
   email: string;
@@ -260,8 +260,11 @@ export function validateNewExoticQuote(
     };
   }
 
-  const allocationStatus = clip(input.allocationStatus, 20) as AllocationStatus;
-  if (!ALLOCATION_STATUSES.includes(allocationStatus)) {
+  const allocationRaw = clip(input.allocationStatus, 20);
+  const allocationStatus = (ALLOCATION_STATUSES as readonly string[]).includes(allocationRaw)
+    ? (allocationRaw as AllocationStatus)
+    : "";
+  if (allocationRaw && !allocationStatus) {
     return {
       ok: false,
       error:
@@ -314,8 +317,11 @@ export function validateNewExoticQuote(
     };
   }
 
-  const timeline = clip(input.timeline, 20) as QuoteTimeline;
-  if (!QUOTE_TIMELINES.includes(timeline)) {
+  const timelineRaw = clip(input.timeline, 20);
+  const timeline = (QUOTE_TIMELINES as readonly string[]).includes(timelineRaw)
+    ? (timelineRaw as QuoteTimeline)
+    : "";
+  if (timelineRaw && !timeline) {
     return { ok: false, error: language === "fr" ? "Choisissez un échéancier." : "Select a timeline." };
   }
 
@@ -400,14 +406,14 @@ export function renderNewExoticQuoteEmail(record: NewExoticQuoteRecord): {
     `Brand: ${quoteBrandLabel(record.brand)}`,
     `Brand param: ${record.brandParam || "—"}`,
     `Model / trim: ${record.modelTrim}`,
-    `Build / allocation: ${record.allocationStatus}`,
+    `Build / allocation: ${record.allocationStatus || "—"}`,
     `Dealer: ${record.dealerName || "—"}`,
     `Term: ${record.termMonths} months`,
     `Km per year: ${record.kmPerYear}`,
     `Down payment: ${record.downPayment}`,
     `Personal or business: ${record.leaseUse}`,
     `Province: ${record.province}`,
-    `Timeline: ${record.timeline}`,
+    `Timeline: ${record.timeline || "—"}`,
     `Name: ${record.firstName} ${record.lastName}`,
     `Email: ${record.email}`,
     `Phone: ${record.phone}`,

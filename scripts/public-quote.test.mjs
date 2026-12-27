@@ -47,7 +47,9 @@ const { calculatePublicLease, PUBLIC_APR } = await import(
   pathToFileURL(join(dir, "public-quote.mjs")).href
 );
 const { quoteCrm } = await import(pathToFileURL(join(dir, "crm-quote.mjs")).href);
-const { calculateLease } = await import(pathToFileURL(join(dir, "calc.mjs")).href);
+const { calculateLease, defaultDownRateForPrice, minDownRateForPrice } = await import(
+  pathToFileURL(join(dir, "calc.mjs")).href
+);
 const { vehicleDisplayTitle } = await import(pathToFileURL(join(dir, "vehicle-label.mjs")).href);
 
 test("public monthly matches CRM excel PMT at 7.99% pre-tax", () => {
@@ -66,6 +68,14 @@ test("public monthly matches CRM excel PMT at 7.99% pre-tax", () => {
   assert.equal(quote.monthlyPaymentCents, Math.round(crm.monthlyBeforeTax * 100));
   const legacy = calculateLease(priceCents, { termMonths: 37, downPaymentRate: 0.2 });
   assert.notEqual(quote.monthlyPaymentCents, legacy.monthlyPaymentCents);
+});
+
+test("opening down payment defaults to the vehicle minimum tier", () => {
+  assert.equal(defaultDownRateForPrice(25_000_000), 0.1);
+  assert.equal(defaultDownRateForPrice(30_000_000), 0.2);
+  assert.equal(defaultDownRateForPrice(100_000_000), 0.3);
+  assert.equal(minDownRateForPrice(25_000_000), 0.1);
+  assert.equal(defaultDownRateForPrice(25_000_000), minDownRateForPrice(25_000_000));
 });
 
 test("unspecified Ferrari model falls back to the slug", () => {

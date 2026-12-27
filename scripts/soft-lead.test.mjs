@@ -203,6 +203,25 @@ test("non-2xx API falls back to the plain client@ email and reuses referenceId o
   }
 });
 
+test("email-only quote leads still send CRM-safe first and last names", () => {
+  const payload = soft.buildSoftLeadPayload({
+    ...leaseInput,
+    customer: { ...leaseInput.customer, firstName: "", lastName: "", phone: "" },
+  });
+  assert.equal(payload.source, "palmetto_inquiry");
+  assert.equal(payload.customer.email, "alex@example.com");
+  assert.equal(payload.customer.phone, "");
+  assert.ok(payload.customer.firstName);
+  assert.ok(payload.customer.lastName);
+  assert.ok(payload.customer.name);
+  const rendered = soft.formatSoftLeadCrmEmail({
+    ...leaseInput,
+    customer: { ...leaseInput.customer, firstName: "", lastName: "", phone: "" },
+  });
+  assert.match(rendered.text, /^Name: alex Inquiry$/m);
+  assert.match(rendered.text, /^Phone: $/m);
+});
+
 test("flag off skips the API and uses the fallback email", async () => {
   const previous = {
     CRM_SOFT_LEAD_API: process.env.CRM_SOFT_LEAD_API,

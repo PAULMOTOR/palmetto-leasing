@@ -81,8 +81,23 @@ const sample = {
   },
 };
 
-test("quote email validation requires name, email, consent, and province", () => {
+test("quote email validation requires email, consent, and province; names are optional together", () => {
   assert.equal(quoteEmail.validateQuoteEmail({ ...sample, consentContact: true, vehicleId: "car-1" }).ok, true);
+  assert.equal(
+    quoteEmail.validateQuoteEmail({
+      vehicleId: "car-1",
+      firstName: "",
+      lastName: "",
+      email: "alex@example.com",
+      consentContact: true,
+      province: "QC",
+      termMonths: 37,
+      downPaymentRate: 0.1,
+      kmPerYear: 6000,
+      language: "en",
+    }).ok,
+    true,
+  );
   assert.equal(
     quoteEmail.validateQuoteEmail({
       vehicleId: "car-1",
@@ -171,6 +186,14 @@ test("homepage hero and quote panel carry the new shopper copy", () => {
   assert.match(copy, /carsOfCatalog: "\{shown\} sur \{total\} voitures"/);
   assert.match(card, /emailQuote/);
   assert.match(card, /EmailQuoteForm/);
-  assert.match(events, /name === "save_quote"/);
+  assert.match(events, /save_quote_submit/);
+  assert.match(events, /save_quote_open/);
+  assert.match(events, /gadsLabelSaveQuote/);
   assert.match(events, /gadsLabelQuoteOpen/);
+});
+
+test("email-only shopper quote greets without a blank name", () => {
+  const rendered = quoteEmail.renderShopperQuoteEmail({ ...sample, firstName: "", lastName: "" }, { phoneLineOpen: false });
+  assert.match(rendered.text, /^Hi,/m);
+  assert.doesNotMatch(rendered.text, /Hi ,/);
 });

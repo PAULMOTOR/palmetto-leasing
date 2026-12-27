@@ -42,9 +42,13 @@ import { attributionForLead } from "@/lib/analytics/attribution";
 import {
   trackApplyStart,
   trackApplySubmit,
+  trackGallerySwipe,
+  trackGalleryThumb,
   trackProvinceSelected,
   trackQuoteAdjust,
+  trackQuoteClose,
   trackQuoteOpen,
+  type QuoteAdjustSnapshot,
 } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
@@ -407,6 +411,8 @@ export function VehicleQuotePanel({
     Math.max(minDownRateForPrice(vehicle.price_cents), defaultDownRateForPrice(vehicle.price_cents)),
   );
   const [kmPerYear, setKmPerYear] = useState(BASE_KM_PER_YEAR);
+  const quoteOpenedAt = useRef(Date.now());
+  const quoteSnapshotRef = useRef<QuoteAdjustSnapshot>({});
 
   // Re-clamp when vehicle / price tier changes
   useEffect(() => {
@@ -461,6 +467,7 @@ export function VehicleQuotePanel({
   const disclosure = locale === "fr" ? t("quoteDisclosure") : QUOTE_DISCLOSURE;
 
   useEffect(() => {
+    quoteOpenedAt.current = Date.now();
     trackQuoteOpen({
       vehicle_id: vehicle.id,
       slug: vehicle.slug,
@@ -469,7 +476,20 @@ export function VehicleQuotePanel({
       down: Math.round(downRate * 100),
       km: kmPerYear,
       province,
+      price: Math.round(vehicle.price_cents / 100),
     });
+    return () => {
+      const snap = quoteSnapshotRef.current;
+      trackQuoteClose({
+        vehicle_id: vehicle.id,
+        slug: vehicle.slug,
+        vehicle_label: title,
+        duration_ms: Date.now() - quoteOpenedAt.current,
+        ...snap,
+      });
+    };
+    // Open/close once per vehicle. Live slider values are read from the snapshot ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle.id, vehicle.slug]);
 
   const quote = useMemo(
@@ -486,6 +506,22 @@ export function VehicleQuotePanel({
     () => publicTaxOnMonthly(quote.monthlyPaymentCents, vehicle.price_cents, province),
     [quote.monthlyPaymentCents, vehicle.price_cents, province],
   );
+
+  const quoteSnapshot = (): QuoteAdjustSnapshot => ({
+    term: termMonths,
+    down: Math.round(downRate * 100),
+    down_dollars: Math.round(quote.downPaymentCents / 100),
+    km: kmPerYear,
+    monthly: Math.round(quote.monthlyPaymentCents) / 100,
+    price: Math.round(vehicle.price_cents / 100),
+    province: province || undefined,
+    tax_included: Boolean(taxQuote),
+  });
+  quoteSnapshotRef.current = quoteSnapshot();
+
+  const commitQuoteAdjust = (param: "term" | "down" | "km") => {
+    trackQuoteAdjust(param, quoteSnapshot());
+  };
 
   useEffect(() => {
     const saved = readShopperProvince();
@@ -679,18 +715,32 @@ export function VehicleQuotePanel({
   const monthlyBlock = (
     <div>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("estMonthly")}</p>
-          <p
-            key={quote.monthlyPaymentCents}
-            className="font-display text-3xl font-semibold tabular-nums tracking-tight text-price transition-all duration-200 short:text-2xl"
-          >
-            {formatCadExact(quote.monthlyPaymentCents)}
-            <span className="ml-1 text-sm font-normal text-fg-muted">{t("perMo")}</span>
-          </p>
+        <div className="flex min-w-0 flex-1 items-end gap-3">
+          <div className="min-w-0 shrink">
+            <p className="mb-1.5 text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("estMonthly")}</p>
+            <p
+              key={quote.monthlyPaymentCents}
+              className={cn(
+                "font-display font-semibold tabular-nums tracking-tight whitespace-nowrap text-price transition-all duration-200",
+                sheet ? "text-[1.65rem] leading-none" : "text-3xl short:text-2xl",
+              )}
+            >
+              {formatCadExact(quote.monthlyPaymentCents)}
+              <span className="ml-1 text-sm font-normal text-fg-muted">{t("perMo")}</span>
+            </p>
+          </div>
+          <div className="shrink-0 pb-0.5">
+            <p className="mb-1.5 text-[10px] tracking-[0.14em] whitespace-nowrap text-fg-subtle uppercase">{t("cashDue")}</p>
+            <p className="text-[15px] font-medium tabular-nums tracking-tight whitespace-nowrap text-fg short:text-[13px]">
+              {formatCad(quote.downPaymentCents)}
+            </p>
+          </div>
         </div>
         <ProvincePill value={province} onChange={setProvince} selectRef={provinceSelectRef} />
       </div>
+      {minDown >= 0.3 ? (
+        <p className="mt-1 text-[10px] leading-snug text-fg-subtle">{t("minDown1m")}</p>
+      ) : null}
       {taxQuote ? (
         <>
           <p className="text-[11px] text-fg-subtle">{t("beforeTax", { tax: taxLine })}</p>
@@ -714,7 +764,10 @@ export function VehicleQuotePanel({
             active={termMonths === months}
             onClick={() => {
               setTermMonths(months);
-              trackQuoteAdjust("term");
+              trackQuoteAdjust("term", {
+                ...quoteSnapshot(),
+                term: months,
+              });
             }}
             label={t("termMo", { n: months })}
           />
@@ -727,7 +780,23 @@ export function VehicleQuotePanel({
     <div className="min-w-0">
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("cashDown")}</p>
-        <p className="text-[13px] font-medium tabular-nums text-fg">{(downRate * 100).toFixed(0)}%</p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDownRate(minDown);
+              trackQuoteAdjust("down", {
+                ...quoteSnapshot(),
+                down: Math.round(minDown * 100),
+                down_dollars: Math.round((vehicle.price_cents * minDown) / 100),
+              });
+            }}
+            className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+          >
+            {t("lowestDown")}
+          </button>
+          <p className="text-[13px] font-medium tabular-nums text-fg">{(downRate * 100).toFixed(0)}%</p>
+        </div>
       </div>
       <input
         type="range"
@@ -737,8 +806,9 @@ export function VehicleQuotePanel({
         value={Math.round(downRate * 100)}
         onChange={(e) => {
           setDownRate(Number(e.target.value) / 100);
-          trackQuoteAdjust("down");
         }}
+        onPointerUp={() => commitQuoteAdjust("down")}
+        onKeyUp={() => commitQuoteAdjust("down")}
         className="box-border h-1.5 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
         aria-label={t("downPaymentPercent")}
       />
@@ -746,9 +816,7 @@ export function VehicleQuotePanel({
         <span>{t("minPct", { n: (minDown * 100).toFixed(0) })}</span>
         <span>{t("maxPct", { n: (MAX_DOWN_RATE * 100).toFixed(0) })}</span>
       </div>
-      {minDown >= 0.3 ? (
-        <p className="mt-1 text-[10px] text-fg-subtle short:hidden">{t("minDown1m")}</p>
-      ) : minDown >= 0.2 ? (
+      {minDown >= 0.2 && minDown < 0.3 ? (
         <p className="mt-1 text-[10px] text-fg-subtle short:hidden">{t("minDown300k")}</p>
       ) : null}
     </div>
@@ -767,8 +835,9 @@ export function VehicleQuotePanel({
             aria-label={t("decreaseKm")}
             disabled={kmPerYear <= BASE_KM_PER_YEAR}
             onClick={() => {
-              setKmPerYear((k) => Math.max(BASE_KM_PER_YEAR, k - KM_STEP));
-              trackQuoteAdjust("km");
+              const next = Math.max(BASE_KM_PER_YEAR, kmPerYear - KM_STEP);
+              setKmPerYear(next);
+              trackQuoteAdjust("km", { ...quoteSnapshot(), km: next });
             }}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg disabled:opacity-30"
           >
@@ -783,8 +852,9 @@ export function VehicleQuotePanel({
           value={kmPerYear}
           onChange={(e) => {
             setKmPerYear(Number(e.target.value));
-            trackQuoteAdjust("km");
           }}
+          onPointerUp={() => commitQuoteAdjust("km")}
+          onKeyUp={() => commitQuoteAdjust("km")}
           className="box-border h-1.5 min-w-0 w-full max-w-full cursor-pointer appearance-none rounded-full bg-border accent-[var(--color-fg,#111)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
           aria-label={t("kmAllowance")}
         />
@@ -793,8 +863,9 @@ export function VehicleQuotePanel({
             type="button"
             aria-label={t("increaseKm")}
             onClick={() => {
-              setKmPerYear((k) => k + KM_STEP);
-              trackQuoteAdjust("km");
+              const next = kmPerYear + KM_STEP;
+              setKmPerYear(next);
+              trackQuoteAdjust("km", { ...quoteSnapshot(), km: next });
             }}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-sm font-medium text-fg"
           >
@@ -844,11 +915,25 @@ export function VehicleQuotePanel({
     <ListingGallery
       photos={gallery}
       loading={galleryLoading}
-      onOpen={(i) => setLightboxIndex(i)}
+      onOpen={(i) => {
+        trackGalleryThumb({ slug: vehicle.slug, vehicle_label: title, index: i });
+        setLightboxIndex(i);
+      }}
+      onSwipe={() => trackGallerySwipe({ slug: vehicle.slug, vehicle_label: title })}
       onPhotosChange={setGallery}
       compact
     />
   ) : null;
+
+  const howLeaseBlock = (
+    <div className="space-y-0.5" data-how-lease-works="">
+      <p className="text-[10px] tracking-[0.14em] text-fg-subtle uppercase">{t("howLeaseWorks")}</p>
+      <p className="text-[11px] leading-snug text-fg-muted">{t("howLeaseWorks1")}</p>
+      <p className="text-[11px] leading-snug text-fg-muted">{t("howLeaseWorks2")}</p>
+      <p className="text-[11px] leading-snug text-fg-muted">{t("howLeaseWorks3")}</p>
+      <p className="pt-0.5 text-[10px] leading-snug text-fg-subtle">{t("quoteTrustLine")}</p>
+    </div>
+  );
 
   const detailsBlock = (
     <div className="pt-1" data-vehicle-details="">
@@ -972,33 +1057,42 @@ export function VehicleQuotePanel({
       </div>
     ) : null;
 
-  const applyButton = (heightClass: string) => (
-    <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={() => setStep("email")}
-        className={cn(
-          "inline-flex min-w-0 flex-1 items-center justify-center rounded-full border border-border bg-surface px-2 text-center text-[12px] font-medium leading-tight text-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:bg-surface-2 active:scale-[0.98] sm:text-sm",
-          heightClass,
-        )}
-      >
-        {t("emailQuote")}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          trackApplyStart();
-          setStep("apply");
-        }}
-        className={cn(
-          "inline-flex min-w-0 flex-1 items-center justify-center rounded-full bg-fg px-2 text-center text-[12px] font-medium leading-tight text-primary-fg transition-[transform,opacity] duration-[var(--motion-quick)] hover:opacity-90 active:scale-[0.98] sm:text-sm",
-          heightClass,
-        )}
-      >
-        {t("applyNow")}
-      </button>
-    </div>
-  );
+  const applyButton = (heightClass: string) => {
+    const emailPrimary = sheet;
+    return (
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setStep("email")}
+          className={cn(
+            "inline-flex min-w-0 flex-1 items-center justify-center rounded-full px-2 text-center text-[12px] font-medium leading-tight transition-[transform,opacity] duration-[var(--motion-quick)] active:scale-[0.98] sm:text-sm",
+            emailPrimary
+              ? "bg-fg text-primary-fg hover:opacity-90"
+              : "border border-border bg-surface text-fg hover:bg-surface-2",
+            heightClass,
+          )}
+        >
+          {t("emailQuote")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            trackApplyStart();
+            setStep("apply");
+          }}
+          className={cn(
+            "inline-flex min-w-0 flex-1 items-center justify-center rounded-full px-2 text-center text-[12px] font-medium leading-tight transition-[transform,opacity] duration-[var(--motion-quick)] active:scale-[0.98] sm:text-sm",
+            emailPrimary
+              ? "border border-border bg-surface text-fg hover:bg-surface-2"
+              : "bg-fg text-primary-fg hover:opacity-90",
+            heightClass,
+          )}
+        >
+          {emailPrimary ? t("applyToLease") : t("applyNow")}
+        </button>
+      </div>
+    );
+  };
 
   const emailForm = (
     <EmailQuoteForm
@@ -1094,6 +1188,7 @@ export function VehicleQuotePanel({
                     {kmBlock}
                   </div>
                   <div className="short:hidden">{summaryBlock}</div>
+                  <div className="short:hidden">{howLeaseBlock}</div>
                   <div className="short:hidden">{galleryStrip}</div>
                   <div className="hidden pt-1 short:block">{applyButton("h-11")}</div>
                   {detailsBlock}
@@ -1126,6 +1221,7 @@ export function VehicleQuotePanel({
                 {kmBlock}
               </div>
               {summaryBlock}
+              {howLeaseBlock}
               {galleryStrip}
               {detailsBlock}
             </>
@@ -1230,12 +1326,14 @@ function ListingGallery({
   photos,
   loading,
   onOpen,
+  onSwipe,
   onPhotosChange,
   compact = false,
 }: {
   photos: string[];
   loading: boolean;
   onOpen: (index: number) => void;
+  onSwipe?: () => void;
   onPhotosChange: (next: string[]) => void;
   compact?: boolean;
 }) {
@@ -1246,6 +1344,7 @@ function ListingGallery({
 
   const count = photos.length;
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const swipeStart = useRef<number | null>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
 
@@ -1324,6 +1423,15 @@ function ListingGallery({
           ref={scrollerRef}
           className="flex max-w-full gap-1.5 overflow-x-auto overflow-y-hidden px-0.5 pb-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
+          onPointerDown={(e) => {
+            swipeStart.current = e.clientX;
+          }}
+          onPointerUp={(e) => {
+            if (swipeStart.current == null) return;
+            const dx = Math.abs(e.clientX - swipeStart.current);
+            swipeStart.current = null;
+            if (dx > 24) onSwipe?.();
+          }}
         >
           {photos.slice(0, 12).map((src, i) => (
             <button

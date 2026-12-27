@@ -215,6 +215,21 @@ test("buy_inquiry_submit sets hashed user_data before the conversion and uses on
   }
 });
 
+test("save-quote conversion uses the dedicated label when it is set", () => {
+  const events = readFileSync(new URL("../src/lib/analytics/events.ts", import.meta.url), "utf8");
+  assert.match(events, /gadsLabelSaveQuote/);
+  assert.match(events, /save_quote_submit/);
+  assert.doesNotMatch(events, /name === "quote_open" \|\| name === "save_quote"/);
+  const previous = process.env.VITE_GADS_LABEL_SAVE_QUOTE;
+  process.env.VITE_GADS_LABEL_SAVE_QUOTE = "SaveQuoteLabel";
+  try {
+    assert.equal(config.readAnalyticsConfig().gadsLabelSaveQuote, "SaveQuoteLabel");
+  } finally {
+    if (previous == null) delete process.env.VITE_GADS_LABEL_SAVE_QUOTE;
+    else process.env.VITE_GADS_LABEL_SAVE_QUOTE = previous;
+  }
+});
+
 test("analytics config reads the apply conversion value env", () => {
   const previous = process.env.VITE_GADS_APPLY_VALUE;
   process.env.VITE_GADS_APPLY_VALUE = "825";
