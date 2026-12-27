@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ProvinceSelect } from "@/components/inventory/province-select";
 import { submitQuoteEmail } from "@/lib/leasing/quote-email.functions";
 import { isLeaseProvince, normalizeShopperProvince } from "@/lib/leasing/shopper-province";
 import { attributionForLead } from "@/lib/analytics/attribution";
-import { trackSaveQuote } from "@/lib/analytics/events";
+import { trackSaveQuote, trackSaveQuoteOpen } from "@/lib/analytics/events";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -34,15 +34,18 @@ export function EmailQuoteForm({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    trackSaveQuoteOpen({ slug: vehicleSlug, vehicle_id: vehicleId });
+  }, [vehicleId, vehicleSlug]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const first = firstName.trim();
     const last = lastName.trim();
-    if (!first || !last) {
+    if ((first && !last) || (!first && last)) {
       toast.error(t("emailQuoteNameRequired"));
       return;
     }
@@ -62,7 +65,6 @@ export function EmailQuoteForm({
           firstName: first,
           lastName: last,
           email: email.trim(),
-          phone: phone.trim() || undefined,
           consentContact: consent,
           province: normalizeShopperProvince(province),
           termMonths,
@@ -90,16 +92,15 @@ export function EmailQuoteForm({
       <p className="text-[12px] font-medium text-fg">{t("emailQuote")}</p>
       <p className="text-[11px] text-fg-muted">{t("emailQuoteHint")}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Field label={t("firstName")} value={firstName} onChange={setFirstName} required />
-        <Field label={t("lastName")} value={lastName} onChange={setLastName} required />
         <Field label={t("email")} value={email} onChange={setEmail} type="email" required />
-        <Field label={t("phoneOptional")} value={phone} onChange={setPhone} type="tel" />
         <ProvinceSelect
           value={province}
           onChange={onProvince}
           placeholder={t("selectProvince")}
           required
         />
+        <Field label={t("firstNameOptional")} value={firstName} onChange={setFirstName} />
+        <Field label={t("lastNameOptional")} value={lastName} onChange={setLastName} />
       </div>
       <label className="flex items-start gap-2 text-[11px] text-fg-muted">
         <input

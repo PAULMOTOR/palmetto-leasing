@@ -138,6 +138,24 @@ export function defaultSoftLeadMessage(form: SoftLeadForm): string {
   return "Please email me this quote.";
 }
 
+/**
+ * CRM /api/handoff/lease still expects a first and last name.
+ * Email-only quote saves keep the same payload shape and fill a stable fallback.
+ */
+export function crmSafeCustomerName(
+  firstName: string,
+  lastName: string,
+  email: string,
+): { firstName: string; lastName: string; name: string } {
+  const first = clip(firstName, 60);
+  const last = clip(lastName, 60);
+  if (first && last) return { firstName: first, lastName: last, name: `${first} ${last}` };
+  if (first) return { firstName: first, lastName: last || "Inquiry", name: `${first} ${last || "Inquiry"}`.trim() };
+  if (last) return { firstName: first || "Quote", lastName: last, name: `${first || "Quote"} ${last}`.trim() };
+  const local = clip(String(email || "").split("@")[0] || "Quote", 60) || "Quote";
+  return { firstName: local, lastName: "Inquiry", name: `${local} Inquiry` };
+}
+
 export function parseSoftLeadCrmRecipients(raw = process.env.QUOTE_LEAD_CRM_TO): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -156,16 +174,19 @@ export function buildSoftLeadPayload(
   referenceId = softLeadReferenceId(),
 ): SoftLeadPayload {
   const message = clip(input.message, 2000) || defaultSoftLeadMessage(input.form);
-  const firstName = clip(input.customer.firstName, 60);
-  const lastName = clip(input.customer.lastName, 60);
+  const identity = crmSafeCustomerName(
+    input.customer.firstName,
+    input.customer.lastName,
+    input.customer.email,
+  );
   const payload: SoftLeadPayload = {
     source: SOFT_LEAD_SOURCE,
     referenceId,
     notes: `${input.form}\n${message}`,
     customer: {
-      firstName,
-      lastName,
-      name: `${firstName} ${lastName}`.trim(),
+      firstName: identity.firstName,
+      lastName: identity.lastName,
+      name: identity.name,
       email: clip(input.customer.email, 160).toLowerCase(),
       phone: clip(input.customer.phone, 40),
       province: clip(input.customer.province, 8).toUpperCase(),
@@ -209,7 +230,12 @@ export function buildSoftLeadPayload(
 export function formatSoftLeadCrmEmail(input: SoftLeadInput): { subject: string; text: string } {
   const buy = isBuySoftLead(input.form);
   const message = clip(input.message, 2000) || defaultSoftLeadMessage(input.form);
-  const name = `${clip(input.customer.firstName, 60)} ${clip(input.customer.lastName, 60)}`.trim();
+  const identity = crmSafeCustomerName(
+    input.customer.firstName,
+    input.customer.lastName,
+    input.customer.email,
+  );
+  const name = identity.name;
   const lines = [
     buy ? "Desk: Inventory" : "Desk: Leasing",
     `Name: ${name}`,

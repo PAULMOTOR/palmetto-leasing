@@ -210,7 +210,9 @@ test("summary email includes campaign, drop-off, and subject shape", () => {
     [],
     "instant",
   );
-  assert.match(testMail.subject, /^\[Palmetto Ads TEST\]/);
+  assert.match(testMail.subject, /^\[Palmetto Ads\] \[TEST\]/);
+  assert.equal(session.landingHasTestFlag("https://www.palmettoleasing.com/?gclid=abc&palmetto_test=1"), true);
+  assert.equal(session.isTestAdSession({ gclid: "abc", landing_url: "https://www.palmettoleasing.com/?palmetto_test=1" }), true);
   assert.match(rendered.text, /heritage-jan/);
   assert.match(rendered.text, /abandoned at Annual income/);
   assert.match(rendered.html, /Palmetto Ads/);

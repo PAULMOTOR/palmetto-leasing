@@ -106,6 +106,7 @@ export function InventoryPage({
   const skipPageSizeClose = useRef(true);
   const loadedOnce = useRef(false);
   const bootstrapped = useRef(false);
+  const loggedInitialView = useRef(false);
 
   const dealer = search.dealer || "";
   const year = search.year || "";
@@ -197,6 +198,19 @@ export function InventoryPage({
       window.removeEventListener("resize", apply);
       window.removeEventListener("orientationchange", apply);
     };
+  }, []);
+
+  useEffect(() => {
+    if (loggedInitialView.current) return;
+    loggedInitialView.current = true;
+    const mode = shopperViewToggleVisible(window.innerWidth)
+      ? defaultShopperViewMode({
+          saved: readSavedShopperViewMode(),
+          width: window.innerWidth,
+          height: window.innerHeight,
+        })
+      : "large";
+    trackViewToggle(mode, { initial: true });
   }, []);
 
   useEffect(() => {

@@ -75,14 +75,14 @@ export const submitQuoteEmail = createServerFn({ method: "POST" })
     z
       .object({
         vehicleId: z.string().min(1).max(80),
-        firstName: z.string().max(60),
-        lastName: z.string().max(60),
+        firstName: z.string().max(60).optional().default(""),
+        lastName: z.string().max(60).optional().default(""),
         email: z.string().max(160),
         phone: z.string().max(40).optional(),
         consentContact: z.boolean(),
         province: z.string().max(40),
         termMonths: z.number().int(),
-        downPaymentRate: z.number().min(0).max(0.5),
+        downPaymentRate: z.number().min(0).max(0.7),
         kmPerYear: z.number().int().min(6000).max(200000),
         language: z.enum(["en", "fr"]),
         pageUrl: z.string().max(500).optional(),

@@ -188,15 +188,35 @@ export function ensureTrackSessionId(): string {
   return id;
 }
 
+export function landingHasTestFlag(raw: string | null | undefined): boolean {
+  const value = String(raw || "");
+  if (!value) return false;
+  try {
+    const url = value.includes("://")
+      ? new URL(value)
+      : new URL(value.startsWith("?") ? value : `?${value}`, "https://www.palmettoleasing.com");
+    const flag = (url.searchParams.get("palmetto_test") || "").trim().toLowerCase();
+    return flag === "1" || flag === "true" || flag === "yes";
+  } catch {
+    return /(?:^|[?&])palmetto_test=(?:1|true|yes)(?:&|#|$)/i.test(value);
+  }
+}
+
 export function isTestAdSession(input: {
   sessionId?: string | null;
   gclid?: string | null;
   utm_campaign?: string | null;
+  landing_url?: string | null;
 }): boolean {
   const id = String(input.sessionId || "");
   const gclid = String(input.gclid || "").trim().toUpperCase();
   const campaign = String(input.utm_campaign || "").trim().toLowerCase();
-  return gclid === "TEST-PALMETTO" || campaign === "test" || /(?:^|_)TEST(?:_|$)/i.test(id);
+  return (
+    gclid === "TEST-PALMETTO" ||
+    campaign === "test" ||
+    landingHasTestFlag(input.landing_url) ||
+    /(?:^|_)TEST(?:_|$)/i.test(id)
+  );
 }
 
 export function sanitizeFieldName(raw: string | null | undefined): string {
@@ -228,6 +248,13 @@ export const ACTION_EVENTS = new Set([
   "call_click",
   "whatsapp_click",
   "save_quote",
+  "save_quote_open",
+  "save_quote_submit",
+  "quote_close",
+  "gallery_thumb",
+  "gallery_swipe",
+  "content_view",
+  "view_toggle",
 ]);
 
 export function furthestStep(events: string[]): string {
@@ -237,6 +264,9 @@ export function furthestStep(events: string[]): string {
     "quote_open",
     "quote_adjust",
     "province_selected",
+    "save_quote_open",
+    "save_quote_submit",
+    "save_quote",
     "quote_request_submit",
     "apply_start",
     "apply_submit",

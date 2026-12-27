@@ -107,11 +107,9 @@ export function minDownRateForPrice(priceCents: number): number {
   return DEFAULT_MIN_DOWN_RATE;
 }
 
-/** Default starting down rate for a given price. */
+/** Default starting down rate for a given price. Matches the vehicle minimum tier. */
 export function defaultDownRateForPrice(priceCents: number): number {
-  if (priceCents >= PRICE_1M_CENTS) return HIGH_VALUE_DOWN_RATE;
-  if (priceCents >= PRICE_300K_CENTS) return MID_VALUE_DOWN_RATE;
-  return DEFAULT_DOWN_PAYMENT_RATE;
+  return minDownRateForPrice(priceCents);
 }
 
 /** Clamp requested down into [min, MAX_DOWN_RATE] for this price. */

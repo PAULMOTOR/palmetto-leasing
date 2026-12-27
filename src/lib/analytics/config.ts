@@ -14,6 +14,7 @@ export type AnalyticsConfig = {
   gadsId: string;
   gadsLabelApplySubmit: string;
   gadsLabelQuoteOpen: string;
+  gadsLabelSaveQuote: string;
   gadsLabelNewExoticQuote: string;
   gadsLabelBuyInquiry: string;
   gadsLabelCall: string;
@@ -28,6 +29,7 @@ export function readAnalyticsConfig(): AnalyticsConfig {
     gadsId: envId("VITE_GADS_ID"),
     gadsLabelApplySubmit: envId("VITE_GADS_LABEL_APPLY_SUBMIT"),
     gadsLabelQuoteOpen: envId("VITE_GADS_LABEL_QUOTE_OPEN"),
+    gadsLabelSaveQuote: envId("VITE_GADS_LABEL_SAVE_QUOTE"),
     gadsLabelNewExoticQuote: envId("VITE_GADS_LABEL_NEW_EXOTIC_QUOTE"),
     gadsLabelBuyInquiry: envId("VITE_GADS_LABEL_BUY_INQUIRY"),
     gadsLabelCall: envId("VITE_GADS_LABEL_CALL"),

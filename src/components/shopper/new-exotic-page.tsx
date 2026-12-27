@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CONTACT, isPhoneLineOpen, telHref } from "@/lib/leasing/contact";
 import { LEASE_PROVINCES } from "@/lib/leasing/tax";
@@ -9,7 +9,6 @@ import {
   LEASE_USES,
   NEW_EXOTIC_BRANDS,
   QUOTE_TERMS,
-  QUOTE_TIMELINES,
   brandFromLocation,
   brandName,
   type NewExoticBrandSlug,
@@ -239,14 +238,12 @@ function QuoteForm({
   const [form, setForm] = useState({
     brand: brand || "",
     modelTrim: modelHint || "",
-    allocationStatus: "",
     dealerName: "",
     termMonths: "36",
     kmPerYear: "12000",
     downPayment: "",
     leaseUse: "",
     province: "",
-    timeline: "",
     firstName: "",
     lastName: "",
     email: "",
@@ -277,16 +274,6 @@ function QuoteForm({
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const allocationOptions = useMemo(
-    () =>
-      [
-        ["allocation", "allocationHave"],
-        ["ordering", "allocationOrdering"],
-        ["looking", "allocationLooking"],
-      ] as const,
-    [],
-  );
-
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     markStart();
@@ -298,14 +285,14 @@ function QuoteForm({
           brand: form.brand,
           brandParam,
           modelTrim: form.modelTrim,
-          allocationStatus: form.allocationStatus,
+          allocationStatus: "",
           dealerName: form.dealerName,
           termMonths: Number(form.termMonths),
           kmPerYear: Number(form.kmPerYear),
           downPayment: form.downPayment,
           leaseUse: form.leaseUse,
           province: form.province,
-          timeline: form.timeline,
+          timeline: "",
           firstName: form.firstName,
           lastName: form.lastName,
           email: form.email,
@@ -397,23 +384,6 @@ function QuoteForm({
             </label>
 
             <label className="block">
-              <span className={labelClass}>{newExoticText(locale, "allocation")}</span>
-              <select
-                className={fieldClass}
-                value={form.allocationStatus}
-                onChange={(e) => setField("allocationStatus", e.target.value)}
-                required
-              >
-                <option value="">{newExoticText(locale, "allocation")}</option>
-                {allocationOptions.map(([value, key]) => (
-                  <option key={value} value={value}>
-                    {newExoticText(locale, key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block">
               <span className={labelClass}>{newExoticText(locale, "dealer")}</span>
               <input
                 className={fieldClass}
@@ -488,32 +458,6 @@ function QuoteForm({
                 {LEASE_PROVINCES.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.code === "QC" && locale === "fr" ? "Québec" : p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block">
-              <span className={labelClass}>{newExoticText(locale, "timeline")}</span>
-              <select
-                className={fieldClass}
-                value={form.timeline}
-                onChange={(e) => setField("timeline", e.target.value)}
-                required
-              >
-                <option value="">{newExoticText(locale, "timeline")}</option>
-                {QUOTE_TIMELINES.map((item) => (
-                  <option key={item} value={item}>
-                    {newExoticText(
-                      locale,
-                      item === "now"
-                        ? "timelineNow"
-                        : item === "1-3"
-                          ? "timeline13"
-                          : item === "3-6"
-                            ? "timeline36"
-                            : "timelineLater",
-                    )}
                   </option>
                 ))}
               </select>

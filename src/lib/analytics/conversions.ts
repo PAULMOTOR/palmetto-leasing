@@ -15,6 +15,7 @@ export const ADS_TEST_GCLID = "TEST-PALMETTO";
 export type AdsConversionKind =
   | "apply_submit"
   | "quote_open"
+  | "save_quote"
   | "quote_request_submit"
   | "buy_inquiry_submit"
   | "call_click"
@@ -82,6 +83,12 @@ export function urlHasTestGclid(raw: string | null | undefined): boolean {
 export function isAdsTestMode(): boolean {
   if (typeof window === "undefined") return false;
   if (urlHasTestGclid(window.location.href) || urlHasTestGclid(window.location.search)) return true;
+  try {
+    const flag = new URL(window.location.href).searchParams.get("palmetto_test");
+    if (flag === "1" || flag === "true" || flag === "yes") return true;
+  } catch {
+    /* ignore */
+  }
   const touch = currentTrackedTouch();
   if (
     touch &&

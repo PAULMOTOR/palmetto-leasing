@@ -32,6 +32,7 @@ export function NewExoticGrid({
   const [hintOpen, setHintOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const originRectRef = useRef<DOMRect | null>(null);
+  const loggedInitialView = useRef(false);
 
   useEffect(() => {
     setViewMode(
@@ -43,6 +44,20 @@ export function NewExoticGrid({
       }),
     );
   }, [viewport.width, viewport.height]);
+
+  useEffect(() => {
+    if (loggedInitialView.current) return;
+    loggedInitialView.current = true;
+    const mode = shopperViewToggleVisible(window.innerWidth)
+      ? defaultShopperViewMode({
+          saved: readSavedShopperViewMode(),
+          brandLanding: true,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        })
+      : "large";
+    trackViewToggle(mode, { initial: true });
+  }, []);
 
   useEffect(() => {
     if (!shopperViewToggleVisible(viewport.width) || readSavedShopperViewMode()) return;

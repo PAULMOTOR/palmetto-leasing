@@ -97,6 +97,7 @@ test("quote validation requires province, consent, and contact details", () => {
   assert.equal(exotic.validateNewExoticQuote({ ...validQuote, consentContact: false }).ok, false);
   assert.equal(exotic.validateNewExoticQuote({ ...validQuote, email: "nope" }).ok, false);
   assert.equal(exotic.validateNewExoticQuote({ ...validQuote, downPayment: "lots" }).ok, false);
+  assert.equal(exotic.validateNewExoticQuote({ ...validQuote, allocationStatus: "", timeline: "" }).ok, true);
 });
 
 test("French copy uses crédit-bail and avoids rental wording", () => {
@@ -152,6 +153,9 @@ test("quote submit stays off the CRM handoff and stores a Palmetto lead", () => 
   assert.equal(/creditConsent|SIN|annualIncome/.test(page), false);
   assert.equal(/poweredBy|Powered by Paul Motor|Propulsé par Paul Motor/.test(page), false);
   assert.match(page, /isPhoneLineOpen/);
+  assert.doesNotMatch(page, /newExoticText\(locale, "allocation"\)/);
+  assert.doesNotMatch(page, /newExoticText\(locale, "timeline"\)/);
+  assert.doesNotMatch(page, /QUOTE_TIMELINES/);
   assert.equal(/HolidayClosureNote|holidayClosureNote/.test(page), false);
   const header = readFileSync(new URL("../src/components/layout/header.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(header, /LanguageSwitch/);
