@@ -47,6 +47,7 @@ test("inventory grid exposes the phone view toggle, hint, and GA event", () => {
   assert.match(page, /viewToggleHint/);
   assert.match(page, /viewToggleHintLarge/);
   assert.match(page, /trackViewToggle/);
+  assert.match(page, /initial: true/);
   assert.match(page, /compact=\{compactCards\}/);
   assert.match(card, /compact = false/);
   assert.match(card, /line-clamp-2/);

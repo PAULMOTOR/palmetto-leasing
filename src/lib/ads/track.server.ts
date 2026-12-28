@@ -35,6 +35,13 @@ const ALLOWED = new Set([
   "call_click",
   "whatsapp_click",
   "save_quote",
+  "save_quote_open",
+  "save_quote_submit",
+  "quote_close",
+  "gallery_thumb",
+  "gallery_swipe",
+  "content_view",
+  "view_toggle",
   "abandon",
 ]);
 
@@ -80,6 +87,7 @@ export async function ingestAdTrack(input: {
     sessionId,
     gclid: input.touch.gclid,
     utm_campaign: input.touch.utm_campaign,
+    landing_url: input.touch.landing_url,
   });
 
   await sql`

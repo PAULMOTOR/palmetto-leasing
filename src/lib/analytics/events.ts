@@ -32,6 +32,12 @@ export type ShopperEventName =
   | "call_click"
   | "whatsapp_click"
   | "save_quote"
+  | "save_quote_open"
+  | "save_quote_submit"
+  | "quote_close"
+  | "gallery_thumb"
+  | "gallery_swipe"
+  | "content_view"
   | "view_toggle";
 
 type EventParams = Record<string, string | number | boolean | undefined>;
@@ -117,8 +123,13 @@ export function trackEvent(name: ShopperEventName, params: EventParams = {}): vo
     );
     pendingApplyTransactionId = "";
   }
-  if (name === "quote_open" || name === "save_quote") {
+  if (name === "quote_open") {
     fireAdsConversion("quote_open", config.gadsLabelQuoteOpen);
+  }
+  if (name === "save_quote_submit" || name === "save_quote") {
+    if (config.gadsLabelSaveQuote) {
+      fireAdsConversion("save_quote", config.gadsLabelSaveQuote);
+    }
   }
   if (name === "quote_request_submit") {
     fireAdsConversion(
@@ -202,12 +213,23 @@ export async function trackBuyInquirySubmit(input: {
   });
 }
 
-export function trackQuoteAdjust(param: "term" | "down" | "km"): void {
-  trackEvent("quote_adjust", { param });
+export type QuoteAdjustSnapshot = {
+  term?: number;
+  down?: number;
+  down_dollars?: number;
+  km?: number;
+  monthly?: number;
+  price?: number;
+  province?: string;
+  tax_included?: boolean;
+};
+
+export function trackQuoteAdjust(param: "term" | "down" | "km", snapshot: QuoteAdjustSnapshot = {}): void {
+  trackEvent("quote_adjust", { param, ...snapshot });
 }
 
-export function trackProvinceSelected(province: string): void {
-  trackEvent("province_selected", { province });
+export function trackProvinceSelected(province: string, extra: EventParams = {}): void {
+  trackEvent("province_selected", { province, ...extra });
 }
 
 export function trackApplyStart(): void {
@@ -248,9 +270,29 @@ export function trackWhatsappClick(): void {
 }
 
 export function trackSaveQuote(extra: EventParams = {}): void {
-  trackEvent("save_quote", extra);
+  trackEvent("save_quote_submit", extra);
 }
 
-export function trackViewToggle(mode: "large" | "grid"): void {
-  trackEvent("view_toggle", { mode });
+export function trackSaveQuoteOpen(extra: EventParams = {}): void {
+  trackEvent("save_quote_open", extra);
+}
+
+export function trackQuoteClose(extra: EventParams = {}): void {
+  trackEvent("quote_close", extra);
+}
+
+export function trackGalleryThumb(extra: EventParams = {}): void {
+  trackEvent("gallery_thumb", extra);
+}
+
+export function trackGallerySwipe(extra: EventParams = {}): void {
+  trackEvent("gallery_swipe", extra);
+}
+
+export function trackContentView(page: string, extra: EventParams = {}): void {
+  trackEvent("content_view", { page, ...extra });
+}
+
+export function trackViewToggle(mode: "large" | "grid", extra: EventParams = {}): void {
+  trackEvent("view_toggle", { mode, ...extra });
 }

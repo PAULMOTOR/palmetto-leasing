@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard as VehicleCardType } from "@/lib/leasing/types";
@@ -9,7 +9,7 @@ import { upgradeImageUrl, isLikelyJunk } from "@/lib/leasing/gallery";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
 import { useI18n } from "@/lib/i18n/context";
 import { attributionForLead } from "@/lib/analytics/attribution";
-import { trackBuyInquirySubmit } from "@/lib/analytics/events";
+import { trackBuyInquirySubmit, trackGallerySwipe } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
 import { specRowsOrListingFallback, visibleSpecRows } from "@/lib/leasing/vehicle-specs";
@@ -39,6 +39,7 @@ export function BuyDetailsPanel({
     (vehicle.photos || []).map((p) => upgradeImageUrl(p)).filter(Boolean),
   );
   const [galleryLoading, setGalleryLoading] = useState(galleryAllowed);
+  const gallerySwipeStart = useRef<number | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -196,7 +197,19 @@ export function BuyDetailsPanel({
         </p>
 
         {galleryAllowed ? (
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1" data-buy-gallery="">
+          <div
+            className="mt-3 flex gap-2 overflow-x-auto pb-1"
+            data-buy-gallery=""
+            onPointerDown={(e) => {
+              gallerySwipeStart.current = e.clientX;
+            }}
+            onPointerUp={(e) => {
+              if (gallerySwipeStart.current == null) return;
+              const dx = Math.abs(e.clientX - gallerySwipeStart.current);
+              gallerySwipeStart.current = null;
+              if (dx > 24) trackGallerySwipe({ slug: vehicle.slug, vehicle_label: title });
+            }}
+          >
             {galleryLoading && !gallery.length ? (
               <div className="flex h-20 items-center text-fg-muted">
                 <Loader2 className="size-4 animate-spin" />
