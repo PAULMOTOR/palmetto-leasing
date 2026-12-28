@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { captureLandingAttribution } from "@/lib/analytics/attribution";
 import { loadAnalyticsTags, updateAnalyticsConsent } from "@/lib/analytics/load-tags";
-import { trackCallClick, trackWhatsappClick } from "@/lib/analytics/events";
+import { trackCallClick, trackContentView, trackWhatsappClick } from "@/lib/analytics/events";
 import { enqueueAdEvent, rememberAbandonField, startAdTrackingLifecycle } from "@/lib/analytics/beacon";
 import { sanitizeFieldName } from "@/lib/ads/session";
 import { rememberLandingVariant } from "@/lib/analytics/variant";
@@ -27,6 +27,14 @@ export function AnalyticsBoot() {
       path: pathname,
       vehicle_slug: vehicle || undefined,
     });
+    if (
+      pathname === "/why-lease" ||
+      pathname === "/fr/pourquoi-le-credit-bail" ||
+      pathname === "/faq" ||
+      pathname === "/fr/faq"
+    ) {
+      trackContentView(pathname);
+    }
   }, [pathname]);
 
   useEffect(() => {

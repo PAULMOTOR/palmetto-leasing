@@ -101,7 +101,14 @@ export async function runAdAlertCron(): Promise<{
     update ad_sessions
     set is_test = true
     where coalesce(is_test, false) = false
-      and (gclid = 'TEST-PALMETTO' or lower(utm_campaign) = 'test' or id ilike '%TEST%')
+      and (
+        gclid = 'TEST-PALMETTO'
+        or lower(utm_campaign) = 'test'
+        or id ilike '%TEST%'
+        or landing_url ilike '%palmetto_test=1%'
+        or landing_url ilike '%palmetto_test=true%'
+        or landing_url ilike '%palmetto_test=yes%'
+      )
   `;
   const sentToday = await emailsSentToday();
   const forcedDigest = shouldForceDigest(sentToday);

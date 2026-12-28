@@ -171,6 +171,8 @@ test("homepage hero and quote panel carry the new shopper copy", () => {
   assert.match(copy, /carsOfCatalog: "\{shown\} sur \{total\} voitures"/);
   assert.match(card, /emailQuote/);
   assert.match(card, /EmailQuoteForm/);
-  assert.match(events, /name === "save_quote"/);
+  assert.match(events, /save_quote_submit/);
+  assert.match(events, /save_quote_open/);
+  assert.match(events, /gadsLabelSaveQuote/);
   assert.match(events, /gadsLabelQuoteOpen/);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { VehicleCard } from "@/lib/leasing/types";
@@ -21,6 +21,7 @@ import {
   trackApplyStart,
   trackApplySubmit,
   trackProvinceSelected,
+  trackQuoteClose,
   trackQuoteOpen,
 } from "@/lib/analytics/events";
 import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
@@ -44,6 +45,7 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   );
   const residualPct = Math.round(quote.residualRate * 100);
   const { consent: cookieConsent, region } = useConsent();
+  const quoteOpenedAt = useRef(Date.now());
 
   useEffect(() => {
     const saved = readShopperProvince();
@@ -51,8 +53,29 @@ export function LeaseQuotePanel({ vehicle }: { vehicle: VehicleCard }) {
   }, []);
 
   useEffect(() => {
-    trackQuoteOpen({ vehicle_id: vehicle.id, slug: vehicle.slug });
+    quoteOpenedAt.current = Date.now();
+    trackQuoteOpen({
+      vehicle_id: vehicle.id,
+      slug: vehicle.slug,
+      price: Math.round(vehicle.price_cents / 100),
+      monthly: Math.round(quote.monthlyPaymentCents) / 100,
+      province: province || undefined,
+      tax_included: Boolean(taxQuote),
+    });
     trackApplyStart();
+    return () => {
+      trackQuoteClose({
+        vehicle_id: vehicle.id,
+        slug: vehicle.slug,
+        duration_ms: Date.now() - quoteOpenedAt.current,
+        price: Math.round(vehicle.price_cents / 100),
+        monthly: Math.round(quote.monthlyPaymentCents) / 100,
+        province: province || undefined,
+        tax_included: Boolean(taxQuote),
+      });
+    };
+    // Open/close once per vehicle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle.id, vehicle.slug]);
 
   const setProvince = (code: string) => {

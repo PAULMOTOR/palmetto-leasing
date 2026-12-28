@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ProvinceSelect } from "@/components/inventory/province-select";
 import { submitQuoteEmail } from "@/lib/leasing/quote-email.functions";
 import { isLeaseProvince, normalizeShopperProvince } from "@/lib/leasing/shopper-province";
 import { attributionForLead } from "@/lib/analytics/attribution";
-import { trackSaveQuote } from "@/lib/analytics/events";
+import { trackSaveQuote, trackSaveQuoteOpen } from "@/lib/analytics/events";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +37,10 @@ export function EmailQuoteForm({
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    trackSaveQuoteOpen({ slug: vehicleSlug, vehicle_id: vehicleId });
+  }, [vehicleId, vehicleSlug]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,7 +77,14 @@ export function EmailQuoteForm({
           attribution: attributionForLead() || undefined,
         },
       });
-      trackSaveQuote({ slug: vehicleSlug, vehicle_id: vehicleId });
+      trackSaveQuote({
+        slug: vehicleSlug,
+        vehicle_id: vehicleId,
+        term: termMonths,
+        down: Math.round(downPaymentRate * 100),
+        km: kmPerYear,
+        province: normalizeShopperProvince(province) || undefined,
+      });
       toast.success(result.emailed ? t("emailQuoteSent") : t("emailQuoteSaved"), {
         description: result.emailed ? t("emailQuoteSentBody") : t("emailQuoteSavedBody"),
       });

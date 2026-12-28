@@ -73,7 +73,7 @@ export function emailSubject(session: AdSessionRow): string {
       : session.furthest_step
         ? `reached ${session.furthest_step.replaceAll("_", " ")}`
         : "visited";
-  const prefix = session.is_test ? "[Palmetto Ads TEST]" : "[Palmetto Ads]";
+  const prefix = session.is_test ? "[Palmetto Ads] [TEST]" : "[Palmetto Ads]";
   return `${prefix} ${variant} · ${lang} · ${car} · ${step}`;
 }
 
@@ -86,10 +86,18 @@ function timelineLines(events: AdEventRow[]): string[] {
     const extra = [
       car,
       params.param ? `param ${params.param}` : "",
+      params.mode ? `view ${params.mode}` : "",
+      params.page ? `page ${params.page}` : "",
       params.province ? `province ${params.province}` : "",
       params.term ? `term ${params.term}` : "",
-      params.down ? `down ${params.down}` : "",
+      params.down ? `down ${params.down}%` : "",
+      params.down_dollars ? `down $${params.down_dollars}` : "",
       params.km ? `km ${params.km}` : "",
+      params.monthly ? `monthly ${params.monthly}` : "",
+      params.price ? `price ${params.price}` : "",
+      params.duration_ms ? `duration ${Math.round(Number(params.duration_ms) / 1000)}s` : "",
+      params.tax_included === true || params.tax_included === "true" ? "tax included" : "",
+      params.tax_included === false || params.tax_included === "false" ? "tax extra" : "",
       params.field ? `field ${params.field}` : "",
     ]
       .filter(Boolean)
@@ -98,12 +106,68 @@ function timelineLines(events: AdEventRow[]): string[] {
   });
 }
 
+function latestQuoteSnapshot(events: AdEventRow[]): Record<string, unknown> {
+  const snap: Record<string, unknown> = {};
+  for (const event of events) {
+    if (
+      event.name !== "quote_open" &&
+      event.name !== "quote_adjust" &&
+      event.name !== "province_selected" &&
+      event.name !== "quote_close" &&
+      event.name !== "save_quote_submit" &&
+      event.name !== "save_quote"
+    ) {
+      continue;
+    }
+    const p = parseParams(event.params_json);
+    for (const key of ["price", "monthly", "province", "tax_included", "term", "down", "down_dollars", "km"]) {
+      if (p[key] !== undefined && p[key] !== "") snap[key] = p[key];
+    }
+    if (event.vehicle_label || event.vehicle_slug) snap.vehicle = event.vehicle_label || event.vehicle_slug;
+  }
+  return snap;
+}
+
+function quoteSummaryLines(events: AdEventRow[]): string[] {
+  const snap = latestQuoteSnapshot(events);
+  if (!Object.keys(snap).length) return ["—"];
+  const tax =
+    snap.tax_included === true || snap.tax_included === "true"
+      ? "tax included"
+      : snap.tax_included === false || snap.tax_included === "false"
+        ? "tax extra"
+        : "";
+  return [
+    [
+      snap.vehicle,
+      snap.price != null && snap.price !== "" ? `price ${snap.price}` : "",
+      snap.monthly != null && snap.monthly !== "" ? `monthly ${snap.monthly}` : "",
+      snap.province ? `province ${snap.province}` : "",
+      tax,
+      snap.term ? `term ${snap.term}` : "",
+      snap.down ? `down ${snap.down}%` : "",
+      snap.down_dollars ? `down $${snap.down_dollars}` : "",
+      snap.km ? `km ${snap.km}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—",
+  ];
+}
+
 function quoteLines(events: AdEventRow[]): string[] {
   return events
     .filter((e) => e.name === "quote_open" || e.name === "quote_adjust" || e.name === "province_selected")
     .map((e) => {
       const p = parseParams(e.params_json);
-      return [e.vehicle_label || e.vehicle_slug, p.term && `term ${p.term}`, p.down && `down ${p.down}`, p.km && `km ${p.km}`, p.province && `province ${p.province}`]
+      return [
+        e.vehicle_label || e.vehicle_slug,
+        p.term && `term ${p.term}`,
+        p.down && `down ${p.down}`,
+        p.km && `km ${p.km}`,
+        p.province && `province ${p.province}`,
+        p.monthly && `monthly ${p.monthly}`,
+        p.price && `price ${p.price}`,
+      ]
         .filter(Boolean)
         .join(" · ");
     });
@@ -115,6 +179,8 @@ export function dropOffLine(session: AdSessionRow, events: AdEventRow[]): string
   if (names.includes("quote_open")) bits.push("opened quote");
   const termChanges = events.filter((e) => e.name === "quote_adjust" && parseParams(e.params_json).param === "term").length;
   if (termChanges) bits.push(`changed term ${termChanges === 1 ? "once" : `${termChanges} times`}`);
+  if (names.includes("save_quote_open")) bits.push("opened quote email");
+  if (names.includes("save_quote_submit") || names.includes("save_quote")) bits.push("saved quote");
   if (names.includes("apply_start")) bits.push("started application");
   if (names.includes("apply_submit")) bits.push("submitted application");
   if (names.includes("quote_request_submit")) bits.push("submitted quote request");
@@ -154,6 +220,9 @@ export function renderSessionEmail(session: AdSessionRow, events: AdEventRow[], 
     `Furthest step: ${session.furthest_step || furthestStep(events.map((e) => e.name)) || "—"}`,
     `Drop-off: ${dropOffLine(session, events)}`,
     clarity ? `Clarity: ${clarity}` : "Clarity: not available",
+    "",
+    "Latest quote",
+    ...quoteSummaryLines(events),
     "",
     "Timeline",
     ...timelineLines(events),

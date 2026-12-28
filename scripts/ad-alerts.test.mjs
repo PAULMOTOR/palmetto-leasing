@@ -210,8 +210,80 @@ test("summary email includes campaign, drop-off, and subject shape", () => {
     [],
     "instant",
   );
-  assert.match(testMail.subject, /^\[Palmetto Ads TEST\]/);
+  assert.match(testMail.subject, /^\[Palmetto Ads\] \[TEST\]/);
+  assert.equal(session.landingHasTestFlag("https://www.palmettoleasing.com/?gclid=abc&palmetto_test=1"), true);
+  assert.equal(session.isTestAdSession({ gclid: "abc", landing_url: "https://www.palmettoleasing.com/?palmetto_test=1" }), true);
   assert.match(rendered.text, /heritage-jan/);
   assert.match(rendered.text, /abandoned at Annual income/);
+  assert.match(rendered.text, /Latest quote/);
   assert.match(rendered.html, /Palmetto Ads/);
+});
+
+test("session summary includes latest price, monthly, province, and tax status", () => {
+  const rendered = email.renderSessionEmail(
+    {
+      id: "ads_quote",
+      created_at: "2026-01-05T15:00:00.000Z",
+      last_activity_at: "2026-01-05T15:12:00.000Z",
+      anonymous: false,
+      gclid: "abc",
+      gbraid: "",
+      wbraid: "",
+      utm_source: "google",
+      utm_medium: "cpc",
+      utm_campaign: "heritage-jan",
+      utm_term: "",
+      utm_content: "",
+      keyword: "",
+      matchtype: "",
+      campaignid: "",
+      adgroupid: "",
+      variant: "heritage",
+      language: "en",
+      device: "mobile",
+      city: "",
+      province: "",
+      landing_url: "https://www.palmettoleasing.com/?gclid=abc",
+      last_field: "",
+      furthest_step: "quote_adjust",
+      last_event: "quote_adjust",
+      last_vehicle: "Ferrari 296",
+      applicant_name: "",
+      applicant_email: "",
+    },
+    [
+      {
+        created_at: "2026-01-05T15:00:00.000Z",
+        name: "quote_open",
+        path: "/vehicle/ferrari-296",
+        vehicle_slug: "ferrari-296",
+        vehicle_label: "Ferrari 296",
+        params_json: JSON.stringify({ term: 37, down: 20, km: 6000, price: 289000, monthly: 4120.5 }),
+      },
+      {
+        created_at: "2026-01-05T15:04:00.000Z",
+        name: "quote_adjust",
+        path: "/vehicle/ferrari-296",
+        vehicle_slug: "ferrari-296",
+        vehicle_label: "Ferrari 296",
+        params_json: JSON.stringify({
+          param: "down",
+          term: 37,
+          down: 15,
+          down_dollars: 43350,
+          km: 6000,
+          monthly: 4388.12,
+          price: 289000,
+          province: "QC",
+          tax_included: true,
+        }),
+      },
+    ],
+    "summary",
+  );
+  assert.match(rendered.text, /Latest quote/);
+  assert.match(rendered.text, /price 289000/);
+  assert.match(rendered.text, /monthly 4388.12/);
+  assert.match(rendered.text, /province QC/);
+  assert.match(rendered.text, /tax included/);
 });
