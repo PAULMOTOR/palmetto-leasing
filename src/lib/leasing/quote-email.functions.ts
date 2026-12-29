@@ -75,8 +75,8 @@ export const submitQuoteEmail = createServerFn({ method: "POST" })
     z
       .object({
         vehicleId: z.string().min(1).max(80),
-        firstName: z.string().max(60),
-        lastName: z.string().max(60),
+        firstName: z.string().max(60).optional().default(""),
+        lastName: z.string().max(60).optional().default(""),
         email: z.string().max(160),
         phone: z.string().max(40).optional(),
         consentContact: z.boolean(),

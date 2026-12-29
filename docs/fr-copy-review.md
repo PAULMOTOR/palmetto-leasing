@@ -52,6 +52,7 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `viewLarge` | Large tiles | Grandes tuiles |
 | `viewGrid` | Grid view | Vue grille |
 | `viewToggleHint` | Tap here to see more cars at once | Touchez ici pour voir plus de voitures |
+| `viewToggleHintLarge` | Tap here for bigger photos | Touchez ici pour de plus grandes photos |
 | `dealer` | Dealer | Concessionnaire |
 | `year` | Year | Année |
 | `make` | Make | Marque |
@@ -158,6 +159,8 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `applyNow` | Apply now | Faire une demande |
 | `emailQuote` | Email me this quote | M’envoyer cette estimation |
 | `emailQuoteHint` | We’ll email this estimate. This is not a credit application. | Nous vous enverrons cette estimation par courriel. Ce n’est pas une demande de crédit. |
+| `firstNameOptional` | First name (optional) | Prénom (facultatif) |
+| `lastNameOptional` | Last name (optional) | Nom (facultatif) |
 | `emailQuoteSubmit` | Email this quote | Envoyer cette estimation |
 | `emailQuoteConsent` | I agree to receive this quote by email. | J’accepte de recevoir cette estimation par courriel. |
 | `emailQuoteConsentRequired` | Please agree to receive this quote by email | Veuillez accepter de recevoir cette estimation par courriel |
@@ -165,7 +168,7 @@ Terminology: lease/leasing is always **crédit-bail**. The Lease button is **Cr�
 | `emailQuoteSentBody` | Check your inbox for the estimate. | Consultez votre boîte de réception pour l’estimation. |
 | `emailQuoteSaved` | Quote saved | Estimation enregistrée |
 | `emailQuoteSavedBody` | We saved this estimate. The email could not be sent just now. | Nous avons enregistré cette estimation. Le courriel n’a pas pu être envoyé pour le moment. |
-| `emailQuoteNameRequired` | First and last name are required | Le prénom et le nom sont requis |
+| `emailQuoteNameRequired` | Enter both first and last name, or leave both blank | Indiquez le prénom et le nom, ou laissez les deux vides |
 | `phoneOptional` | Phone (optional) | Téléphone (facultatif) |
 | `applyCaption` | Apply online · Fast credit review · {tax} | Demande en ligne · Étude de crédit rapide · {tax} |
 | `quoteDisclosure` | Estimates only, on approved credit. Rate shown 7.99% APR; taxes extra; excess km charges as listed. No fee to apply. | Estimations seulement, sous réserve d’approbation de crédit. Taux indiqué : 7,99 % TAC ; plus taxes applicables ; frais de km excédentaires selon l’estimation. Aucuns frais pour faire une demande. |
