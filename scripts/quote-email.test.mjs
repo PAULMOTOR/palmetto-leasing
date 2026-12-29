@@ -81,8 +81,23 @@ const sample = {
   },
 };
 
-test("quote email validation requires name, email, consent, and province", () => {
+test("quote email validation requires email, consent, and province; names are optional together", () => {
   assert.equal(quoteEmail.validateQuoteEmail({ ...sample, consentContact: true, vehicleId: "car-1" }).ok, true);
+  assert.equal(
+    quoteEmail.validateQuoteEmail({
+      vehicleId: "car-1",
+      firstName: "",
+      lastName: "",
+      email: "alex@example.com",
+      consentContact: true,
+      province: "QC",
+      termMonths: 37,
+      downPaymentRate: 0.2,
+      kmPerYear: 6000,
+      language: "en",
+    }).ok,
+    true,
+  );
   assert.equal(
     quoteEmail.validateQuoteEmail({
       vehicleId: "car-1",
@@ -97,6 +112,21 @@ test("quote email validation requires name, email, consent, and province", () =>
       language: "en",
     }).ok,
     false,
+  );
+  assert.equal(
+    quoteEmail.validateQuoteEmail({
+      vehicleId: "car-1",
+      firstName: "Alex",
+      lastName: "",
+      email: "alex@example.com",
+      consentContact: true,
+      province: "QC",
+      termMonths: 37,
+      downPaymentRate: 0.2,
+      kmPerYear: 6000,
+      language: "en",
+    }).error,
+    "Enter both first and last name, or leave both blank",
   );
   assert.equal(
     quoteEmail.validateQuoteEmail({
@@ -175,4 +205,35 @@ test("homepage hero and quote panel carry the new shopper copy", () => {
   assert.match(events, /save_quote_open/);
   assert.match(events, /gadsLabelSaveQuote/);
   assert.match(events, /gadsLabelQuoteOpen/);
+});
+
+test("email-only shopper quote greets without a blank name", () => {
+  const rendered = quoteEmail.renderShopperQuoteEmail({ ...sample, firstName: "", lastName: "" }, { phoneLineOpen: false });
+  assert.match(rendered.text, /^Hi,/m);
+  assert.doesNotMatch(rendered.text, /Hi ,/);
+  const french = quoteEmail.renderShopperQuoteEmail(
+    { ...sample, language: "fr", firstName: "", lastName: "" },
+    { phoneLineOpen: false },
+  );
+  assert.match(french.text, /^Bonjour,/m);
+  assert.match(french.text, /crédit-bail/);
+  assert.doesNotMatch(french.text, /\blocation\b/i);
+});
+
+test("email-me-this-quote form needs email, keeps optional names, and drops phone", () => {
+  const form = readFileSync(new URL("src/components/inventory/email-quote-form.tsx", root), "utf8");
+  const copy = readFileSync(new URL("src/lib/i18n/copy.ts", root), "utf8");
+  const card = readFileSync(new URL("src/components/inventory/vehicle-card.tsx", root), "utf8");
+  assert.match(form, /type="email" required/);
+  assert.match(form, /firstNameOptional/);
+  assert.match(form, /lastNameOptional/);
+  assert.doesNotMatch(form, /phoneOptional/);
+  assert.doesNotMatch(form, /setPhone/);
+  assert.match(form, /trackSaveQuoteOpen/);
+  assert.match(form, /trackSaveQuote/);
+  assert.match(copy, /firstNameOptional: "First name \(optional\)"/);
+  assert.match(copy, /firstNameOptional: "Prénom \(facultatif\)"/);
+  assert.match(copy, /emailQuote: "Email me this quote"/);
+  assert.match(card, /t\("emailQuote"\)/);
+  assert.match(card, /t\("applyNow"\)/);
 });

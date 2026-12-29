@@ -78,7 +78,9 @@ export function validateQuoteEmail(input: QuoteEmailInput):
   const email = clip(input.email, 160).toLowerCase();
   const phone = clip(input.phone, 40);
   if (!clip(input.vehicleId, 80)) return { ok: false, error: "Vehicle not found" };
-  if (!firstName || !lastName) return { ok: false, error: "First and last name are required" };
+  if ((firstName && !lastName) || (!firstName && lastName)) {
+    return { ok: false, error: "Enter both first and last name, or leave both blank" };
+  }
   if (!EMAIL_RE.test(email)) return { ok: false, error: "Enter a valid email" };
   if (!input.consentContact) return { ok: false, error: "Email consent required" };
   if (!clip(input.province, 8)) return { ok: false, error: "Select your province" };
@@ -99,7 +101,7 @@ export function validateQuoteEmail(input: QuoteEmailInput):
 }
 
 export function quoteAlertSubject(record: QuoteEmailRecord): string {
-  const name = `${record.firstName} ${record.lastName}`.trim();
+  const name = `${record.firstName} ${record.lastName}`.trim() || record.email;
   return `[Palmetto Quote] ${record.vehicleLabel} — ${name}`;
 }
 
@@ -110,7 +112,7 @@ export function renderQuoteAlertEmail(record: QuoteEmailRecord): {
 } {
   const subject = quoteAlertSubject(record);
   const rows: [string, string][] = [
-    ["Name", `${record.firstName} ${record.lastName}`.trim()],
+    ["Name", `${record.firstName} ${record.lastName}`.trim() || "—"],
     ["Email", record.email],
     ["Phone", record.phone || "—"],
     ["Vehicle", record.vehicleLabel],
@@ -195,7 +197,8 @@ export function renderShopperQuoteEmail(
           ["Residual", residual],
         ];
 
-  const hello = locale === "fr" ? `Bonjour ${name},` : `Hi ${name},`;
+  const hello =
+    locale === "fr" ? (name ? `Bonjour ${name},` : "Bonjour,") : name ? `Hi ${name},` : "Hi,";
   const intro =
     locale === "fr"
       ? "Voici l’estimation de crédit-bail que vous avez demandée."
