@@ -11,6 +11,7 @@ import {
   type NewExoticQuoteInput,
 } from "./new-exotic";
 import { deliverSoftLead, SOFT_LEAD_FORMS } from "@/lib/crm/soft-lead";
+import { withLeadAdContext } from "@/lib/ads/lead-alert.server";
 
 const attributionSchema = z
   .object({
@@ -142,7 +143,9 @@ export const submitNewExoticQuote = createServerFn({ method: "POST" })
     let emailed = false;
     let emailError = crm.ok ? "" : crm.error || "";
     if (recipients.length) {
-      const rendered = renderNewExoticQuoteEmail(record);
+      const rendered = await withLeadAdContext(renderNewExoticQuoteEmail(record), {
+        attribution: record.attribution,
+      });
       for (const to of recipients) {
         const result = await sendMail({
           to,

@@ -10,7 +10,6 @@ import {
   type AdTrackTouch,
 } from "./session";
 import { geoForSession, isAnonymousAdSession, type TrackConsent } from "./privacy";
-import { maybeSendInstantAlert } from "./alerts.server";
 
 export type IncomingTrackEvent = {
   name: string;
@@ -177,17 +176,6 @@ export async function ingestAdTrack(input: {
       device = case when device = '' then ${clip(deviceFromUa(input.request.headers.get("user-agent")), 20)} else device end
     where id = ${sessionId}
   `;
-
-  if (names.includes("apply_submit") || names.includes("quote_request_submit") || names.includes("call_click")) {
-    await maybeSendInstantAlert(
-      sessionId,
-      names.includes("apply_submit")
-        ? "apply_submit"
-        : names.includes("quote_request_submit")
-          ? "quote_request_submit"
-          : "call_click",
-    );
-  }
 
   return { ok: true, stored };
 }

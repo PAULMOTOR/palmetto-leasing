@@ -9,6 +9,7 @@ import { formatCadExactLocale, formatCadLocale, formatNumberLocale } from "@/lib
 import type { Locale } from "@/lib/i18n/locale";
 import { QUOTE_DISCLOSURE } from "./legal";
 import { t } from "@/lib/i18n/copy";
+import { appendLeadCampaignContext, type LeadAdSession } from "@/lib/ads/lead-alert";
 
 export const QUOTE_EMAIL_SOURCE = "palmetto_quote_email";
 
@@ -103,7 +104,10 @@ export function quoteAlertSubject(record: QuoteEmailRecord): string {
   return `[Palmetto Quote] ${record.vehicleLabel} — ${name}`;
 }
 
-export function renderQuoteAlertEmail(record: QuoteEmailRecord): {
+export function renderQuoteAlertEmail(
+  record: QuoteEmailRecord,
+  session?: LeadAdSession | null,
+): {
   subject: string;
   text: string;
   html: string;
@@ -144,7 +148,10 @@ export function renderQuoteAlertEmail(record: QuoteEmailRecord): {
     `<p style="margin:0 0 12px;font-size:14px;color:#444">This is a quote lead, not a credit application.</p>
     <table style="width:100%;border-collapse:collapse">${htmlRows}</table>`,
   );
-  return { subject, text, html };
+  return appendLeadCampaignContext(
+    { subject, text, html },
+    { attribution: record.attribution, pageUrl: record.pageUrl, session },
+  );
 }
 
 export function shopperCarUrl(slug: string, language: Locale, origin = palmettoOrigin()): string {
