@@ -34,6 +34,7 @@ import { Route as FrContactRouteImport } from './routes/fr.contact'
 import { Route as FrCreditBailNeufRouteImport } from './routes/fr.credit-bail-neuf'
 import { Route as FrFaqRouteImport } from './routes/fr.faq'
 import { Route as FrPourquoiLeCreditBailRouteImport } from './routes/fr.pourquoi-le-credit-bail'
+import { Route as InternalTileQualityRouteImport } from './routes/internal.tile-quality'
 import { Route as LeaseSlugRouteImport } from './routes/lease/$slug'
 import { Route as LpHeritageRouteImport } from './routes/lp.heritage'
 import { Route as PortalClientRouteImport } from './routes/portal/client'
@@ -52,6 +53,7 @@ import { Route as ApiCronAdAlertsRouteImport } from './routes/api/cron/ad-alerts
 import { Route as ApiCronCrawlRouteImport } from './routes/api/cron/crawl'
 import { Route as ApiCronLiveRerenderRouteImport } from './routes/api/cron/live-rerender'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
+import { Route as ApiGalleryVehicleIdRouteImport } from './routes/api/gallery.$vehicleId'
 import { Route as ApiThumbIdRouteImport } from './routes/api/thumb.$id'
 import { Route as FrShopperIndexRouteImport } from './routes/fr._shopper.index'
 import { Route as FrLpHeritageRouteImport } from './routes/fr.lp.heritage'
@@ -181,6 +183,11 @@ const FrPourquoiLeCreditBailRoute = FrPourquoiLeCreditBailRouteImport.update({
   path: '/pourquoi-le-credit-bail',
   getParentRoute: () => FrRoute,
 } as any)
+const InternalTileQualityRoute = InternalTileQualityRouteImport.update({
+  id: '/internal/tile-quality',
+  path: '/internal/tile-quality',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeaseSlugRoute = LeaseSlugRouteImport.update({
   id: '/lease/$slug',
   path: '/lease/$slug',
@@ -271,6 +278,11 @@ const ApiCronSweepRoute = ApiCronSweepRouteImport.update({
   path: '/api/cron/sweep',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGalleryVehicleIdRoute = ApiGalleryVehicleIdRouteImport.update({
+  id: '/api/gallery/$vehicleId',
+  path: '/api/gallery/$vehicleId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiThumbIdRoute = ApiThumbIdRouteImport.update({
   id: '/api/thumb/$id',
   path: '/api/thumb/$id',
@@ -321,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
+  '/internal/tile-quality': typeof InternalTileQualityRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
@@ -339,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
+  '/api/gallery/$vehicleId': typeof ApiGalleryVehicleIdRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
@@ -368,6 +382,7 @@ export interface FileRoutesByTo {
   '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
+  '/internal/tile-quality': typeof InternalTileQualityRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
@@ -387,6 +402,7 @@ export interface FileRoutesByTo {
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
+  '/api/gallery/$vehicleId': typeof ApiGalleryVehicleIdRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
@@ -418,6 +434,7 @@ export interface FileRoutesById {
   '/fr/credit-bail-neuf': typeof FrCreditBailNeufRoute
   '/fr/faq': typeof FrFaqRoute
   '/fr/pourquoi-le-credit-bail': typeof FrPourquoiLeCreditBailRoute
+  '/internal/tile-quality': typeof InternalTileQualityRoute
   '/lease/$slug': typeof LeaseSlugRoute
   '/lp/heritage': typeof LpHeritageRoute
   '/portal/client': typeof PortalClientRoute
@@ -437,6 +454,7 @@ export interface FileRoutesById {
   '/api/cron/crawl': typeof ApiCronCrawlRoute
   '/api/cron/live-rerender': typeof ApiCronLiveRerenderRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
+  '/api/gallery/$vehicleId': typeof ApiGalleryVehicleIdRoute
   '/api/thumb/$id': typeof ApiThumbIdRoute
   '/fr/lp/heritage': typeof FrLpHeritageRoute
   '/fr/vehicule/$slug': typeof FrVehiculeSlugRoute
@@ -469,6 +487,7 @@ export interface FileRouteTypes {
     | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
+    | '/internal/tile-quality'
     | '/lease/$slug'
     | '/lp/heritage'
     | '/portal/client'
@@ -487,6 +506,7 @@ export interface FileRouteTypes {
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
+    | '/api/gallery/$vehicleId'
     | '/api/thumb/$id'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
@@ -516,6 +536,7 @@ export interface FileRouteTypes {
     | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
+    | '/internal/tile-quality'
     | '/lease/$slug'
     | '/lp/heritage'
     | '/portal/client'
@@ -535,6 +556,7 @@ export interface FileRouteTypes {
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
+    | '/api/gallery/$vehicleId'
     | '/api/thumb/$id'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
@@ -565,6 +587,7 @@ export interface FileRouteTypes {
     | '/fr/credit-bail-neuf'
     | '/fr/faq'
     | '/fr/pourquoi-le-credit-bail'
+    | '/internal/tile-quality'
     | '/lease/$slug'
     | '/lp/heritage'
     | '/portal/client'
@@ -584,6 +607,7 @@ export interface FileRouteTypes {
     | '/api/cron/crawl'
     | '/api/cron/live-rerender'
     | '/api/cron/sweep'
+    | '/api/gallery/$vehicleId'
     | '/api/thumb/$id'
     | '/fr/lp/heritage'
     | '/fr/vehicule/$slug'
@@ -608,6 +632,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WhyLeaseRoute: typeof WhyLeaseRoute
   ApiTrackRoute: typeof ApiTrackRoute
+  InternalTileQualityRoute: typeof InternalTileQualityRoute
   LeaseSlugRoute: typeof LeaseSlugRoute
   LpHeritageRoute: typeof LpHeritageRoute
   PortalClientRoute: typeof PortalClientRoute
@@ -625,6 +650,7 @@ export interface RootRouteChildren {
   ApiCronCrawlRoute: typeof ApiCronCrawlRoute
   ApiCronLiveRerenderRoute: typeof ApiCronLiveRerenderRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
+  ApiGalleryVehicleIdRoute: typeof ApiGalleryVehicleIdRoute
   ApiThumbIdRoute: typeof ApiThumbIdRoute
 }
 
@@ -805,6 +831,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrPourquoiLeCreditBailRouteImport
       parentRoute: typeof FrRoute
     }
+    '/internal/tile-quality': {
+      id: '/internal/tile-quality'
+      path: '/internal/tile-quality'
+      fullPath: '/internal/tile-quality'
+      preLoaderRoute: typeof InternalTileQualityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lease/$slug': {
       id: '/lease/$slug'
       path: '/lease/$slug'
@@ -931,6 +964,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronSweepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gallery/$vehicleId': {
+      id: '/api/gallery/$vehicleId'
+      path: '/api/gallery/$vehicleId'
+      fullPath: '/api/gallery/$vehicleId'
+      preLoaderRoute: typeof ApiGalleryVehicleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/thumb/$id': {
       id: '/api/thumb/$id'
       path: '/api/thumb/$id'
@@ -1049,6 +1089,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WhyLeaseRoute: WhyLeaseRoute,
   ApiTrackRoute: ApiTrackRoute,
+  InternalTileQualityRoute: InternalTileQualityRoute,
   LeaseSlugRoute: LeaseSlugRoute,
   LpHeritageRoute: LpHeritageRoute,
   PortalClientRoute: PortalClientRoute,
@@ -1066,6 +1107,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronCrawlRoute: ApiCronCrawlRoute,
   ApiCronLiveRerenderRoute: ApiCronLiveRerenderRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
+  ApiGalleryVehicleIdRoute: ApiGalleryVehicleIdRoute,
   ApiThumbIdRoute: ApiThumbIdRoute,
 }
 export const routeTree = rootRouteImport

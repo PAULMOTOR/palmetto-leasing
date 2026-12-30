@@ -166,6 +166,8 @@ async function handle(request: Request) {
     const tileRev = Number(bumped[0]?.tile_rev || 1);
     specs.tileQcRev = String(tileRev);
     await sql`update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${vehicleId}`;
+    const { scheduleTilePrebuild } = await import("@/lib/images/prebuild.server");
+    scheduleTilePrebuild(vehicleId);
     return Response.json({ ok: true, promoted: true, tileRev, tileQc: "pass", tileQcReason: specs.tileQcReason });
   }
 
@@ -192,6 +194,8 @@ async function handle(request: Request) {
     const tileRev = Number(bumped[0]?.tile_rev || 1);
     specs.tileQcRev = String(tileRev);
     await sql`update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${vehicleId}`;
+    const { scheduleTilePrebuild } = await import("@/lib/images/prebuild.server");
+    scheduleTilePrebuild(vehicleId);
     return Response.json({ ok: true, reverted: true, tileRev });
   }
 

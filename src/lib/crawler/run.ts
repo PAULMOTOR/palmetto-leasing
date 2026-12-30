@@ -28,6 +28,7 @@ import { mergeListingSpecs, pickImagineBatch } from "@/lib/imagine/queue";
 import { imagineMaxPerCrawl } from "@/lib/imagine/tile-queue-rank";
 import { enqueueLiveRerenderAfterCrawl } from "@/lib/imagine/live-rerender";
 import { GTA_ROOFTOP_AT_IDS, parseAutoTraderDealerId } from "@/lib/admin/dealer-import";
+import { scheduleTilePrebuild } from "@/lib/images/prebuild.server";
 
 const PREMIUM_THRESHOLD_CENTS = PREMIUM_MIN_CENTS;
 const POOL_VERSION = "12-oem-partners";
@@ -443,6 +444,7 @@ async function runInventoryCrawlInner(opts?: {
                 updated_at = now()
             where id = ${item.id}
           `;
+          scheduleTilePrebuild(item.id);
           imagined += 1;
         } else if (imag.mode === "rejected") {
           const fails = Number(parseSpecs(item.specs_json).imagineQaFails || 0) + 1;
