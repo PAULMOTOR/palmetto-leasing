@@ -103,13 +103,13 @@ export type ShopperCandidate = {
   monthly_payment_cents?: number;
 };
 
-const CARD_COLUMNS = `
-  v.id, v.dealership_id, v.external_id, v.slug, v.year, v.make, v.model, v.trim,
+export const CARD_COLUMNS = `
+  v.id, v.dealership_id, v.slug, v.year, v.make, v.model, v.trim,
   v.body_style, v.exterior_color, v.interior_color, v.mileage, v.price_cents,
   v.currency, v.price_usd_cents, v.fx_rate, v.fx_date,
-  v.vin, v.stock_number, v.description, v.specs_json, v.photo_urls,
-  v.dealer_listing_url, v.status, v.is_premium, v.first_seen_at, v.last_seen_at,
-  v.updated_at, v.removed_at, coalesce(v.thumbnail_source, '') as thumbnail_source,
+  v.vin, v.description, v.specs_json, v.photo_urls,
+  v.dealer_listing_url, v.is_premium,
+  coalesce(v.thumbnail_source, '') as thumbnail_source,
   coalesce(v.tile_rev, 1) as tile_rev,
   d.name as dealer_name, d.city as dealer_city, d.province as dealer_province,
   coalesce(d.gallery_allowed, true) as gallery_allowed
@@ -539,10 +539,14 @@ export async function loadInventoryPage(
     dealer_province?: string;
     gallery_allowed?: boolean;
   }) => Promise<VehicleCard> | VehicleCard,
+  preloaded?: ShopperCandidate[],
 ): Promise<InventoryPageResult> {
   const pageSize = clampPageSize(input.pageSize);
   const requestedPage = Math.max(1, Math.floor(Number(input.page) || 1));
-  const catalog = filterAdSafeListings(await loadShopperCandidates(sql), Boolean(input.adSafe));
+  const catalog = filterAdSafeListings(
+    preloaded ?? (await loadShopperCandidates(sql)),
+    Boolean(input.adSafe),
+  );
   for (const row of catalog) {
     row.monthly_payment_cents = monthlyAt(row.price_cents, settings);
   }

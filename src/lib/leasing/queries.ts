@@ -18,7 +18,10 @@ import { getSql, dbSource } from "@/lib/db";
 import { ensurePortalSchema } from "@/lib/db/ensure-portal-schema";
 import { applyUsdCadPrices, isoDate } from "@/lib/leasing/usd-cad";
 import type { Vehicle, VehicleCard } from "./types";
-import { parsePhotos, parseSpecs } from "./types";
+import { parsePhotos } from "./types";
+import { publicSpecsFromJson, toPublicVehicleCard } from "./public-card";
+import { ensureShopperReady } from "./shopper-ready";
+import { invalidateShopperCatalogCache, loadCachedShopperCandidates } from "./shopper-cache";
 import { buildVehicleGalleryPool, listingPhotosInDealerOrder } from "./gallery";
 import { fetchListingGallery } from "./fetch-listing-gallery";
 import { generateMissingImagineThumbs } from "@/lib/imagine/batch-thumbs";
@@ -26,7 +29,9 @@ import { normalizeDealerListingUrl } from "./seed";
 import { isPhotographedStudioTile } from "@/lib/imagine/thumb-source";
 import { isLeaseProvince, normalizeShopperProvince } from "./shopper-province";
 import {
+  CARD_COLUMNS,
   loadInventoryPage,
+  loadShopperCandidates,
   pageCatalogFallback,
   rowOnShopperGrid,
   type InventoryPageInput,
@@ -60,7 +65,7 @@ async function toCard(
     ((row.thumbnail_source || "") === "photographed" && !row.thumbnail_url);
   const thumb = photographed ? row.thumbnail_url || "data:image/jpeg;base64," : "";
   const httpPhotos = slimPhotoUrls(photos);
-  return {
+  return toPublicVehicleCard({
     ...row,
     gallery_allowed: galleryAllowed,
     thumbnail_url: publicTileUrl(row.id, thumb, row.tile_rev),
@@ -73,10 +78,11 @@ async function toCard(
     is_premium: Boolean(row.is_premium),
     dealer_listing_url: normalizeDealerListingUrl(row.dealer_listing_url || ""),
     monthly_payment_cents: quote.monthlyPaymentCents,
-    specs: parseSpecs(row.specs_json),
+    specs: publicSpecsFromJson(row.specs_json),
     photos: httpPhotos,
-    photo_urls: JSON.stringify(httpPhotos),
-  };
+    specs_json: "",
+    photo_urls: "",
+  });
 }
 
 export const bootstrapInventory = createServerFn({ method: "POST" }).handler(async () => {
@@ -162,15 +168,20 @@ export const listVehicles = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<InventoryPageResult> => {
     const input = toPageInput(data);
     input.adSafe = await requestAdSafe(input.adSafe);
-    const quoteSettings = await loadQuoteSettingsAsync();
     try {
-      await ensureSeededInventory();
-      await ensurePortalSchema();
+      const [quoteSettings] = await Promise.all([loadQuoteSettingsAsync(), ensureShopperReady()]);
       const sql = await getSql();
-      await applyUsdCadPrices(sql);
-      return await loadInventoryPage(sql, input, quoteSettings, (row) => toCard(row, quoteSettings));
+      const candidates = await loadCachedShopperCandidates(() => loadShopperCandidates(sql));
+      return await loadInventoryPage(
+        sql,
+        input,
+        quoteSettings,
+        (row) => toCard(row, quoteSettings),
+        candidates,
+      );
     } catch (err) {
       console.warn("[listVehicles] DB unavailable, static catalog:", err);
+      const quoteSettings = await loadQuoteSettingsAsync();
       return pageCatalogFallback(listCatalogVehicles(quoteSettings), input);
     }
   });
@@ -179,29 +190,38 @@ export const getVehicleBySlug = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ slug: z.string().min(1) }).parse(input))
   .handler(async ({ data }) => {
     try {
-      await ensureSeededInventory();
-      await ensurePortalSchema();
+      await ensureShopperReady();
       const sql = await getSql();
-      await applyUsdCadPrices(sql);
-      const rows = await sql<
+      const vehicleSelect = (studioPredicate: string) => `
+        select ${CARD_COLUMNS}
+        from vehicles v
+        join dealerships d on d.id = v.dealership_id
+        where v.slug = $1
+          and v.status = 'active' and d.active = true and v.price_cents > 15000000
+          and ${studioPredicate}
+        limit 1
+      `;
+      let rows: Array<
         Vehicle & {
           dealer_name: string;
           dealer_city: string;
           dealer_province: string;
           gallery_allowed: boolean;
         }
-      >`
-        select v.*, d.name as dealer_name, d.city as dealer_city, d.province as dealer_province,
-               coalesce(d.gallery_allowed, true) as gallery_allowed
-        from vehicles v
-        join dealerships d on d.id = v.dealership_id
-        where v.slug = ${data.slug}
-          and v.status = 'active' and d.active = true and v.price_cents > 15000000
-          and v.thumbnail_url like 'data:image/%'
-          and coalesce(v.thumbnail_source, '') = 'photographed'
-        limit 1
-      `;
-      if (rows[0] && rowOnShopperGrid(rows[0])) return toCard(rows[0]);
+      >;
+      try {
+        rows = await sql.query(vehicleSelect("coalesce(v.has_studio_thumb, false) = true"), [data.slug]);
+      } catch {
+        rows = await sql.query(
+          vehicleSelect(
+            "v.thumbnail_url like 'data:image/%' and coalesce(v.thumbnail_source, '') = 'photographed'",
+          ),
+          [data.slug],
+        );
+      }
+      if (rows[0] && rowOnShopperGrid({ ...rows[0], thumbnail_url: "data:image/jpeg;base64," })) {
+        return toCard({ ...rows[0], thumbnail_url: "data:image/jpeg;base64," });
+      }
       return null;
     } catch {
       /* fall through */
@@ -441,6 +461,7 @@ export const getVehicleGallery = createServerFn({ method: "GET" })
               updated_at = now()
           where id = ${data.vehicleId}
         `;
+        invalidateShopperCatalogCache();
       } catch {
         /* gallery persist is best-effort */
       }
@@ -710,14 +731,16 @@ export const getNewExoticLanding = createServerFn({ method: "GET" })
       model: modelHit?.model || "",
     });
     try {
-      await ensureSeededInventory();
-      await ensurePortalSchema();
+      await ensureShopperReady();
       const sql = await getSql();
-      await applyUsdCadPrices(sql);
       const adSafe = await requestAdSafe(data.adSafe);
       const { loadShopperCandidates, loadCardsByIds } = await import("./shopper-inventory");
+      const { loadCachedShopperCandidates } = await import("./shopper-cache");
       const { filterAdSafeListings } = await import("./ad-safe");
-      let catalog = filterAdSafeListings(await loadShopperCandidates(sql), adSafe);
+      let catalog = filterAdSafeListings(
+        await loadCachedShopperCandidates(() => loadShopperCandidates(sql)),
+        adSafe,
+      );
       // Local preview can crawl listings before studio tiles exist. Production
       // already has a studio catalog, so this path stays off there.
       let photoFallback = false;

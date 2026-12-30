@@ -37,6 +37,7 @@ export type ScreeningInput = {
   dealer_listing_url?: string | null;
   transmission?: string | null;
   specs_json?: string | null;
+  specs?: { transmission?: string | null } | null;
   price_cents?: number | string | null;
 };
 
@@ -70,7 +71,7 @@ function priceOf(raw: number | string | null | undefined): number | null {
 }
 
 function transmissionOf(input: ScreeningInput): string {
-  const direct = String(input.transmission || "").trim();
+  const direct = String(input.transmission || input.specs?.transmission || "").trim();
   if (direct && !/^[-—–]$/.test(direct)) return direct;
   if (input.specs_json) {
     try {

@@ -5,6 +5,7 @@ import { sweepDeadListings } from "@/lib/crawler/dead-listings";
 import { applyUsdCadPrices } from "@/lib/leasing/usd-cad";
 import { sweepNewTileQc } from "@/lib/imagine/tile-qc-sweep";
 import { prefetchUpcomingGalleries, processLiveRerenderBatch } from "@/lib/imagine/live-rerender";
+import { invalidateShopperCatalogCache } from "@/lib/leasing/shopper-cache";
 
 /** Vercel Cron: drop sold/404 listings so Admin → Renders stays current. */
 export const maxDuration = 120;
@@ -28,6 +29,7 @@ async function handle(request: Request) {
     const tileQc = await sweepNewTileQc({ limit: 4 });
     const galleries = await prefetchUpcomingGalleries({ limit: 8 });
     const liveRerender = await processLiveRerenderBatch({ budgetMs: 40_000 });
+    invalidateShopperCatalogCache();
     return Response.json({ ok: true, ...result, tileQc, galleries, liveRerender, fx });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
