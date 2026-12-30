@@ -39,7 +39,12 @@ import {
   type PriceRangeId,
   type SortId,
 } from "@/lib/leasing/inventory-search";
-import type { InventoryChipFlags, InventoryFacets } from "@/lib/leasing/shopper-inventory";
+import type { InventoryChipFlags, InventoryFacets, InventoryPageResult } from "@/lib/leasing/shopper-inventory";
+import {
+  inventoryClientKey,
+  readInventoryClientCache,
+  writeInventoryClientCache,
+} from "@/lib/leasing/inventory-client-cache";
 import { captureLandingAttribution, readAdSession } from "@/lib/analytics/attribution";
 import { TILE_LARGE_SIZES, isStudioTilePath, tileDeliveryUrl, tileSrcSet } from "@/lib/images/delivery";
 import { useI18n } from "@/lib/i18n/context";
@@ -67,9 +72,13 @@ type QuickChip = {
 export function InventoryPage({
   landing = "home",
   gridPathname,
+  initialInventory,
+  initialQuoteSettings,
 }: {
   landing?: "home" | "heritage";
   gridPathname?: string;
+  initialInventory?: InventoryPageResult;
+  initialQuoteSettings?: QuoteSettings;
 }) {
   const navigate = useNavigate();
   const { t, locale, homePath: localeHome } = useI18n();
@@ -78,16 +87,18 @@ export function InventoryPage({
   const search = useSearch({ strict: false }) as InventorySearch;
   const params = useParams({ strict: false }) as { slug?: string };
   const openSlug = params.slug || null;
-  const [vehicles, setVehicles] = useState<VehicleCardType[]>([]);
-  const [catalogCount, setCatalogCount] = useState(0);
-  const [filteredCount, setFilteredCount] = useState(0);
-  const [facets, setFacets] = useState<InventoryFacets>(EMPTY_FACETS);
-  const [chipFlags, setChipFlags] = useState<InventoryChipFlags>(EMPTY_CHIPS);
-  const [slugPage, setSlugPage] = useState<number | null>(null);
-  const [slugInCatalog, setSlugInCatalog] = useState(false);
-  const [slugInFiltered, setSlugInFiltered] = useState(false);
-  const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(DEFAULT_QUOTE_SETTINGS);
-  const [loading, setLoading] = useState(true);
+  const [vehicles, setVehicles] = useState<VehicleCardType[]>(initialInventory?.vehicles ?? []);
+  const [catalogCount, setCatalogCount] = useState(initialInventory?.catalogCount ?? 0);
+  const [filteredCount, setFilteredCount] = useState(initialInventory?.total ?? 0);
+  const [facets, setFacets] = useState<InventoryFacets>(initialInventory?.facets ?? EMPTY_FACETS);
+  const [chipFlags, setChipFlags] = useState<InventoryChipFlags>(initialInventory?.chips ?? EMPTY_CHIPS);
+  const [slugPage, setSlugPage] = useState<number | null>(initialInventory?.slugPage ?? null);
+  const [slugInCatalog, setSlugInCatalog] = useState(initialInventory?.slugInCatalog ?? false);
+  const [slugInFiltered, setSlugInFiltered] = useState(initialInventory?.slugInFiltered ?? false);
+  const [quoteSettings, setQuoteSettings] = useState<QuoteSettings>(
+    initialQuoteSettings ?? DEFAULT_QUOTE_SETTINGS,
+  );
+  const [loading, setLoading] = useState(!initialInventory);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [queryDraft, setQueryDraft] = useState(
     search.q != null && search.q !== "" ? String(search.q) : "",
@@ -105,9 +116,10 @@ export function InventoryPage({
   const viewport = useShopperViewport();
   const revealSlug = useRef<string | null>(openSlug);
   const skipPageSizeClose = useRef(true);
-  const loadedOnce = useRef(false);
+  const loadedOnce = useRef(Boolean(initialInventory));
   const bootstrapped = useRef(false);
   const loggedInitialView = useRef(false);
+  const skipHydrateFetch = useRef(Boolean(initialInventory));
 
   const dealer = search.dealer || "";
   const year = search.year || "";
@@ -235,44 +247,105 @@ export function InventoryPage({
     };
   }, []);
 
+  const applyInventory = (result: InventoryPageResult, qs?: QuoteSettings) => {
+    setVehicles(result.vehicles);
+    setCatalogCount(result.catalogCount);
+    setFilteredCount(result.total);
+    setFacets(result.facets);
+    setChipFlags(result.chips);
+    setSlugPage(result.slugPage);
+    setSlugInCatalog(result.slugInCatalog);
+    setSlugInFiltered(result.slugInFiltered);
+    if (qs) setQuoteSettings(qs);
+    loadedOnce.current = true;
+  };
+
+  useEffect(() => {
+    if (!initialInventory) return;
+    const adSafe = typeof window === "undefined" ? false : readAdSession();
+    writeInventoryClientCache(
+      inventoryClientKey({
+        dealer,
+        make,
+        model,
+        year,
+        monthly,
+        price,
+        q,
+        sort,
+        page,
+        pageSize: initialInventory.pageSize,
+        tier,
+        adSafe,
+      }),
+      initialInventory,
+    );
+    applyInventory(initialInventory, initialQuoteSettings);
+    setLoading(false);
+    // Seed the client cache from the server-rendered first page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialInventory, initialQuoteSettings]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!loadedOnce.current) setLoading(true);
+      captureLandingAttribution();
+      const adSafe = readAdSession();
+      const key = inventoryClientKey({
+        dealer,
+        make,
+        model,
+        year,
+        monthly,
+        price,
+        q,
+        sort,
+        page,
+        pageSize,
+        tier,
+        adSafe,
+      });
+      if (skipHydrateFetch.current) {
+        skipHydrateFetch.current = false;
+        if (!bootstrapped.current) {
+          bootstrapped.current = true;
+          void bootstrapInventory();
+        }
+        return;
+      }
+      const cached = readInventoryClientCache(key);
+      if (cached) {
+        applyInventory(cached);
+        setLoading(false);
+      } else if (!loadedOnce.current) {
+        setLoading(true);
+      }
       try {
-        captureLandingAttribution();
-        const adSafe = readAdSession();
         const [result, qs] = await Promise.all([
-          listVehicles({
-            data: {
-              dealer: dealer || undefined,
-              make: make || undefined,
-              model: model || undefined,
-              year: year || undefined,
-              monthly: (monthly || undefined) as MonthlyRangeId | undefined,
-              price: (price || undefined) as PriceRangeId | undefined,
-              q: q || undefined,
-              sort,
-              page,
-              pageSize,
-              tier: tier === "A" ? "A" : undefined,
-              slug: openSlug || undefined,
-              adSafe: adSafe || undefined,
-            },
-          }),
+          cached
+            ? Promise.resolve(cached)
+            : listVehicles({
+                data: {
+                  dealer: dealer || undefined,
+                  make: make || undefined,
+                  model: model || undefined,
+                  year: year || undefined,
+                  monthly: (monthly || undefined) as MonthlyRangeId | undefined,
+                  price: (price || undefined) as PriceRangeId | undefined,
+                  q: q || undefined,
+                  sort,
+                  page,
+                  pageSize,
+                  tier: tier === "A" ? "A" : undefined,
+                  slug: openSlug || undefined,
+                  adSafe: adSafe || undefined,
+                },
+              }),
           getQuoteSettings().catch(() => DEFAULT_QUOTE_SETTINGS),
         ]);
         if (cancelled) return;
-        setVehicles(result.vehicles);
-        setCatalogCount(result.catalogCount);
-        setFilteredCount(result.total);
-        setFacets(result.facets);
-        setChipFlags(result.chips);
-        setSlugPage(result.slugPage);
-        setSlugInCatalog(result.slugInCatalog);
-        setSlugInFiltered(result.slugInFiltered);
-        setQuoteSettings(qs);
-        loadedOnce.current = true;
+        if (!cached) writeInventoryClientCache(key, result);
+        applyInventory(result, qs);
         if (!bootstrapped.current) {
           bootstrapped.current = true;
           void bootstrapInventory();
@@ -284,7 +357,59 @@ export function InventoryPage({
     return () => {
       cancelled = true;
     };
-  }, [dealer, year, make, model, monthly, price, q, sort, page, pageSize, tier, openSlug]);
+  }, [dealer, year, make, model, monthly, price, q, sort, page, pageSize, tier]);
+
+  useEffect(() => {
+    if (loading) return;
+    const pageCountNow = Math.max(1, Math.ceil(filteredCount / pageSize));
+    if (page >= pageCountNow) return;
+    const adSafe = readAdSession();
+    const nextKey = inventoryClientKey({
+      dealer,
+      make,
+      model,
+      year,
+      monthly,
+      price,
+      q,
+      sort,
+      page: page + 1,
+      pageSize,
+      tier,
+      adSafe,
+    });
+    if (readInventoryClientCache(nextKey)) return;
+    let cancelled = false;
+    const run = () => {
+      void listVehicles({
+        data: {
+          dealer: dealer || undefined,
+          make: make || undefined,
+          model: model || undefined,
+          year: year || undefined,
+          monthly: (monthly || undefined) as MonthlyRangeId | undefined,
+          price: (price || undefined) as PriceRangeId | undefined,
+          q: q || undefined,
+          sort,
+          page: page + 1,
+          pageSize,
+          tier: tier === "A" ? "A" : undefined,
+          adSafe: adSafe || undefined,
+        },
+      }).then((result) => {
+        if (!cancelled) writeInventoryClientCache(nextKey, result);
+      });
+    };
+    const idle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(run, { timeout: 1500 })
+        : window.setTimeout(run, 400);
+    return () => {
+      cancelled = true;
+      if (typeof window.requestIdleCallback === "function") window.cancelIdleCallback(idle as number);
+      else window.clearTimeout(idle as number);
+    };
+  }, [loading, dealer, year, make, model, monthly, price, q, sort, page, pageSize, tier, filteredCount]);
 
   const dealers = facets.dealers;
   const years = facets.years;

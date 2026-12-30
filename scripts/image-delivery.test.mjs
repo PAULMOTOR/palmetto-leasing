@@ -61,6 +61,8 @@ test("shopper tiles and gallery use picture/srcset without changing CRM tile URL
   assert.match(thumb, /\/api\/thumb\/\$\{id\}\.v\$\{n\}/);
   assert.match(robots, /Disallow: \/internal/);
   assert.match(preview, /noindex, nofollow/);
+  const loader = readFileSync(new URL("../src/lib/leasing/shopper-loader.ts", import.meta.url), "utf8");
+  assert.match(loader, /imageSrcSet: tileSrcSet\(href, "avif"\)/);
 });
 
 test("tile encoder writes a smaller AVIF without changing square size", async () => {

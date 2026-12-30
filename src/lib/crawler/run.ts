@@ -29,6 +29,7 @@ import { imagineMaxPerCrawl } from "@/lib/imagine/tile-queue-rank";
 import { enqueueLiveRerenderAfterCrawl } from "@/lib/imagine/live-rerender";
 import { GTA_ROOFTOP_AT_IDS, parseAutoTraderDealerId } from "@/lib/admin/dealer-import";
 import { scheduleTilePrebuild } from "@/lib/images/prebuild.server";
+import { invalidateShopperCatalogCache } from "@/lib/leasing/shopper-cache";
 
 const PREMIUM_THRESHOLD_CENTS = PREMIUM_MIN_CENTS;
 const POOL_VERSION = "12-oem-partners";
@@ -557,6 +558,8 @@ async function runInventoryCrawlInner(opts?: {
     } catch (err) {
       notes.push(`Live re-render queue: ${err instanceof Error ? err.message : String(err)}`);
     }
+
+    invalidateShopperCatalogCache();
 
     return {
       runId,
