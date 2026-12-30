@@ -5,6 +5,7 @@ import { DEFAULT_QUOTE_SETTINGS, type QuoteSettings } from "@/lib/leasing/calc";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { VehicleQuotePanel } from "@/components/inventory/vehicle-card";
 import { BuyDetailsPanel } from "@/components/inventory/buy-details-panel";
+import { TilePicture } from "@/components/inventory/delivery-picture";
 import { useI18n } from "@/lib/i18n/context";
 
 export function QuoteSheet({
@@ -144,9 +145,8 @@ export function QuoteSheet({
       </div>
 
       {fly && vehicle.thumbnail_url ? (
-        <img
+        <TilePicture
           src={vehicle.thumbnail_url}
-          alt=""
           className="pointer-events-none fixed z-[90] object-cover object-center"
           style={{
             top: fly.from.top,

@@ -18,6 +18,7 @@ import { pickImagineBatch, pickOneDealerImagineBatch } from "./queue";
 import { imagineMaxPerCrawl } from "./tile-queue-rank";
 import { formatPixelFailure, scoreTileDataUri } from "./tile-pixels";
 import { qcReasonLooksFailed, realFailureReason } from "./tile-qc-policy";
+import { scheduleTilePrebuild } from "@/lib/images/prebuild.server";
 
 async function writeStudioTile(
   sql: Awaited<ReturnType<typeof getSql>>,
@@ -43,6 +44,7 @@ async function writeStudioTile(
   await sql`
     update vehicles set specs_json = ${JSON.stringify(specs)} where id = ${opts.id}
   `;
+  scheduleTilePrebuild(opts.id);
   return tileRev;
 }
 

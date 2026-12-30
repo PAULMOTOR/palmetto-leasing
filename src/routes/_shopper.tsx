@@ -5,7 +5,7 @@ import { shopperHomeHead } from "@/lib/leasing/buy-view-head";
 import { hreflangLinks } from "@/lib/i18n/head";
 import {
   loadShopperPage,
-  shopperPreloadHref,
+  shopperPreloadLink,
   shopperSlugRedirect,
 } from "@/lib/leasing/shopper-loader";
 
@@ -19,14 +19,12 @@ export const Route = createFileRoute("/_shopper")({
     return data;
   },
   head: ({ match, loaderData }) => {
-    const preload = shopperPreloadHref(loaderData);
+    const preload = shopperPreloadLink(loaderData);
     return {
       ...shopperHomeHead("en", match.search),
       links: [
         ...hreflangLinks("/", "/fr"),
-        ...(preload
-          ? [{ rel: "preload", as: "image", href: preload, fetchPriority: "high" as const }]
-          : []),
+        ...(preload ? [preload] : []),
       ],
     };
   },

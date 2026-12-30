@@ -37,6 +37,7 @@ import { QUOTE_DISCLOSURE } from "@/lib/leasing/legal";
 import { UsdCadNote, usdCadPriceSuffix } from "@/components/inventory/usd-cad-note";
 import { specRowsOrListingFallback, visibleSpecRows } from "@/lib/leasing/vehicle-specs";
 import { BuyDetailsPanel } from "@/components/inventory/buy-details-panel";
+import { GalleryPicture, TilePicture } from "@/components/inventory/delivery-picture";
 import { useI18n } from "@/lib/i18n/context";
 import { attributionForLead } from "@/lib/analytics/attribution";
 import {
@@ -74,10 +75,12 @@ function TileThumb({
   vehicle,
   title,
   priority = false,
+  compact = false,
 }: {
   vehicle: VehicleCardType;
   title: string;
   priority?: boolean;
+  compact?: boolean;
 }) {
   const candidates = useMemo(() => buildThumbCandidates(vehicle), [vehicle]);
   const [idx, setIdx] = useState(0);
@@ -86,17 +89,12 @@ function TileThumb({
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-white">
       {src ? (
-      <img
+      <TilePicture
         key={src}
         src={src}
-        alt=""
-        role="presentation"
-        width={800}
-        height={800}
-        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "low"}
-        decoding="async"
+        title={title}
+        priority={priority}
+        compact={compact}
         onError={() => {
           setIdx((i) => (i + 1 < candidates.length ? i + 1 : i));
         }}
@@ -105,35 +103,8 @@ function TileThumb({
           backgroundColor: "#FFFFFF",
           objectPosition: "50% 50%",
         }}
-        title={title}
       />
       ) : null}
-    </div>
-  );
-
-  return (
-    <div className="absolute inset-0 flex items-center justify-center bg-white">
-      <img
-        key={src}
-        src={src}
-        alt=""
-        role="presentation"
-        width={800}
-        height={800}
-        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "low"}
-        decoding="async"
-        onError={() => {
-          setIdx((i) => (i + 1 < candidates.length ? i + 1 : i));
-        }}
-        className="h-full w-full max-h-full max-w-full bg-white object-cover object-center transition-transform duration-[var(--motion-slow)] ease-[var(--ease-smooth-out)] group-hover:scale-[1.015]"
-        style={{
-          backgroundColor: "#FFFFFF",
-          objectPosition: "50% 50%",
-        }}
-        title={title}
-      />
     </div>
   );
 }
@@ -248,7 +219,7 @@ export function VehicleCard({
                 : "aspect-square",
             )}
           >
-            <TileThumb vehicle={vehicle} title={title} priority={index < 3} />
+            <TileThumb vehicle={vehicle} title={title} priority={index < 3} compact={compactTile} />
           </button>
 
           <div
@@ -887,6 +858,7 @@ export function VehicleQuotePanel({
 
   const galleryStrip = galleryAllowed ? (
     <ListingGallery
+      vehicleId={vehicle.id}
       photos={gallery}
       loading={galleryLoading}
       onOpen={(i) => {
@@ -1108,7 +1080,11 @@ export function VehicleQuotePanel({
                 className="relative size-12 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white short:h-[56px] short:w-full short:rounded-[var(--radius-lg)]"
               >
                 {vehicle.thumbnail_url ? (
-                  <img src={vehicle.thumbnail_url} alt="" className="h-full w-full object-cover object-center" />
+                  <TilePicture
+                    src={vehicle.thumbnail_url}
+                    compact
+                    className="h-full w-full object-cover object-center"
+                  />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
@@ -1205,6 +1181,7 @@ export function VehicleQuotePanel({
 
       {lightboxIndex != null && gallery[lightboxIndex] && (
         <GalleryLightbox
+          vehicleId={vehicle.id}
           photos={gallery}
           index={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
@@ -1276,6 +1253,7 @@ const MIN_GALLERY_WIDTH = 300;
 
 /** Compact single-row horizontal scroller — saves vertical space for the quote. */
 function ListingGallery({
+  vehicleId,
   photos,
   loading,
   onOpen,
@@ -1283,6 +1261,7 @@ function ListingGallery({
   onPhotosChange,
   compact = false,
 }: {
+  vehicleId: string;
   photos: string[];
   loading: boolean;
   onOpen: (index: number) => void;
@@ -1396,14 +1375,14 @@ function ListingGallery({
                 compact ? "h-12 w-12 lg:h-10 lg:w-10" : "h-14 w-14 sm:h-16 sm:w-16",
               )}
             >
-              <img
-                src={src}
-                alt=""
+              <GalleryPicture
+                vehicleId={vehicleId}
+                originalSrc={src}
+                role="thumb"
                 loading="lazy"
                 className="h-full w-full object-cover object-center"
                 onError={() => rejectPhoto(src)}
-                onLoad={(e) => {
-                  const img = e.currentTarget;
+                onLoad={(img) => {
                   if (img.naturalWidth > 0 && img.naturalWidth < MIN_GALLERY_WIDTH) {
                     rejectPhoto(src);
                   }
@@ -1420,11 +1399,13 @@ function ListingGallery({
 }
 
 function GalleryLightbox({
+  vehicleId,
   photos,
   index,
   onClose,
   onIndex,
 }: {
+  vehicleId: string;
   photos: string[];
   index: number;
   onClose: () => void;
@@ -1489,12 +1470,14 @@ function GalleryLightbox({
         </>
       )}
 
-      <img
-        src={src}
-        alt=""
-        className="max-h-[85vh] max-w-full rounded-lg object-contain"
-        onClick={(e) => e.stopPropagation()}
-      />
+      <span onClick={(e) => e.stopPropagation()}>
+        <GalleryPicture
+          vehicleId={vehicleId}
+          originalSrc={src}
+          role="main"
+          className="max-h-[85vh] max-w-full rounded-lg object-contain"
+        />
+      </span>
       <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs text-white tabular-nums">
         {index + 1} / {count}
       </span>

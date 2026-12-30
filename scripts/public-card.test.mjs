@@ -78,6 +78,10 @@ test("public cards omit duplicated specs_json and photo_urls payloads", () => {
   assert.equal(card.specs_json, "");
   assert.equal(card.photo_urls, "");
   assert.equal(card.photos.length, 1);
+  assert.equal(card.id, "car-1");
+  assert.equal(card.thumbnail_url, "/api/thumb/car-1.v2");
+  assert.equal(card.photos[0], "https://cdn.example.com/a.jpg");
+  assert.equal(card.gallery_allowed, true);
   assert.doesNotMatch(json, /previousTileJson/);
   assert.doesNotMatch(json, /tilePickJson/);
 });

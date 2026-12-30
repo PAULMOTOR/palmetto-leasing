@@ -81,8 +81,11 @@ export async function sweepNewTileQc(opts?: { limit?: number }): Promise<{
             updated_at = now()
         where id = ${r.id}
       `;
-      if (changed) fixed += 1;
-      else passed += 1;
+      if (changed) {
+        const { scheduleTilePrebuild } = await import("@/lib/images/prebuild.server");
+        scheduleTilePrebuild(r.id);
+        fixed += 1;
+      } else passed += 1;
     } else {
       specs.tileQc = "fail";
       specs.tileQcAction = "regenerate";

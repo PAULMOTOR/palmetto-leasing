@@ -6,6 +6,12 @@ import { getQuoteSettings } from "./settings";
 import { DEFAULT_PAGE_SIZE, type InventoryPageResult } from "./shopper-inventory";
 import type { MonthlyRangeId } from "./calc";
 import type { PriceRangeId, SortId } from "./inventory-search";
+import {
+  TILE_LARGE_SIZES,
+  isStudioTilePath,
+  tileDeliveryUrl,
+  tileSrcSet,
+} from "@/lib/images/delivery";
 
 export type ShopperPageData = {
   inventory: InventoryPageResult;
@@ -114,4 +120,32 @@ export function shopperPreloadHref(data: ShopperPageData | undefined): string | 
   const href = open?.thumbnail_url || data.inventory.vehicles[0]?.thumbnail_url || "";
   if (!href || href.startsWith("data:")) return undefined;
   return href;
+}
+
+/** First-tile preload uses the AVIF srcset, not the original JPEG. */
+export function shopperPreloadLink(data: ShopperPageData | undefined):
+  | {
+      rel: "preload";
+      as: "image";
+      href: string;
+      fetchPriority: "high";
+      type?: string;
+      imageSrcSet?: string;
+      imageSizes?: string;
+    }
+  | undefined {
+  const href = shopperPreloadHref(data);
+  if (!href) return undefined;
+  if (isStudioTilePath(href)) {
+    return {
+      rel: "preload",
+      as: "image",
+      href: tileDeliveryUrl(href, 1024, "avif"),
+      type: "image/avif",
+      imageSrcSet: tileSrcSet(href, "avif"),
+      imageSizes: TILE_LARGE_SIZES,
+      fetchPriority: "high",
+    };
+  }
+  return { rel: "preload", as: "image", href, fetchPriority: "high" };
 }

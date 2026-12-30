@@ -46,6 +46,7 @@ import {
   writeInventoryClientCache,
 } from "@/lib/leasing/inventory-client-cache";
 import { captureLandingAttribution, readAdSession } from "@/lib/analytics/attribution";
+import { TILE_LARGE_SIZES, isStudioTilePath, tileDeliveryUrl, tileSrcSet } from "@/lib/images/delivery";
 import { useI18n } from "@/lib/i18n/context";
 /** Cards per page. The server returns only this page of the catalog. */
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
@@ -1384,7 +1385,14 @@ function HeroImagePreloads({ urls }: { urls: string[] }) {
       const link = document.createElement("link");
       link.rel = "preload";
       link.as = "image";
-      link.href = href;
+      if (isStudioTilePath(href)) {
+        link.href = tileDeliveryUrl(href, 1024, "avif");
+        link.type = "image/avif";
+        link.setAttribute("imagesrcset", tileSrcSet(href, "avif"));
+        link.setAttribute("imagesizes", TILE_LARGE_SIZES);
+      } else {
+        link.href = href;
+      }
       link.setAttribute("fetchpriority", "high");
       if (i === 1) link.media = "(min-width: 640px)";
       if (i === 2) link.media = "(min-width: 1024px)";

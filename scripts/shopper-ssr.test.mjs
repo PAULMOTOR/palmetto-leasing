@@ -12,8 +12,17 @@ test("shopper layouts load the first inventory page on the server", () => {
     const src = read(rel);
     assert.match(src, /loadShopperPage/);
     assert.match(src, /initialInventory=\{data\.inventory\}/);
-    assert.match(src, /rel: "preload", as: "image"/);
+    assert.match(src, /shopperPreloadLink/);
+    assert.match(src, /rel: "preload"|preload\.rel|preload \? \[preload\]/);
   }
+});
+
+test("first-tile preload uses the AVIF srcset instead of the original JPEG", () => {
+  const loader = read("src/lib/leasing/shopper-loader.ts");
+  assert.match(loader, /tileDeliveryUrl\(href, 1024, "avif"\)/);
+  assert.match(loader, /imageSrcSet: tileSrcSet\(href, "avif"\)/);
+  assert.match(loader, /imageSizes: TILE_LARGE_SIZES/);
+  assert.doesNotMatch(loader, /href: href,/);
 });
 
 test("inventory page hydrates from server data and does not refetch on open slug", () => {

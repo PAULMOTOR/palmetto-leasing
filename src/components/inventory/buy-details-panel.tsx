@@ -14,6 +14,7 @@ import { enhancedConversionsAllowed } from "@/lib/analytics/conversions";
 import { useConsent } from "@/lib/consent/context";
 import { specRowsOrListingFallback, visibleSpecRows } from "@/lib/leasing/vehicle-specs";
 import { cn } from "@/lib/utils";
+import { GalleryPicture } from "@/components/inventory/delivery-picture";
 
 function isEphemeral(url: string): boolean {
   return url.startsWith("blob:") || url.startsWith("data:");
@@ -216,10 +217,11 @@ export function BuyDetailsPanel({
               </div>
             ) : (
               gallery.slice(0, 12).map((src) => (
-                <img
+                <GalleryPicture
                   key={src}
-                  src={src}
-                  alt=""
+                  vehicleId={vehicle.id}
+                  originalSrc={src}
+                  role="thumb"
                   className="h-20 w-28 shrink-0 rounded-[var(--radius-md)] object-cover"
                 />
               ))

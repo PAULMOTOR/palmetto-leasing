@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSql } from "@/lib/db";
 import { parseStudioTileParam, studioTilePath } from "@/lib/leasing/thumb-url";
+import {
+  TILE_WIDTHS,
+  parseDeliveryFormat,
+  parseDeliveryWidth,
+} from "@/lib/images/delivery";
+import { decodeDataUri, fingerprintBytes } from "@/lib/images/encode.server";
+import { getOrCreateTileDerivative } from "@/lib/images/prebuild.server";
 
 function cors(headers: Record<string, string> = {}) {
   return {
@@ -17,6 +24,21 @@ function notFound() {
   });
 }
 
+function imageResponse(buf: Buffer, contentType: string, versioned: boolean): Response {
+  return new Response(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Content-Length": String(buf.length),
+      "Cache-Control": versioned
+        ? "public, max-age=31536000, immutable"
+        : "public, max-age=0, must-revalidate",
+      "X-Content-Type-Options": "nosniff",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
 function dataUriToResponse(uri: string, versioned: boolean): Response | null {
   const raw = (uri || "").trim();
   if (!raw.startsWith("data:image/")) return null;
@@ -29,18 +51,7 @@ function dataUriToResponse(uri: string, versioned: boolean): Response | null {
   try {
     const buf = Buffer.from(b64, "base64");
     if (buf.length < 400) return null;
-    return new Response(buf, {
-      status: 200,
-      headers: {
-        "Content-Type": ctype,
-        "Content-Length": String(buf.length),
-        "Cache-Control": versioned
-          ? "public, max-age=31536000, immutable"
-          : "public, max-age=0, must-revalidate",
-        "X-Content-Type-Options": "nosniff",
-        "Access-Control-Allow-Origin": "*",
-      },
-    });
+    return imageResponse(buf, ctype, versioned);
   } catch {
     return null;
   }
@@ -54,7 +65,7 @@ export const Route = createFileRoute("/api/thumb/$id")({
           status: 204,
           headers: cors({ "Access-Control-Max-Age": "86400" }),
         }),
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const parsed = parseStudioTileParam(params.id || "");
         const id = parsed.vehicleId;
         if (!id || id.length > 160) return notFound();
@@ -80,6 +91,23 @@ export const Route = createFileRoute("/api/thumb/$id")({
           }
           const versioned = parsed.rev === currentRev;
           const thumb = row.thumbnail_url || "";
+          const reqUrl = new URL(request.url);
+          const format = parseDeliveryFormat(reqUrl.searchParams.get("fm"));
+          const width = parseDeliveryWidth(reqUrl.searchParams.get("w"), TILE_WIDTHS);
+          if (format && width && thumb.startsWith("data:image/")) {
+            const source = decodeDataUri(thumb);
+            if (source) {
+              const derived = await getOrCreateTileDerivative({
+                vehicleId: id,
+                rev: currentRev,
+                width,
+                format,
+                source,
+                fingerprint: fingerprintBytes(source),
+              });
+              if (derived) return imageResponse(derived.buffer, derived.contentType, versioned);
+            }
+          }
           if (thumb.startsWith("data:image/")) {
             return dataUriToResponse(thumb, versioned) ?? notFound();
           }
