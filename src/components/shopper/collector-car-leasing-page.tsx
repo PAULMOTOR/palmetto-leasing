@@ -16,27 +16,38 @@ function residualGapCents(marketCents: number): number {
   return marketCents - EXAMPLE.residualCents;
 }
 
+const TOTAL_PAID_CENTS = EXAMPLE.downPaymentCents + EXAMPLE.paymentsTotalCents;
+
+function leasePicture(marketCents: number): string {
+  const gap = residualGapCents(marketCents);
+  const left =
+    gap >= 0
+      ? `${formatCad(gap)} is left`
+      : `there is a ${formatCad(-gap)} shortfall`;
+  return `Total paid over the lease: ${formatCad(EXAMPLE.downPaymentCents)} down + ${formatCadExact(EXAMPLE.paymentsTotalCents)} payments = ${formatCadExact(TOTAL_PAID_CENTS)}, plus tax. If you sell at the illustrated value after paying off the ${formatCad(EXAMPLE.residualCents)} residual, ${left}.`;
+}
+
 const SCENARIOS = [
   {
     id: "higher",
     title: "Higher market",
     marketCents: COLLECTOR_SCENARIO_VALUES.higher,
-    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. The full ${formatCad(EXAMPLE.priceCents)} stayed in the vehicle for the whole term.`,
-    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.higher))} above the residual. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
+    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. The full ${formatCad(EXAMPLE.priceCents)} stayed in the vehicle for the whole term. A cash buyer who sells at the same value gets ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)} back on ${formatCad(EXAMPLE.priceCents)} spent.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.higher))} above the residual. ${leasePicture(COLLECTOR_SCENARIO_VALUES.higher)}`,
   },
   {
     id: "unchanged",
     title: "Flat market",
     marketCents: COLLECTOR_SCENARIO_VALUES.unchanged,
-    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}, the same as the starting price. The full purchase price stayed in the vehicle.`,
-    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.unchanged))} above the residual. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
+    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}, the same as the starting price. The full purchase price stayed in the vehicle. A cash buyer who sells at the same value gets ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)} back on ${formatCad(EXAMPLE.priceCents)} spent.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.unchanged))} above the residual. ${leasePicture(COLLECTOR_SCENARIO_VALUES.unchanged)}`,
   },
   {
     id: "lower",
     title: "Lower market",
     marketCents: COLLECTOR_SCENARIO_VALUES.lower,
-    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}. The ${formatCad(EXAMPLE.priceCents - COLLECTOR_SCENARIO_VALUES.lower)} decline sits with you, because the cash is already in the vehicle.`,
-    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}, which is less than the residual. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and cover the ${formatCad(EXAMPLE.residualCents - COLLECTOR_SCENARIO_VALUES.lower)} shortfall. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
+    cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}. The ${formatCad(EXAMPLE.priceCents - COLLECTOR_SCENARIO_VALUES.lower)} decline sits with you, because the cash is already in the vehicle. A cash buyer who sells at the same value gets ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)} back on ${formatCad(EXAMPLE.priceCents)} spent.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}, which is less than the residual. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and cover the ${formatCad(EXAMPLE.residualCents - COLLECTOR_SCENARIO_VALUES.lower)} shortfall. ${leasePicture(COLLECTOR_SCENARIO_VALUES.lower)}`,
   },
 ] as const;
 
@@ -121,9 +132,9 @@ export function CollectorCarLeasingPage() {
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-fg-muted">
           The values below are illustrations for a {formatCad(EXAMPLE.priceCents)} car after{" "}
-          {EXAMPLE.termMonths} months. They are not forecasts, quotes, or expected results. Each
-          card uses the same layout so a higher, flat, and lower market can be compared side by
-          side.
+          {EXAMPLE.termMonths} months. They are not forecasts, quotes, or expected results. Leasing
+          keeps {formatCad(EXAMPLE.capitalKeptFreeCents)} free at signing. Each card shows the cash
+          path and the lease path for the same illustrated value.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {SCENARIOS.map((scenario) => (

@@ -113,4 +113,8 @@ test("page, sitemap, tracking, and English-only fallback stay in place", () => {
   assert.equal(/\bequity\b/i.test(page), false);
   assert.match(page, /responsible for the residual/);
   assert.match(page, /cover the \$\{formatCad\(EXAMPLE\.residualCents - COLLECTOR_SCENARIO_VALUES\.lower\)\} shortfall/);
+  assert.match(page, /Total paid over the lease/);
+  assert.match(page, /A cash buyer who sells at the same value gets/);
+  assert.match(page, /plus tax/);
+  assert.equal(/better than cash/i.test(page), false);
 });
