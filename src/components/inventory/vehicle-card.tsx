@@ -1436,7 +1436,7 @@ function GalleryLightbox({
     >
       <button
         type="button"
-        className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+        className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/70"
         onClick={onClose}
         aria-label={t("close")}
       >
