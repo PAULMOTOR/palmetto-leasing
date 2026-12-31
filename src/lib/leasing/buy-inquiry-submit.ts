@@ -5,6 +5,7 @@ import { sendMail } from "@/lib/mail/send";
 import { parseAlertRecipients } from "@/lib/ads/alerts-config";
 import { vehicleDisplayTitle } from "@/lib/leasing/vehicle-label";
 import { deliverBuyInquirySoftLead } from "@/lib/crm/soft-lead";
+import { withLeadAdContext } from "@/lib/ads/lead-alert.server";
 import {
   renderBuyInquiryEmail,
   validateBuyInquiry,
@@ -177,7 +178,12 @@ export const submitBuyInquiry = createServerFn({ method: "POST" })
     let emailed = false;
     let emailError = "";
     if (recipients.length) {
-      const rendered = renderBuyInquiryEmail(record);
+      const rendered = await withLeadAdContext(renderBuyInquiryEmail(record), {
+        attribution: (record.attribution || null) as {
+          firstTouch?: Record<string, string> | null;
+          lastTouch?: Record<string, string> | null;
+        } | null,
+      });
       for (const to of recipients) {
         const result = await sendMail({
           to,

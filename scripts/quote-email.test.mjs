@@ -35,6 +35,17 @@ write("thumb-url.mjs", "src/lib/leasing/thumb-url.ts", (s) =>
   s.replaceAll('from "@/lib/leasing/gallery"', 'from "./gallery.mjs"'),
 );
 write("vehicle-path.mjs", "src/lib/leasing/vehicle-path.ts");
+write("attribution.mjs", "src/lib/analytics/attribution.ts");
+write(
+  "session.mjs",
+  "src/lib/ads/session.ts",
+  (s) => s.replaceAll('from "@/lib/analytics/attribution"', 'from "./attribution.mjs"'),
+);
+write(
+  "lead-alert.mjs",
+  "src/lib/ads/lead-alert.ts",
+  (s) => s.replaceAll('from "./session"', 'from "./session.mjs"'),
+);
 write(
   "quote-email.mjs",
   "src/lib/leasing/quote-email.ts",
@@ -46,7 +57,8 @@ write(
       .replaceAll('from "@/lib/i18n/format"', 'from "./format.mjs"')
       .replaceAll('from "@/lib/i18n/locale"', 'from "./locale.mjs"')
       .replaceAll('from "./legal"', 'from "./legal.mjs"')
-      .replaceAll('from "@/lib/i18n/copy"', 'from "./copy.mjs"'),
+      .replaceAll('from "@/lib/i18n/copy"', 'from "./copy.mjs"')
+      .replaceAll('from "@/lib/ads/lead-alert"', 'from "./lead-alert.mjs"'),
 );
 
 const quoteEmail = await import(pathToFileURL(join(dir, "quote-email.mjs")).href);
@@ -128,6 +140,21 @@ test("staff alert email stays nicely formatted and separate from CRM intake", ()
   assert.match(rendered.html, /<table/);
   assert.match(rendered.text, /Stock: R1234/);
   assert.match(rendered.text, /VIN: ZFFABC12345678901/);
+  assert.match(rendered.text, /Campaign: brand/);
+  assert.match(rendered.text, /gclid abc/);
+});
+
+test("staff quote alerts tag live TEST leads and stay one email", () => {
+  const rendered = quoteEmail.renderQuoteAlertEmail({
+    ...sample,
+    attribution: {
+      lastTouch: { gclid: "TEST-PALMETTO", utm_campaign: "test", utm_source: "google", utm_medium: "cpc" },
+    },
+  });
+  assert.equal(rendered.subject, "[TEST] [Palmetto Quote] 2022 Ferrari Roma — Alex Tremblay");
+  const source = readFileSync(new URL("src/lib/leasing/quote-email.functions.ts", root), "utf8");
+  assert.match(source, /renderQuoteAlertEmail/);
+  assert.doesNotMatch(source, /maybeSendInstantAlert/);
 });
 
 test("shopper quote email hides the phone while the holiday line is closed", () => {

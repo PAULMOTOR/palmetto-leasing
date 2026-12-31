@@ -182,9 +182,13 @@ test("quote_request_submit uses the dedicated Ads label when it is set", () => {
   }
 });
 
-test("ad-lead alerts treat quote_request_submit as an instant session event", () => {
+test("quote_request_submit is still stored, and staff mail waits for the successful submit", () => {
   const track = readFileSync(new URL("../src/lib/ads/track.server.ts", import.meta.url), "utf8");
   const session = readFileSync(new URL("../src/lib/ads/session.ts", import.meta.url), "utf8");
+  const submit = readFileSync(new URL("../src/lib/leasing/new-exotic-quote.ts", import.meta.url), "utf8");
   assert.match(track, /quote_request_submit/);
   assert.match(session, /quote_request_submit/);
+  assert.doesNotMatch(track, /maybeSendInstantAlert/);
+  assert.match(submit, /renderNewExoticQuoteEmail/);
+  assert.match(submit, /withLeadAdContext/);
 });

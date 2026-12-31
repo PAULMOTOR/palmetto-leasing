@@ -20,6 +20,7 @@ import {
   type QuoteEmailRecord,
 } from "./quote-email";
 import { deliverSoftLead, SOFT_LEAD_FORMS } from "@/lib/crm/soft-lead";
+import { loadAdSessionForLead } from "@/lib/ads/lead-alert.server";
 import type { Vehicle } from "./types";
 
 const attributionSchema = z
@@ -230,7 +231,7 @@ export const submitQuoteEmail = createServerFn({ method: "POST" })
     let leadSent = crm.ok;
     if (!crm.ok && crm.error) errors.push(crm.error);
 
-    const alertMail = renderQuoteAlertEmail(record);
+    const alertMail = renderQuoteAlertEmail(record, await loadAdSessionForLead(record.attribution));
     for (const to of parseQuoteAlertRecipients()) {
       const result = await sendMail({
         to,

@@ -12,6 +12,7 @@ import {
 } from "./catalog";
 import { loadQuoteSettingsAsync } from "./quote-config";
 import { handoffLeaseToCrm } from "@/lib/crm/handoff";
+import { sendApplyLeadAlert } from "@/lib/leasing/apply-alert.server";
 import { inventoryTileHandoffUrl, publicTileUrl, slimPhotoUrls } from "@/lib/leasing/thumb-url";
 import { ensureSeededInventory, runInventoryCrawl } from "@/lib/crawler/run";
 import { getSql, dbSource } from "@/lib/db";
@@ -654,6 +655,32 @@ export const submitLeaseQuote = createServerFn({ method: "POST" })
       image,
       attribution: data.attribution,
     });
+
+    try {
+      await sendApplyLeadAlert({
+        referenceId: handoff.referenceId,
+        source,
+        customerName,
+        customerEmail: data.customerEmail,
+        customerPhone: data.customerPhone || "",
+        vehicleLabel,
+        dealerName,
+        stock,
+        vin,
+        province: province || "",
+        priceCents,
+        termMonths: quote.termMonths,
+        kmPerYear: quote.kmPerYear,
+        downPaymentCents: quote.downPaymentCents,
+        monthlyCents: quote.monthlyPaymentCents,
+        notes: data.notes || "",
+        crmOk: handoff.ok,
+        crmQueued: handoff.queued,
+        attribution: data.attribution,
+      });
+    } catch (err) {
+      console.warn("[apply-alert] staff email failed", err);
+    }
 
     return {
       leadId: handoff.referenceId,

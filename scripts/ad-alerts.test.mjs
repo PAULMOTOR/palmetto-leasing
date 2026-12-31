@@ -219,6 +219,20 @@ test("summary email includes campaign, drop-off, and subject shape", () => {
   assert.match(rendered.html, /Palmetto Ads/);
 });
 
+test("ad tracking stores events and no longer sends session, digest, or call-click mail", () => {
+  const track = readFileSync(new URL("src/lib/ads/track.server.ts", root), "utf8");
+  const cron = readFileSync(new URL("src/lib/ads/alerts.server.ts", root), "utf8");
+  const vercel = readFileSync(new URL("vercel.json", root), "utf8");
+  assert.match(track, /insert into ad_events/);
+  assert.match(track, /insert into ad_sessions/);
+  assert.doesNotMatch(track, /maybeSendInstantAlert/);
+  assert.doesNotMatch(cron, /sendMail/);
+  assert.doesNotMatch(cron, /renderSessionEmail|renderDigestEmail/);
+  assert.match(cron, /set is_test = true/);
+  assert.match(cron, /mode: "leads-only"/);
+  assert.match(vercel, /\/api\/cron\/ad-alerts/);
+});
+
 test("session summary includes latest price, monthly, province, and tax status", () => {
   const rendered = email.renderSessionEmail(
     {
