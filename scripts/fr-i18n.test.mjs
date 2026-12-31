@@ -69,6 +69,7 @@ test("French URLs keep English query names and vehicle path", () => {
   assert.equal(paths.equivalentPath("/vehicle/abc?year=2022", "fr"), "/fr/vehicle/abc?year=2022");
   assert.equal(paths.equivalentPath("/fr/confidentialite", "en"), "/privacy");
   assert.equal(paths.equivalentPath("/fr/pourquoi-le-credit-bail", "en"), "/why-lease");
+  assert.equal(paths.equivalentPath("/collector-car-leasing", "fr"), "/collector-car-leasing");
   assert.equal(paths.equivalentPath("/lp/heritage", "fr"), "/fr/lp/heritage");
   assert.equal(paths.equivalentPath("/lease-new?brand=mclaren", "fr"), "/fr/credit-bail-neuf?brand=mclaren");
   assert.equal(paths.equivalentPath("/lease-new#ferrari", "fr"), "/fr/credit-bail-neuf#ferrari");

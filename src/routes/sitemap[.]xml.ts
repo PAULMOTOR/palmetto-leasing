@@ -28,6 +28,7 @@ async function sitemapXml(): Promise<string> {
     urlEntry("/fr", "daily", "1.0"),
     urlEntry("/how-it-works", "monthly", "0.6"),
     urlEntry("/why-lease", "monthly", "0.6"),
+    urlEntry("/collector-car-leasing", "monthly", "0.6"),
     urlEntry("/fr/pourquoi-le-credit-bail", "monthly", "0.6"),
     urlEntry("/faq", "monthly", "0.5"),
     urlEntry("/fr/faq", "monthly", "0.5"),

@@ -67,6 +67,14 @@ export function Footer() {
               <span aria-hidden>·</span>
             </>
           )}
+          {locale === "en" && !buyMode ? (
+            <>
+              <Link to="/collector-car-leasing" className="transition-colors hover:text-fg">
+                Collector leasing
+              </Link>
+              <span aria-hidden>·</span>
+            </>
+          ) : null}
           {locale === "fr" ? (
             <>
               <Link to={pagePath("faq")} className="transition-colors hover:text-fg">
