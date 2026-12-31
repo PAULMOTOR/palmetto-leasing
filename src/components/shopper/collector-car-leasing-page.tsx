@@ -12,27 +12,31 @@ const HAGERTY_P1_URL =
 
 const EXAMPLE = collectorLeaseExample();
 
+function residualGapCents(marketCents: number): number {
+  return marketCents - EXAMPLE.residualCents;
+}
+
 const SCENARIOS = [
   {
     id: "higher",
     title: "Higher market",
     marketCents: COLLECTOR_SCENARIO_VALUES.higher,
     cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. The full ${formatCad(EXAMPLE.priceCents)} stayed in the vehicle for the whole term.`,
-    lease: `If you return the car, you have paid ${formatCadExact(EXAMPLE.cashOutIfReturnedCents)} in down payment and monthly payments, plus applicable tax, and you do not keep any later market gain. If you buy the car at the quoted residual of ${formatCad(EXAMPLE.residualCents)}, your cash outlay is ${formatCadExact(EXAMPLE.cashOutIfBoughtCents)} plus tax, and you then own a car illustrated at ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.higher)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.higher))} above the residual. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
   },
   {
     id: "unchanged",
     title: "Flat market",
     marketCents: COLLECTOR_SCENARIO_VALUES.unchanged,
     cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}, the same as the starting price. The full purchase price stayed in the vehicle.`,
-    lease: `If you return the car, you have paid ${formatCadExact(EXAMPLE.cashOutIfReturnedCents)} plus tax for the use of it, and you walk away without the car. If you buy it at the quoted residual of ${formatCad(EXAMPLE.residualCents)}, your cash outlay is ${formatCadExact(EXAMPLE.cashOutIfBoughtCents)} plus tax for a car illustrated at ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.unchanged)}. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and keep the ${formatCad(residualGapCents(COLLECTOR_SCENARIO_VALUES.unchanged))} above the residual. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
   },
   {
     id: "lower",
     title: "Lower market",
     marketCents: COLLECTOR_SCENARIO_VALUES.lower,
     cash: `You still own the car. In this illustration it is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}. The ${formatCad(EXAMPLE.priceCents - COLLECTOR_SCENARIO_VALUES.lower)} decline sits with you, because the cash is already in the vehicle.`,
-    lease: `A lower market is a real risk. If you return the car within the signed lease terms, you have paid ${formatCadExact(EXAMPLE.cashOutIfReturnedCents)} plus tax and you do not keep the car. If you buy it at the quoted residual of ${formatCad(EXAMPLE.residualCents)}, you would pay ${formatCadExact(EXAMPLE.cashOutIfBoughtCents)} plus tax for a car illustrated at ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}. That buyout can cost more than the car is then worth.`,
+    lease: `At the end of the lease you are responsible for the ${formatCad(EXAMPLE.residualCents)} residual. In this illustration the car is worth ${formatCad(COLLECTOR_SCENARIO_VALUES.lower)}, which is less than the residual. You can buy it at the ${formatCad(EXAMPLE.buyoutAtTermCents)} buyout, or sell it and cover the ${formatCad(EXAMPLE.residualCents - COLLECTOR_SCENARIO_VALUES.lower)} shortfall. You have also paid ${formatCad(EXAMPLE.downPaymentCents)} down and ${formatCadExact(EXAMPLE.paymentsTotalCents)} in monthly payments, plus applicable tax.`,
   },
 ] as const;
 
@@ -70,10 +74,7 @@ export function CollectorCarLeasingPage() {
           </li>
           <li className="rounded-[var(--radius-xl)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-card)]">
             <p className="text-sm leading-relaxed text-fg-muted">
-              <span className="font-medium text-fg">End of term.</span> The quoted residual is the
-              estimated buyout at the end of the term. You can price a buyout from the listing quote.
-              Final choices are only those in the signed lease. Collector listings use this same
-              public quote. There is no separate collector calculator on the site.
+              <span className="font-medium text-fg">End of term.</span> The customer is responsible for the residual at the end of the lease. The quoted residual is the estimated buyout. You can buy the car at that buyout, or sell it, keep anything above the residual, and cover any shortfall. Final terms are only those in the signed lease. Collector listings use this same public quote. There is no separate collector calculator on the site.
             </p>
           </li>
         </ul>

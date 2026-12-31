@@ -17,7 +17,8 @@ export const COLLECTOR_EXAMPLE_KM_PER_YEAR = BASE_KM_PER_YEAR;
 export const COLLECTOR_SCENARIO_VALUES = {
   higher: 36_000_000,
   unchanged: 30_000_000,
-  lower: 24_000_000,
+  /** Below the $156,000 residual so the down case shows a shortfall. */
+  lower: 12_000_000,
 } as const;
 
 export type CollectorLeaseExample = {
@@ -32,7 +33,6 @@ export type CollectorLeaseExample = {
   residualCents: number;
   monthlyPaymentCents: number;
   paymentsTotalCents: number;
-  cashOutIfReturnedCents: number;
   buyoutAtTermCents: number;
   cashOutIfBoughtCents: number;
 };
@@ -51,7 +51,7 @@ export function collectorLeaseExample(): CollectorLeaseExample {
     baseInterestRate: PUBLIC_APR,
   });
   const paymentsTotalCents = quote.monthlyPaymentCents * quote.termMonths;
-  const cashOutIfReturnedCents = quote.downPaymentCents + paymentsTotalCents;
+  const cashOutBeforeBuyoutCents = quote.downPaymentCents + paymentsTotalCents;
   return {
     priceCents,
     downRate,
@@ -64,8 +64,7 @@ export function collectorLeaseExample(): CollectorLeaseExample {
     residualCents: quote.residualCents,
     monthlyPaymentCents: quote.monthlyPaymentCents,
     paymentsTotalCents,
-    cashOutIfReturnedCents,
     buyoutAtTermCents,
-    cashOutIfBoughtCents: cashOutIfReturnedCents + buyoutAtTermCents,
+    cashOutIfBoughtCents: cashOutBeforeBuyoutCents + buyoutAtTermCents,
   };
 }

@@ -77,6 +77,8 @@ test("education example uses the public quote engine and current residuals", () 
     }),
   );
   assert.equal(figures.buyoutAtTermCents, figures.residualCents);
+  assert.equal(example.COLLECTOR_SCENARIO_VALUES.lower < figures.residualCents, true);
+  assert.equal(figures.residualCents - example.COLLECTOR_SCENARIO_VALUES.lower, 3_600_000);
 });
 
 test("page, sitemap, tracking, and English-only fallback stay in place", () => {
@@ -107,4 +109,8 @@ test("page, sitemap, tracking, and English-only fallback stay in place", () => {
   assert.equal(/hagerty\.com\/.*\.(png|jpg|svg|webp)/i.test(page), false);
   assert.equal(/paul motor/i.test(page + route), false);
   assert.equal(/guaranteed return|expected return/i.test(page + route), false);
+  assert.equal(/walk away|return the car|hand the car back|98%|most customers/i.test(page), false);
+  assert.equal(/\bequity\b/i.test(page), false);
+  assert.match(page, /responsible for the residual/);
+  assert.match(page, /cover the \$\{formatCad\(EXAMPLE\.residualCents - COLLECTOR_SCENARIO_VALUES\.lower\)\} shortfall/);
 });
