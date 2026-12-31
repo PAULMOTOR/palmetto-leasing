@@ -30,6 +30,7 @@ export function AnalyticsBoot() {
     if (
       pathname === "/why-lease" ||
       pathname === "/fr/pourquoi-le-credit-bail" ||
+      pathname === "/collector-car-leasing" ||
       pathname === "/faq" ||
       pathname === "/fr/faq"
     ) {

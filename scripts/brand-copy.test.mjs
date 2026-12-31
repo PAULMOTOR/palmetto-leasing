@@ -15,6 +15,8 @@ const consumerFiles = [
   "src/components/layout/footer.tsx",
   "src/components/shopper/faq-page.tsx",
   "src/components/shopper/why-lease-page.tsx",
+  "src/components/shopper/collector-car-leasing-page.tsx",
+  "src/routes/collector-car-leasing.tsx",
   "src/components/shopper/new-exotic-page.tsx",
   "src/components/inventory/vehicle-card.tsx",
   "src/components/inventory/lease-quote-panel.tsx",

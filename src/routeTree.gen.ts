@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ShopperRouteImport } from './routes/_shopper'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as CollectorCarLeasingRouteImport } from './routes/collector-car-leasing'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as DeskRouteImport } from './routes/desk'
@@ -67,6 +68,11 @@ const ShopperRoute = ShopperRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectorCarLeasingRoute = CollectorCarLeasingRouteImport.update({
+  id: '/collector-car-leasing',
+  path: '/collector-car-leasing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -312,6 +318,7 @@ const FrShopperVehicleSlugRoute = FrShopperVehicleSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof ShopperIndexRoute
   '/admin': typeof AdminRoute
+  '/collector-car-leasing': typeof CollectorCarLeasingRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/desk': typeof DeskRouteWithChildren
@@ -361,6 +368,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
+  '/collector-car-leasing': typeof CollectorCarLeasingRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/desk': typeof DeskRouteWithChildren
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_shopper': typeof ShopperRouteWithChildren
   '/admin': typeof AdminRoute
+  '/collector-car-leasing': typeof CollectorCarLeasingRoute
   '/contact': typeof ContactRoute
   '/crm': typeof CrmRoute
   '/desk': typeof DeskRouteWithChildren
@@ -466,6 +475,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/collector-car-leasing'
     | '/contact'
     | '/crm'
     | '/desk'
@@ -515,6 +525,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
+    | '/collector-car-leasing'
     | '/contact'
     | '/crm'
     | '/desk'
@@ -565,6 +576,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_shopper'
     | '/admin'
+    | '/collector-car-leasing'
     | '/contact'
     | '/crm'
     | '/desk'
@@ -618,6 +630,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   ShopperRoute: typeof ShopperRouteWithChildren
   AdminRoute: typeof AdminRoute
+  CollectorCarLeasingRoute: typeof CollectorCarLeasingRoute
   ContactRoute: typeof ContactRoute
   CrmRoute: typeof CrmRoute
   DeskRoute: typeof DeskRouteWithChildren
@@ -668,6 +681,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collector-car-leasing': {
+      id: '/collector-car-leasing'
+      path: '/collector-car-leasing'
+      fullPath: '/collector-car-leasing'
+      preLoaderRoute: typeof CollectorCarLeasingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1075,6 +1095,7 @@ const FrRouteWithChildren = FrRoute._addFileChildren(FrRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   ShopperRoute: ShopperRouteWithChildren,
   AdminRoute: AdminRoute,
+  CollectorCarLeasingRoute: CollectorCarLeasingRoute,
   ContactRoute: ContactRoute,
   CrmRoute: CrmRoute,
   DeskRoute: DeskRouteWithChildren,

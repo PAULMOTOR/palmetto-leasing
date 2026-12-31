@@ -85,6 +85,7 @@ export function equivalentPath(pathnameWithSearch: string, target: Locale): stri
   const pairs: Array<[string, string]> = [
     ["/", "/fr"],
     ["/why-lease", "/fr/pourquoi-le-credit-bail"],
+    ["/collector-car-leasing", "/collector-car-leasing"],
     ["/faq", "/fr/faq"],
     ["/privacy", "/fr/confidentialite"],
     ["/terms", "/fr/conditions"],

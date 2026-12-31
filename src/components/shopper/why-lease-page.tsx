@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n/context";
 
 export function WhyLeasePage() {
-  const { t, homePath } = useI18n();
+  const { t, homePath, locale } = useI18n();
   const points = [
     { lead: t("whyLeaseLead1"), rest: t("whyLeaseRest1") },
     { lead: t("whyLeaseLead2"), rest: t("whyLeaseRest2") },
@@ -26,6 +26,15 @@ export function WhyLeasePage() {
           </li>
         ))}
       </ul>
+      {locale === "en" ? (
+        <p className="mt-8 text-center text-sm leading-relaxed text-fg-muted">
+          For collector cars, see{" "}
+          <Link to="/collector-car-leasing" className="font-medium text-fg underline-offset-2 hover:underline">
+            leasing and keeping capital free
+          </Link>
+          .
+        </p>
+      ) : null}
       <div className="mt-8 flex justify-center">
         <Link
           to={homePath}
