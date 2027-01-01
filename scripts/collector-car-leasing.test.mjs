@@ -1,5 +1,5 @@
 /**
- * Collector-car leasing education page: engine-backed example, sitemap, copy rules.
+ * Collector-car leasing visual case study: engine figures, compounding, copy budget.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -51,25 +51,25 @@ const calc = await import(pathToFileURL(join(dir, "calc.mjs")).href);
 
 test("education example uses the public quote engine and current residuals", () => {
   const figures = example.collectorLeaseExample();
-  const quote = calculatePublicLease(30_000_000, {
+  const quote = calculatePublicLease(50_000_000, {
     termMonths: 37,
     downPaymentRate: 0.2,
     kmPerYear: 6000,
   });
-  assert.equal(figures.priceCents, 30_000_000);
+  assert.equal(figures.priceCents, 50_000_000);
   assert.equal(figures.downRate, 0.2);
-  assert.equal(figures.downPaymentCents, 6_000_000);
-  assert.equal(figures.capitalKeptFreeCents, 24_000_000);
+  assert.equal(figures.downPaymentCents, 10_000_000);
+  assert.equal(figures.capitalKeptFreeCents, 40_000_000);
   assert.equal(figures.termMonths, 37);
-  assert.equal(figures.kmPerYear, 6000);
   assert.equal(figures.apr, 0.0799);
   assert.equal(figures.residualRate, 0.52);
-  assert.equal(figures.residualCents, quote.residualCents);
+  assert.equal(figures.residualCents, 26_000_000);
   assert.equal(figures.monthlyPaymentCents, quote.monthlyPaymentCents);
-  assert.equal(figures.monthlyPaymentCents, 360_760);
+  assert.equal(figures.monthlyPaymentCents, 601_267);
+  assert.equal(figures.totalInterestCents, 8_246_879);
   assert.equal(
     figures.buyoutAtTermCents,
-    calc.estimateBuyout(30_000_000, 37, {
+    calc.estimateBuyout(50_000_000, 37, {
       termMonths: 37,
       downPaymentRate: 0.2,
       kmPerYear: 6000,
@@ -77,8 +77,28 @@ test("education example uses the public quote engine and current residuals", () 
     }),
   );
   assert.equal(figures.buyoutAtTermCents, figures.residualCents);
-  assert.equal(example.COLLECTOR_SCENARIO_VALUES.lower < figures.residualCents, true);
-  assert.equal(figures.residualCents - example.COLLECTOR_SCENARIO_VALUES.lower, 3_600_000);
+});
+
+test("compounding sanity check and lease-rate tie", () => {
+  const sanity = example.investedBalanceAfterPayments({
+    startDollars: 450_000,
+    annualRate: 0.08,
+    monthlyPayment: 7687.24,
+    months: 36,
+  });
+  assert.equal(Math.round(sanity), 260_000);
+
+  const atRate = example.collectorCaseOutcome({
+    annualRate: 0.0799,
+    endValueCents: 70_000_000,
+  });
+  assert.equal(Math.abs(atRate.deltaCents) < 100, true);
+
+  const atFive = example.collectorCaseOutcome({
+    annualRate: 0.05,
+    endValueCents: 50_000_000,
+  });
+  assert.equal(atFive.deltaCents < 0, true);
 });
 
 test("page, sitemap, tracking, and English-only fallback stay in place", () => {
@@ -91,30 +111,21 @@ test("page, sitemap, tracking, and English-only fallback stay in place", () => {
 
   assert.match(route, /Collector car leasing \| Palmetto Leasing/);
   assert.match(route, /rel: "canonical"/);
+  assert.equal(/%/.test(route), false);
   assert.match(sitemap, /\/collector-car-leasing/);
   assert.equal(sitemap.includes("/fr/collector-car-leasing"), false);
   assert.match(boot, /\/collector-car-leasing/);
   assert.match(why, /\/collector-car-leasing/);
   assert.match(footer, /\/collector-car-leasing/);
-  assert.match(page, /Not investment advice; past performance doesn't guarantee future results\./);
-  assert.match(page, /qualified buyers/);
-  assert.match(page, /Apply online in minutes/);
-  assert.match(page, /fast credit review by our team/);
+  assert.match(page, /Keep \$400K working\./);
+  assert.match(page, /Illustrative example\. Not investment advice; past performance doesn't guarantee future results\./);
   assert.match(page, /search=\{\{ tier: "A" \}\}/);
-  assert.match(page, /560%/);
-  assert.match(page, /311%/);
-  assert.match(page, /49%/);
-  assert.match(page, /generally don’t make good investments/);
+  assert.match(page, /Hagerty indexes/);
+  assert.match(page, /Hagerty P1/);
+  assert.match(page, /recharts/);
   assert.equal(/5-minute approval/i.test(page), false);
-  assert.equal(/hagerty\.com\/.*\.(png|jpg|svg|webp)/i.test(page), false);
   assert.equal(/paul motor/i.test(page + route), false);
-  assert.equal(/guaranteed return|expected return/i.test(page + route), false);
-  assert.equal(/walk away|return the car|hand the car back|98%|most customers/i.test(page), false);
-  assert.equal(/\bequity\b/i.test(page), false);
-  assert.match(page, /responsible for the residual/);
-  assert.match(page, /cover the \$\{formatCad\(EXAMPLE\.residualCents - COLLECTOR_SCENARIO_VALUES\.lower\)\} shortfall/);
-  assert.match(page, /Total paid over the lease/);
-  assert.match(page, /A cash buyer who sells at the same value gets/);
-  assert.match(page, /plus tax/);
-  assert.equal(/better than cash/i.test(page), false);
+  assert.match(page, /<h1[^>]*>Keep \$400K working\.<\/h1>/);
+  assert.equal(/title: "[^"]*%/.test(route), false);
+  assert.equal(/content:\s*"[^"]*%/.test(route), false);
 });

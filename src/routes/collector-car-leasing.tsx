@@ -13,7 +13,7 @@ export const Route = createFileRoute("/collector-car-leasing")({
       {
         name: "description",
         content:
-          "How leasing a collector car can leave capital free, with cash-versus-lease examples and the market risks that come with it.",
+          "A visual case study of leasing a collector car while the remaining capital stays invested.",
       },
     ],
     links: [

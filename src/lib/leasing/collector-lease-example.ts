@@ -9,17 +9,17 @@ import {
 } from "./calc";
 import { calculatePublicLease, PUBLIC_APR } from "./public-quote";
 
-export const COLLECTOR_EXAMPLE_PRICE_CENTS = 30_000_000;
+export const COLLECTOR_EXAMPLE_PRICE_CENTS = 50_000_000;
 export const COLLECTOR_EXAMPLE_TERM_MONTHS = 37;
 export const COLLECTOR_EXAMPLE_KM_PER_YEAR = BASE_KM_PER_YEAR;
 
-/** Hypothetical end-of-term market values used only as illustrations. */
-export const COLLECTOR_SCENARIO_VALUES = {
-  higher: 36_000_000,
-  unchanged: 30_000_000,
-  /** Below the $156,000 residual so the down case shows a shortfall. */
-  lower: 12_000_000,
+export const COLLECTOR_END_VALUES = {
+  up: 70_000_000,
+  flat: 50_000_000,
+  down: 40_000_000,
 } as const;
+
+export type CollectorEndValueId = keyof typeof COLLECTOR_END_VALUES;
 
 export type CollectorLeaseExample = {
   priceCents: number;
@@ -33,8 +33,8 @@ export type CollectorLeaseExample = {
   residualCents: number;
   monthlyPaymentCents: number;
   paymentsTotalCents: number;
+  totalInterestCents: number;
   buyoutAtTermCents: number;
-  cashOutIfBoughtCents: number;
 };
 
 export function collectorLeaseExample(): CollectorLeaseExample {
@@ -51,7 +51,6 @@ export function collectorLeaseExample(): CollectorLeaseExample {
     baseInterestRate: PUBLIC_APR,
   });
   const paymentsTotalCents = quote.monthlyPaymentCents * quote.termMonths;
-  const cashOutBeforeBuyoutCents = quote.downPaymentCents + paymentsTotalCents;
   return {
     priceCents,
     downRate,
@@ -64,7 +63,82 @@ export function collectorLeaseExample(): CollectorLeaseExample {
     residualCents: quote.residualCents,
     monthlyPaymentCents: quote.monthlyPaymentCents,
     paymentsTotalCents,
+    totalInterestCents: paymentsTotalCents - quote.depreciationCents,
     buyoutAtTermCents,
-    cashOutIfBoughtCents: cashOutBeforeBuyoutCents + buyoutAtTermCents,
   };
+}
+
+/** Monthly compounding; payment withdrawn after that month's interest. */
+export function investedBalanceAfterPayments(input: {
+  startDollars: number;
+  annualRate: number;
+  monthlyPayment: number;
+  months: number;
+}): number {
+  let balance = input.startDollars;
+  const monthlyRate = input.annualRate / 12;
+  for (let month = 0; month < input.months; month++) {
+    balance = balance * (1 + monthlyRate) - input.monthlyPayment;
+  }
+  return balance;
+}
+
+export function collectorCaseOutcome(input: {
+  annualRate: number;
+  endValueCents: number;
+  example?: CollectorLeaseExample;
+}): {
+  cashEndCents: number;
+  leaseEndCents: number;
+  deltaCents: number;
+  investedEndDollars: number;
+} {
+  const example = input.example ?? collectorLeaseExample();
+  const investedEndDollars = investedBalanceAfterPayments({
+    startDollars: example.capitalKeptFreeCents / 100,
+    annualRate: input.annualRate,
+    monthlyPayment: example.monthlyPaymentCents / 100,
+    months: example.termMonths,
+  });
+  const cashEndCents = input.endValueCents;
+  const leaseEndCents = Math.round(investedEndDollars * 100) + input.endValueCents - example.buyoutAtTermCents;
+  return {
+    cashEndCents,
+    leaseEndCents,
+    deltaCents: leaseEndCents - cashEndCents,
+    investedEndDollars,
+  };
+}
+
+export function collectorCaseSeries(input: {
+  annualRate: number;
+  endValueCents: number;
+  example?: CollectorLeaseExample;
+}): Array<{ month: number; cash: number; lease: number }> {
+  const example = input.example ?? collectorLeaseExample();
+  const settings = {
+    termMonths: example.termMonths,
+    downPaymentRate: example.downRate,
+    kmPerYear: example.kmPerYear,
+    baseInterestRate: example.apr,
+  };
+  const points: Array<{ month: number; cash: number; lease: number }> = [];
+  let balance = example.capitalKeptFreeCents / 100;
+  const monthlyRate = input.annualRate / 12;
+  const payment = example.monthlyPaymentCents / 100;
+  for (let month = 0; month <= example.termMonths; month++) {
+    const carCents = Math.round(
+      example.priceCents + ((input.endValueCents - example.priceCents) * month) / example.termMonths,
+    );
+    const buyoutCents = estimateBuyout(example.priceCents, month, settings);
+    points.push({
+      month,
+      cash: carCents / 100,
+      lease: balance + carCents / 100 - buyoutCents / 100,
+    });
+    if (month < example.termMonths) {
+      balance = balance * (1 + monthlyRate) - payment;
+    }
+  }
+  return points;
 }
